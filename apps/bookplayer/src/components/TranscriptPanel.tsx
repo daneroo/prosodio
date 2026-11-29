@@ -339,9 +339,11 @@ function AlignmentView({
 
 /**
  * The virtualized list both views share. `anchorRow` is the index of the row
- * to keep in view (-1: none). A freshly mounted list (the other view just took over) centres the anchor
- * instead of leaving it at the scroll edge, so the hand-over keeps the active
- * cue where the listener was looking.
+ * to keep in view: the active cue, or between cues the last one started (-1:
+ * none). The anchor row is centered whenever it changes, instantly. The list
+ * scrolls only on that change, so while paused the listener can scroll freely.
+ * The list library clamps at the start and end, so the first and last cues sit
+ * as close to the middle as the list allows.
  */
 function VirtualRows({
   rows,
@@ -353,7 +355,6 @@ function VirtualRows({
   renderRow: (row: AlignmentRow) => ReactNode;
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const settledRef = useRef(false);
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollerRef.current,
@@ -364,10 +365,7 @@ function VirtualRows({
 
   useEffect(() => {
     if (anchorRow < 0) return;
-    rowVirtualizer.scrollToIndex(anchorRow, {
-      align: settledRef.current ? "auto" : "center",
-    });
-    settledRef.current = true;
+    rowVirtualizer.scrollToIndex(anchorRow, { align: "center" });
   }, [anchorRow, rowVirtualizer]);
 
   return (

@@ -29,6 +29,10 @@ _Avoid_: follow, reader follow, tracking
 its text. The smallest unit the VTT has.\
 _Avoid_: line, subtitle, caption
 
+**Active cue**: The cue whose time range holds the audio position; the one the
+transcript panel highlights.\
+_Avoid_: current line, current cue
+
 **Span**: A run of consecutive VTT words matched to a run of consecutive ebook
 words.
 
