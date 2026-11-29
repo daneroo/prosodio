@@ -133,6 +133,8 @@ export function PlayerView({
   // Transcript panel: default on (plan D3) whenever both sides exist.
   const canAlign = book.hasEpub && book.hasVtt;
   const [alignOpen, setAlignOpen] = useState(canAlign);
+  // A VTT without an EPUB: the panel is the main area, always shown, no toggle.
+  const transcriptOnly = book.hasVtt && !book.hasEpub;
   // Persisted globally (a layout preference, like the reader theme). Read
   // after mount, not in the initializer: the server can't see localStorage,
   // so reading it during render would mismatch hydration.
@@ -458,6 +460,24 @@ export function PlayerView({
   // hover tooltip, and names the action a click performs.
   const LinkIcon = linked ? Link2 : Link2Off;
   const linkLabel = linked ? "Unlink ebook from audio" : "Link ebook to audio";
+  const transcriptPanel = (
+    <TranscriptPanel
+      bookId={book.id}
+      view={viewSelection.view}
+      showToggle={viewSelection.toggle}
+      onToggleView={toggleView}
+      prepared={sync.prepared}
+      status={sync.status}
+      audioPosition={audioPosition}
+      activeTokenSeq={sync.activeTokenSeq}
+      activeCueIndex={sync.activeCueIndex}
+      canSeek={onSeek !== undefined}
+      onCueClick={onCueClick}
+      onWordClick={onWordClick}
+      onCuesRowClick={onCuesRowClick}
+      locateFailure={locateFailure}
+    />
+  );
   const alignLabel = alignOpen
     ? "Hide transcript panel"
     : "Show transcript panel";
@@ -535,7 +555,9 @@ export function PlayerView({
 
       {/* Ebook panel — the dominant surface. */}
       <main className="min-h-0 flex-1">
-        {!book.hasEpub ? (
+        {transcriptOnly ? (
+          transcriptPanel
+        ) : !book.hasEpub ? (
           <div className="flex h-full items-center justify-center p-8">
             <div className="text-center">
               <BookOpenText className="mx-auto mb-3 h-12 w-12 text-slate-600" />
@@ -609,22 +631,7 @@ export function PlayerView({
             </div>
             {canAlign && alignOpen && (
               <div className="min-h-0 min-w-0 flex-1 border-t border-slate-700 sm:border-l sm:border-t-0">
-                <TranscriptPanel
-                  bookId={book.id}
-                  view={viewSelection.view}
-                  showToggle={viewSelection.toggle}
-                  onToggleView={toggleView}
-                  prepared={sync.prepared}
-                  status={sync.status}
-                  audioPosition={audioPosition}
-                  activeTokenSeq={sync.activeTokenSeq}
-                  activeCueIndex={sync.activeCueIndex}
-                  canSeek={onSeek !== undefined}
-                  onCueClick={onCueClick}
-                  onWordClick={onWordClick}
-                  onCuesRowClick={onCuesRowClick}
-                  locateFailure={locateFailure}
-                />
+                {transcriptPanel}
               </div>
             )}
           </div>
