@@ -132,7 +132,7 @@ export function AlignmentViewer({
       <div className="shrink-0 border-b border-slate-700 px-3 py-1.5 text-[11px] text-slate-500">
         {locateFailure && (
           <span
-            className="mr-2 font-medium text-rose-400"
+            className="mr-2 font-medium text-locate-error"
             title={`EPUB location failed: ${locateFailure.reason}. Open the console for details.`}
           >
             ✕ location
@@ -263,17 +263,17 @@ function CueRow({
       type="button"
       onClick={() => onSeek(startSec)}
       className={`block w-full rounded px-2 py-0.5 text-left text-xs transition-colors ${
-        isActive ? "bg-cyan-900/50" : "hover:bg-slate-800"
+        isActive ? "bg-cue-active-bg" : "hover:bg-row-hover-bg"
       }`}
     >
-      <span className="mr-1.5 text-[10px] tabular-nums text-slate-600">
+      <span className="mr-1.5 text-[10px] tabular-nums text-cue-time">
         {formatDuration(startSec)}
       </span>
       {segments.map((segment) => {
         if (segment.tokenSeq === null) {
           if (!hasTokens) {
             return (
-              <span key={segment.key} className="text-rose-400/90">
+              <span key={segment.key} className="text-word-unmatched">
                 {segment.text}
               </span>
             );
@@ -295,12 +295,12 @@ function CueRow({
             key={segment.key}
             className={`cursor-pointer ${
               isActiveToken
-                ? "rounded-sm bg-cyan-400/30 text-white"
+                ? "rounded-sm bg-word-active-bg text-word-active-text"
                 : matched
                   ? isActive
-                    ? "text-cyan-300"
-                    : "text-slate-300"
-                  : "text-rose-400/90"
+                    ? "text-cue-active-text"
+                    : "text-cue-text"
+                  : "text-word-unmatched"
             }`}
             onClick={(event) => {
               event.stopPropagation();
@@ -326,7 +326,7 @@ function CueRow({
 /** Book content the narration never reads (a residual gap's EPUB side). */
 function GapMarker({ tokens }: { tokens: number }) {
   return (
-    <p className="px-2 py-0.5 text-[10px] italic text-amber-500/80">
+    <p className="px-2 py-0.5 text-[10px] italic text-gap-note">
       ~{tokens} words not narrated
     </p>
   );
