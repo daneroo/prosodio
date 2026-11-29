@@ -71,6 +71,9 @@ export interface EpubTokenLocate {
 
 export type LocateResult =
   | { ok: true; cfi: string }
+  // A newer locate overtook this one: it owns the screen, the highlight and
+  // the error report. Callers ignore this result.
+  | { ok: true; superseded: true }
   | {
       ok: false;
       reason:
@@ -107,7 +110,9 @@ export interface ReaderController {
    * target already on-screen skips display entirely (highlight only). A
    * locate whose display was superseded by a newer one still resolves
    * `ok: true` — the newer locate owns the screen; that is the link working,
-   * not a failure.
+   * not a failure. Requests are ordered from entry: a locate overtaken by a
+   * later one never displays, highlights or reports a failure, and resolves
+   * `{ ok: true, superseded: true }`.
    */
   locate: (locator: EpubTokenLocate) => Promise<LocateResult>;
   /**
@@ -424,6 +429,11 @@ export function EpubReader({
     // Refs the controller closes over.
     const searchState: { current: SearchState } = { current: EMPTY_SEARCH };
     const activeHighlight: { cfi: string | null } = { cfi: null };
+    // Order of locate requests, numbered at entry. A locate that a later one
+    // has overtaken must not display, highlight or report anything: the
+    // later request owns the screen (e.g. a follow-mode transcript click
+    // that then unlinks must not be pulled back by an older link locate).
+    let latestLocate = 0;
     // The reflow-preservation target: set when a search result is the last
     // navigation intent, cleared once the user navigates elsewhere.
     const resumeTarget: { cfi: string | null } = { cfi: null };
@@ -1019,11 +1029,14 @@ export function EpubReader({
           },
           gotoResult,
           locate: async (locator) => {
+            const request = ++latestLocate;
+            const overtaken = () => request !== latestLocate;
             const fail = (
               reason: Extract<LocateResult, { ok: false }>["reason"],
               details?: unknown,
               options?: { warn?: boolean },
             ): LocateResult => {
+              if (overtaken()) return { ok: true, superseded: true };
               const result: LocateResult = {
                 ok: false,
                 reason,
@@ -1054,6 +1067,7 @@ export function EpubReader({
             // Detached load (never mutates shared Section state — see
             // loadDetachedSection above); LRU-cached by href.
             const loaded = await loadDetachedSection(section);
+            if (overtaken()) return { ok: true, superseded: true };
             if (!loaded.ok) {
               return fail(loaded.reason, {
                 sectionHref: section.href,
@@ -1137,6 +1151,7 @@ export function EpubReader({
             // displays in flight — overlapping calls wedge epub.js).
             if (!isCfiDisplayed(cfi)) {
               const outcome = await displayScheduler(cfi);
+              if (overtaken()) return { ok: true, superseded: true };
               if (outcome === "superseded") {
                 // A newer locate replaced this one before it displayed: the
                 // newer locate owns the screen AND the highlight. Not a

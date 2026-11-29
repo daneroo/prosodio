@@ -1,7 +1,17 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { buildVttSequence } from "@prosodio/align";
+import { scanRoot } from "@prosodio/corpus";
 
 import type { PreparedAlignment } from "./alignment-client.ts";
+import { loadTranscript } from "./transcript.ts";
+import type { BookplayerConfig } from "./config.ts";
 import {
+  anchorCueIndex,
+  anchorRowIndex,
   buildAlignmentRows,
   buildCueSegments,
   buildCuesRows,
@@ -256,6 +266,17 @@ describe("buildCueSegments", () => {
   });
 });
 
+/** Cue lines as the artifact's parallel columns. */
+function columns(
+  cues: ReadonlyArray<{ startSec: number; endSec: number; text: string }>,
+) {
+  return {
+    startSec: cues.map((cue) => cue.startSec),
+    endSec: cues.map((cue) => cue.endSec),
+    text: cues.map((cue) => cue.text),
+  };
+}
+
 describe("cues view rows", () => {
   const specs: Array<CueSpec> = [
     { startSec: 1, text: "one", tokens: [[0, 3]] },
@@ -277,20 +298,79 @@ describe("cues view rows", () => {
     ]);
   });
 
-  test("both data sources yield the same rows as the alignment view's cue rows", () => {
-    const prepared = fixture({ cues: specs, gapEpubTokens: [3, 0, 0] });
-    const fromArtifact = cuesFromArtifact(prepared);
-    // What the transcript loader returns for the same VTT.
-    const fromLoader = specs.map((spec) => ({
-      startSec: spec.startSec,
-      endSec: spec.startSec + 1,
-      text: spec.text,
-    }));
+  describe("the artifact's cues and the transcript loader's cues", () => {
+    const tempDirs: Array<string> = [];
+    afterEach(() => {
+      for (const dir of tempDirs.splice(0)) {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
 
-    expect(buildCuesRows(fromArtifact)).toEqual(buildCuesRows(fromLoader));
-    expect(buildCuesRows(fromArtifact)).toEqual(
-      buildAlignmentRows(prepared).filter((row) => row.kind === "cue"),
-    );
+    // Millisecond times, so the artifact's rounding to ms changes nothing.
+    const VTT = `WEBVTT
+
+00:00:01.000 --> 00:00:03.500
+one two
+
+00:00:04.000 --> 00:00:06.250
+♪
+
+00:00:07.000 --> 01:00:16.000
+three
+`;
+
+    /** The loader path: the VTT on disk, read by the transcript loader. */
+    function loaderCues(vtt: string) {
+      const base = mkdtempSync(join(tmpdir(), "transcript-rows-"));
+      tempDirs.push(base);
+      const corporaDir = join(base, "audiobooks");
+      const transcriptionsDir = join(base, "transcriptions");
+      const bookDir = join(corporaDir, "Book");
+      mkdirSync(bookDir, { recursive: true });
+      mkdirSync(transcriptionsDir, { recursive: true });
+      writeFileSync(join(bookDir, "Book.m4b"), "");
+      writeFileSync(join(bookDir, "cover.jpg"), "");
+      writeFileSync(join(transcriptionsDir, "Book.vtt"), vtt);
+      const config: BookplayerConfig = {
+        repoRoot: base,
+        activeRoot: { name: "fixtures", corporaDir, transcriptionsDir },
+        dataDir: join(base, "data"),
+        cacheFile: join(base, "data", "cache", "index.json"),
+        evidenceDir: join(base, "data", "evidence"),
+        ffprobeConcurrency: 2,
+        audiobookshelf: null,
+      };
+      const [book] = scanRoot(config.activeRoot).books;
+      if (!book) throw new Error("expected one book");
+      return loadTranscript(config, book);
+    }
+
+    test("the same VTT yields the same complete cues and rows", () => {
+      // The artifact path: the cue table the alignment stores for this VTT.
+      const prepared = {
+        artifact: { vtt: { cues: columns(buildVttSequence(VTT).cues) } },
+      } as unknown as PreparedAlignment;
+      const fromArtifact = cuesFromArtifact(prepared);
+      const fromLoader = loaderCues(VTT);
+
+      expect(fromArtifact).toEqual([
+        { startSec: 1, endSec: 3.5, text: "one two" },
+        { startSec: 4, endSec: 6.25, text: "♪" },
+        { startSec: 7, endSec: 3616, text: "three" },
+      ]);
+      expect(fromLoader).toEqual(fromArtifact);
+      expect(buildCuesRows(fromLoader ?? [])).toEqual(
+        buildCuesRows(fromArtifact),
+      );
+    });
+
+    test("the cues rows are the alignment view's cue rows", () => {
+      const prepared = fixture({ cues: specs, gapEpubTokens: [3, 0, 0] });
+
+      expect(buildCuesRows(cuesFromArtifact(prepared))).toEqual(
+        buildAlignmentRows(prepared).filter((row) => row.kind === "cue"),
+      );
+    });
   });
 
   test("cuesFromArtifact reads start, end and text from the columns", () => {
@@ -303,5 +383,46 @@ describe("cues view rows", () => {
 
   test("no cues, no rows", () => {
     expect(buildCuesRows([])).toEqual([]);
+  });
+});
+
+describe("scroll anchor", () => {
+  const cues = [{ startSec: 1 }, { startSec: 4 }, { startSec: 7 }];
+
+  test("the active cue is the anchor", () => {
+    expect(anchorCueIndex(cues, 1, 5)).toBe(1);
+  });
+
+  test("between cues, the last cue started is the anchor", () => {
+    expect(anchorCueIndex(cues, -1, 5.5)).toBe(1);
+    expect(anchorCueIndex(cues, -1, 99)).toBe(2);
+  });
+
+  test("no audio position, or before the first cue: no anchor", () => {
+    expect(anchorCueIndex(cues, -1, null)).toBe(-1);
+    expect(anchorCueIndex(cues, -1, 0.5)).toBe(-1);
+  });
+
+  test("the anchor row is the cue's row, past any gap rows", () => {
+    const prepared = fixture({
+      cues: [
+        { startSec: 1, text: "a", tokens: [[0, 1]] },
+        { startSec: 2, text: "b", tokens: [[0, 1]] },
+      ],
+      leadingGapEpubTokens: 2,
+      gapEpubTokens: [3, 0],
+    });
+    const rows = buildAlignmentRows(prepared);
+
+    // rows: leading gap, cue 0, gap, cue 1
+    expect(anchorRowIndex(rows, 0)).toBe(1);
+    expect(anchorRowIndex(rows, 1)).toBe(3);
+  });
+
+  test("no cue, or a cue without a row: no anchor row", () => {
+    const rows = buildCuesRows([{ startSec: 1 }]);
+
+    expect(anchorRowIndex(rows, -1)).toBe(-1);
+    expect(anchorRowIndex(rows, 5)).toBe(-1);
   });
 });

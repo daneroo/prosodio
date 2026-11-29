@@ -7,6 +7,7 @@
  * only from the alignment client.
  */
 import type { PreparedAlignment } from "#/lib/alignment-client";
+import { lastStartedIndex } from "./cues.ts";
 
 export type AlignmentRow =
   | { kind: "gap"; key: string; tokens: number }
@@ -14,7 +15,7 @@ export type AlignmentRow =
 
 /** A cue as the cues view lists it, whichever source it came from (the
  * alignment artifact's columns or the transcript loader). */
-export interface CueLine {
+export interface Cue {
   startSec: number;
   endSec: number;
   text: string;
@@ -63,7 +64,7 @@ export function buildAlignmentRows(
 }
 
 /** The artifact's cue columns as cue lines (cues view, alignment ready). */
-export function cuesFromArtifact(prepared: PreparedAlignment): Array<CueLine> {
+export function cuesFromArtifact(prepared: PreparedAlignment): Array<Cue> {
   const { startSec, endSec, text } = prepared.artifact.vtt.cues;
   return startSec.map((start, index) => ({
     startSec: start,
@@ -137,4 +138,30 @@ export function firstMatchedToken(
     if ((prepared.epubSeq[seq] ?? -1) >= 0) return seq;
   }
   return null;
+}
+
+/**
+ * The cue to keep in view: the active cue, else (between words or cues, where
+ * none is active) the last cue started, so a hand-over between views lands on
+ * the cue being heard. -1: none (audio position unknown or before the first
+ * cue).
+ */
+export function anchorCueIndex(
+  cues: ReadonlyArray<{ startSec: number }>,
+  activeCue: number,
+  audioPosition: number | null,
+): number {
+  if (activeCue >= 0) return activeCue;
+  return audioPosition === null ? -1 : lastStartedIndex(cues, audioPosition);
+}
+
+/** The index in `rows` of the row for `cueIndex`; -1 when there is none. */
+export function anchorRowIndex(
+  rows: ReadonlyArray<AlignmentRow>,
+  cueIndex: number,
+): number {
+  if (cueIndex < 0) return -1;
+  return rows.findIndex(
+    (row) => row.kind === "cue" && row.cueIndex === cueIndex,
+  );
 }

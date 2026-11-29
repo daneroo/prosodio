@@ -18,17 +18,20 @@ import { Captions, Highlighter } from "lucide-react";
 
 import { formatDuration } from "#/lib/browse";
 import type { PreparedAlignment } from "#/lib/alignment-client";
-import { activeCueIndex, lastStartedIndex } from "#/lib/cues";
+import { activeCueIndex } from "#/lib/cues";
+import { playerModeFor, resolveGesture } from "#/lib/player-rules";
 import type { TranscriptView } from "#/lib/player-rules";
 import type { PlayerSync } from "#/lib/player-sync";
 import { useTranscriptLoad } from "#/lib/transcript-load";
 import {
+  anchorCueIndex,
+  anchorRowIndex,
   buildAlignmentRows,
   buildCueSegments,
   buildCuesRows,
   cuesFromArtifact,
 } from "#/lib/transcript-rows";
-import type { AlignmentRow, CueLine } from "#/lib/transcript-rows";
+import type { AlignmentRow, Cue } from "#/lib/transcript-rows";
 import type { LocateResult } from "#/components/EpubReader";
 
 type LocateFailure = Extract<LocateResult, { ok: false }>;
@@ -246,24 +249,27 @@ function CuesView({
   canSeek,
   onCuesRowClick,
 }: {
-  cues: Array<CueLine>;
+  cues: Array<Cue>;
   audioPosition: number | null;
   canSeek: boolean;
   onCuesRowClick: (startSec: number) => void;
 }) {
   const rows = useMemo(() => buildCuesRows(cues), [cues]);
+  // Rows are interactive only when the player rules give a cues view click
+  // something to do (follow mode: nothing).
+  const clickable = !resolveGesture({
+    gesture: "row-click",
+    mode: playerModeFor(canSeek),
+    view: "cues",
+    wordMatched: false,
+  }).every((effect) => effect.kind === "nothing");
   const activeCue = useMemo(
     () => (audioPosition === null ? -1 : activeCueIndex(cues, audioPosition)),
     [cues, audioPosition],
   );
   // Cue rows are one per cue, so the anchor cue index is its row index.
   const anchorCue = useMemo(
-    () =>
-      activeCue >= 0
-        ? activeCue
-        : audioPosition === null
-          ? -1
-          : lastStartedIndex(cues, audioPosition),
+    () => anchorCueIndex(cues, activeCue, audioPosition),
     [cues, audioPosition, activeCue],
   );
   return (
@@ -272,11 +278,11 @@ function CuesView({
       anchorRow={anchorCue}
       renderRow={(row) =>
         row.kind === "cue" ? (
-          <CueButton
+          <CuesViewRow
             cue={cues[row.cueIndex]}
             isActive={row.cueIndex === activeCue}
             title={canSeek ? "Play from this cue" : undefined}
-            onClick={onCuesRowClick}
+            onClick={clickable ? onCuesRowClick : undefined}
           />
         ) : null
       }
@@ -295,7 +301,7 @@ function AlignmentView({
   onWordClick,
 }: {
   prepared: PreparedAlignment;
-  cues: Array<CueLine>;
+  cues: Array<Cue>;
   audioPosition: number | null;
   activeTokenSeq: number;
   activeCueIndex: number;
@@ -304,22 +310,9 @@ function AlignmentView({
   onWordClick: (tokenSeq: number) => void;
 }) {
   const rows = useMemo(() => buildAlignmentRows(prepared), [prepared]);
-  // Between words there is no active cue; anchor on the last one started so
-  // a hand-over from the cues view lands on the cue being heard.
-  const anchorCue =
-    activeCue >= 0
-      ? activeCue
-      : audioPosition === null
-        ? -1
-        : lastStartedIndex(cues, audioPosition);
   const anchorRow = useMemo(
-    () =>
-      anchorCue < 0
-        ? -1
-        : rows.findIndex(
-            (row) => row.kind === "cue" && row.cueIndex === anchorCue,
-          ),
-    [rows, anchorCue],
+    () => anchorRowIndex(rows, anchorCueIndex(cues, activeCue, audioPosition)),
+    [rows, cues, activeCue, audioPosition],
   );
   return (
     <VirtualRows
@@ -406,18 +399,40 @@ function VirtualRows({
 }
 
 /** A cues view row: time column + the cue text as the VTT has it. */
-function CueButton({
+function CuesViewRow({
   cue,
   isActive,
   title,
   onClick,
 }: {
-  cue: CueLine | undefined;
+  cue: Cue | undefined;
   isActive: boolean;
   title: string | undefined;
-  onClick: (startSec: number) => void;
+  /** Absent: a click does nothing, so the row is static text, not a button. */
+  onClick: ((startSec: number) => void) | undefined;
 }) {
   if (!cue) return null;
+  const content = (
+    <>
+      <span className="mr-1.5 text-[10px] tabular-nums text-cue-time">
+        {formatDuration(cue.startSec)}
+      </span>
+      <span className={isActive ? "text-cue-active-text" : "text-cue-text"}>
+        {cue.text}
+      </span>
+    </>
+  );
+  if (!onClick) {
+    return (
+      <div
+        className={`block w-full rounded px-2 py-0.5 text-left text-xs ${
+          isActive ? "bg-cue-active-bg" : ""
+        }`}
+      >
+        {content}
+      </div>
+    );
+  }
   return (
     <button
       type="button"
@@ -427,12 +442,7 @@ function CueButton({
         isActive ? "bg-cue-active-bg" : "hover:bg-row-hover-bg"
       }`}
     >
-      <span className="mr-1.5 text-[10px] tabular-nums text-cue-time">
-        {formatDuration(cue.startSec)}
-      </span>
-      <span className={isActive ? "text-cue-active-text" : "text-cue-text"}>
-        {cue.text}
-      </span>
+      {content}
     </button>
   );
 }

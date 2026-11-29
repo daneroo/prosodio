@@ -16,7 +16,7 @@ import {
 } from "react";
 import type { FormEvent, ReactNode } from "react";
 
-import { epubLocatorAt, tokenRaw } from "@prosodio/align/browser";
+import { epubLocatorAt } from "@prosodio/align/browser";
 
 import { EMPTY_SEARCH, FONT_NAMES, THEME_NAMES } from "#/components/EpubReader";
 import { ReaderToolbar } from "#/components/ReaderToolbar";
@@ -24,6 +24,7 @@ import { SearchPanel } from "#/components/SearchPanel";
 import { TranscriptPanel } from "#/components/TranscriptPanel";
 import { playerModeFor, resolveGesture, selectView } from "#/lib/player-rules";
 import type { Effect, TranscriptView } from "#/lib/player-rules";
+import { tokenInfoAt } from "#/lib/token-info";
 import { firstMatchedToken } from "#/lib/transcript-rows";
 import { seekTargetForBookPoint, usePlayerSync } from "#/lib/player-sync";
 import type { ActiveTokenInfo } from "#/lib/player-sync";
@@ -232,6 +233,8 @@ export function PlayerView({
       void controller
         .locate(locator)
         .then((result) => {
+          // Overtaken by a newer locate: it reports, not this one.
+          if (result.ok && "superseded" in result) return;
           if (result.ok) {
             setLocateFailure(null);
           } else {
@@ -303,15 +306,8 @@ export function PlayerView({
   );
 
   const tokenInfo = useCallback(
-    (seq: number): ActiveTokenInfo | null => {
-      if (!sync.prepared) return null;
-      const epubSeq = sync.prepared.epubSeq[seq] ?? -1;
-      return {
-        vttSeq: seq,
-        epubSeq: epubSeq >= 0 ? epubSeq : null,
-        raw: tokenRaw(sync.prepared.artifact.vtt, seq),
-      };
-    },
+    (seq: number): ActiveTokenInfo | null =>
+      sync.prepared ? tokenInfoAt(sync.prepared, seq) : null,
     [sync.prepared],
   );
 
@@ -566,13 +562,6 @@ export function PlayerView({
               </p>
             </div>
           </div>
-        ) : readerError ? (
-          <div className="flex h-full items-center justify-center p-8">
-            <div className="text-center">
-              <p className="mb-1 text-sm text-red-400">Unable to load EPUB</p>
-              <p className="text-xs text-slate-500">{readerError}</p>
-            </div>
-          </div>
         ) : (
           // Transcript split (plan D3): desktop side-by-side 50/50, mobile
           // stacks vertically; closed = full-band reader (EpubReader's
@@ -596,37 +585,52 @@ export function PlayerView({
                 onCycleFont={cycleFont}
               />
               <div className="relative min-h-0 flex-1">
-                <Suspense
-                  fallback={
-                    <div className="flex h-full items-center justify-center">
-                      <p className="animate-pulse text-sm text-slate-400">
-                        Loading EPUB…
+                {readerError ? (
+                  // The error stays inside the ebook panel: a usable
+                  // transcript panel beside it remains available.
+                  <div className="flex h-full items-center justify-center p-8">
+                    <div className="text-center">
+                      <p className="mb-1 text-sm text-red-400">
+                        Unable to load EPUB
                       </p>
+                      <p className="text-xs text-slate-500">{readerError}</p>
                     </div>
-                  }
-                >
-                  <EpubReader
-                    bookId={book.id}
-                    epubUrl={`/api/epub/${book.id}`}
-                    onController={setController}
-                    onToc={setToc}
-                    onSearchState={setSearchState}
-                    onError={setReaderError}
-                    onWordActivate={canAlign ? onWordActivate : undefined}
-                    onThemeChange={setTheme}
-                    onFontChange={setFont}
-                  />
-                </Suspense>
-                <SearchPanel
-                  panelOpen={panelOpen}
-                  searchState={searchState}
-                  queryInput={queryInput}
-                  onQueryInput={setQueryInput}
-                  onSubmit={submitSearch}
-                  onClose={closeSearch}
-                  onGotoResult={gotoResult}
-                  onShowResults={showResults}
-                />
+                  </div>
+                ) : (
+                  <>
+                    <Suspense
+                      fallback={
+                        <div className="flex h-full items-center justify-center">
+                          <p className="animate-pulse text-sm text-slate-400">
+                            Loading EPUB…
+                          </p>
+                        </div>
+                      }
+                    >
+                      <EpubReader
+                        bookId={book.id}
+                        epubUrl={`/api/epub/${book.id}`}
+                        onController={setController}
+                        onToc={setToc}
+                        onSearchState={setSearchState}
+                        onError={setReaderError}
+                        onWordActivate={canAlign ? onWordActivate : undefined}
+                        onThemeChange={setTheme}
+                        onFontChange={setFont}
+                      />
+                    </Suspense>
+                    <SearchPanel
+                      panelOpen={panelOpen}
+                      searchState={searchState}
+                      queryInput={queryInput}
+                      onQueryInput={setQueryInput}
+                      onSubmit={submitSearch}
+                      onClose={closeSearch}
+                      onGotoResult={gotoResult}
+                      onShowResults={showResults}
+                    />
+                  </>
+                )}
               </div>
             </div>
             {canAlign && alignOpen && (

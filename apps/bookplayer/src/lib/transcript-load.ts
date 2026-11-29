@@ -1,8 +1,8 @@
 /**
  * Transcript load hook: owns one transcript server-function request for the
- * current book and reports its loading / ready / none / error state. Lives in
- * lib (not the strip component) so the transcript panel and the strip share
- * one request lifecycle; the lifecycle test runs under JSDOM.
+ * current book and reports its loading / ready / none / error state. Feeds
+ * the transcript panel's cues view when the alignment isn't ready. A React
+ * hook, so its lifecycle test runs under JSDOM.
  */
 import { useEffect, useState } from "react";
 

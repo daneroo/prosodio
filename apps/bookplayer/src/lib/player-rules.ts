@@ -92,11 +92,11 @@ export function resolveGesture({
   view,
   wordMatched,
 }: GestureInput): Array<Effect> {
-  const local = mode === "local-mode";
+  const inLocalMode = mode === "local-mode";
   switch (gesture) {
     case "row-click":
     case "word-click":
-      if (local) {
+      if (inLocalMode) {
         const seek: Effect = { kind: "seek" };
         return view === "alignment" && wordMatched && gesture === "word-click"
           ? [seek, { kind: "show-in-ebook" }]
@@ -106,7 +106,7 @@ export function resolveGesture({
         ? [{ kind: "show-in-ebook" }, { kind: "unlink" }]
         : NOTHING;
     case "ebook-double-click":
-      return local
+      return inLocalMode
         ? [{ kind: "seek" }]
         : [{ kind: "notice", message: FOLLOW_MODE_SEEK_NOTICE }];
     case "ebook-navigate":
