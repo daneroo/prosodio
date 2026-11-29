@@ -16,12 +16,15 @@ import {
 } from "react";
 import type { FormEvent, ReactNode } from "react";
 
-import { epubLocatorAt } from "@prosodio/align/browser";
+import { epubLocatorAt, tokenRaw } from "@prosodio/align/browser";
 
 import { AlignmentViewer } from "#/components/AlignmentViewer";
 import { EMPTY_SEARCH, FONT_NAMES, THEME_NAMES } from "#/components/EpubReader";
 import { ReaderToolbar } from "#/components/ReaderToolbar";
 import { SearchPanel } from "#/components/SearchPanel";
+import { playerModeFor, resolveGesture } from "#/lib/player-rules";
+import type { Effect } from "#/lib/player-rules";
+import { firstMatchedToken } from "#/lib/transcript-rows";
 import { seekTargetForBookPoint, usePlayerSync } from "#/lib/player-sync";
 import type { ActiveTokenInfo } from "#/lib/player-sync";
 import { useWakeLock } from "#/lib/wake-lock";
@@ -50,8 +53,10 @@ interface PlayerViewProps {
   /** Seconds into the audiobook; drives the active token/cue. null while
    *  unknown (follow mode before its first tick). */
   audioPosition: number | null;
-  /** Moves the audio position (alignment panel click, reverse sync). */
-  onSeek: (sec: number) => void;
+  /** Moves the audio position (alignment panel click, reverse sync). Absent
+   *  in follow mode: audiobookshelf owns playback. Its presence is what makes
+   *  this local mode. */
+  onSeek?: (sec: number) => void;
   /** Bottom bar content, owned by the player that renders this view. */
   bottomBar: ReactNode;
 }
@@ -113,6 +118,14 @@ export function PlayerView({
     },
     [],
   );
+  const showNotice = useCallback((message: string) => {
+    if (reverseSyncTimerRef.current) clearTimeout(reverseSyncTimerRef.current);
+    setReverseSyncNotice(message);
+    reverseSyncTimerRef.current = setTimeout(
+      () => setReverseSyncNotice(null),
+      2500,
+    );
+  }, []);
   // Alignment split: default on (plan D3) whenever both sides exist.
   const canAlign = book.hasEpub && book.hasVtt;
   const [alignOpen, setAlignOpen] = useState(canAlign);
@@ -161,18 +174,6 @@ export function PlayerView({
     controller?.clearSearch();
   }, [controller]);
 
-  // Jumping to a specific result index is shared by the full result list
-  // (a fresh pick unlinks, matching Chapters/pager) and the collapsed
-  // mini-pager (prev/next within an already-chosen result leaves the link
-  // as-is — it's just paging the same match, not a new navigation).
-  const gotoResult = useCallback(
-    (index: number, opts?: { unlink?: boolean }) => {
-      if (opts?.unlink) setLinked(false);
-      controller?.gotoResult(index);
-    },
-    [controller],
-  );
-
   const showResults = useCallback(() => {
     setSearchState((s) => ({ ...s, activeIndex: null }));
   }, []);
@@ -216,6 +217,108 @@ export function PlayerView({
     [controller, sync.prepared],
   );
 
+  const mode = playerModeFor(onSeek !== undefined);
+
+  // Carries out the effects the player rules resolve for a gesture. `target`
+  // is what the gesture points at: a seek time and/or a token to show.
+  const carryOut = useCallback(
+    (
+      effects: ReadonlyArray<Effect>,
+      target: { seekSec?: number; token?: ActiveTokenInfo | null },
+    ) => {
+      for (const effect of effects) {
+        switch (effect.kind) {
+          case "seek":
+            if (target.seekSec !== undefined) onSeek?.(target.seekSec);
+            break;
+          case "show-in-ebook":
+            if (target.token) showInBook(target.token);
+            break;
+          case "link":
+            setLinked(true);
+            break;
+          case "unlink":
+            setLinked(false);
+            break;
+          case "notice":
+            showNotice(effect.message);
+            break;
+          case "nothing":
+            break;
+        }
+      }
+    },
+    [onSeek, showInBook, showNotice],
+  );
+
+  // Ebook navigation by hand (chapters, pager, search result) goes through
+  // the same rules.
+  const ebookNavigated = useCallback(
+    () =>
+      carryOut(
+        resolveGesture({
+          gesture: "ebook-navigate",
+          mode,
+          view: "alignment",
+          wordMatched: false,
+        }),
+        {},
+      ),
+    [carryOut, mode],
+  );
+
+  const tokenInfo = useCallback(
+    (seq: number): ActiveTokenInfo | null => {
+      if (!sync.prepared) return null;
+      const epubSeq = sync.prepared.epubSeq[seq] ?? -1;
+      return {
+        vttSeq: seq,
+        epubSeq: epubSeq >= 0 ? epubSeq : null,
+        raw: tokenRaw(sync.prepared.artifact.vtt, seq),
+      };
+    },
+    [sync.prepared],
+  );
+
+  // Alignment panel gestures: the rules decide, this carries out.
+  const onCueClick = useCallback(
+    (cueIndex: number) => {
+      const prepared = sync.prepared;
+      if (!prepared) return;
+      const seq = firstMatchedToken(prepared, cueIndex);
+      carryOut(
+        resolveGesture({
+          gesture: "row-click",
+          mode,
+          view: "alignment",
+          wordMatched: seq !== null,
+        }),
+        {
+          seekSec: prepared.artifact.vtt.cues.startSec[cueIndex] ?? 0,
+          token: seq === null ? null : tokenInfo(seq),
+        },
+      );
+    },
+    [sync.prepared, mode, carryOut, tokenInfo],
+  );
+  const onWordClick = useCallback(
+    (seq: number) => {
+      const prepared = sync.prepared;
+      if (!prepared) return;
+      const token = tokenInfo(seq);
+      carryOut(
+        resolveGesture({
+          gesture: "word-click",
+          mode,
+          view: "alignment",
+          wordMatched: token?.epubSeq != null,
+        }),
+        { seekSec: prepared.tokenStart[seq], token },
+      );
+    },
+    [sync.prepared, mode, carryOut, tokenInfo],
+  );
+
   // Reverse-sync gesture (plan S4): double-click a word in the reader ->
   // seek the audio there. Play/pause state is untouched — only position
   // moves. The seek does NOT unlink: it re-syncs playback, and resetting
@@ -224,6 +327,17 @@ export function PlayerView({
   // it as already shown.
   const onWordActivate = useCallback(
     (point: WordActivatePoint) => {
+      const effects = resolveGesture({
+        gesture: "ebook-double-click",
+        mode,
+        view: "alignment",
+        wordMatched: true,
+      });
+      // Follow mode: the rules say notice, not seek.
+      if (!effects.some((effect) => effect.kind === "seek")) {
+        carryOut(effects, {});
+        return;
+      }
       if (!sync.prepared) return;
       const target = seekTargetForBookPoint(sync.prepared, point);
       if ("error" in target) {
@@ -231,24 +345,29 @@ export function PlayerView({
           target.error === "no-match-forward"
             ? "word not in the alignment (no match ahead)"
             : "couldn't resolve the clicked word";
-        if (reverseSyncTimerRef.current) {
-          clearTimeout(reverseSyncTimerRef.current);
-        }
-        setReverseSyncNotice(message);
-        reverseSyncTimerRef.current = setTimeout(
-          () => setReverseSyncNotice(null),
-          2500,
-        );
+        showNotice(message);
         return;
       }
       // Seek a hair INTO the token, not exactly onto its boundary: the media
       // element quantizes currentTime and can read back just below the set
       // value, which would make activeTokenAt resolve the PREVIOUS token (the
       // consistent off-by-one-word Daniel observed in P2.6).
-      onSeek(target.timeSec + 0.02);
+      carryOut(effects, { seekSec: target.timeSec + 0.02 });
       lastLocatedSeqRef.current = -1;
     },
-    [sync.prepared, onSeek],
+    [sync.prepared, mode, carryOut, showNotice],
+  );
+
+  // Jumping to a specific result index is shared by the full result list
+  // (a fresh pick unlinks, matching Chapters/pager) and the collapsed
+  // mini-pager (prev/next within an already-chosen result leaves the link
+  // as-is — it's just paging the same match, not a new navigation).
+  const gotoResult = useCallback(
+    (index: number, opts?: { unlink?: boolean }) => {
+      if (opts?.unlink) ebookNavigated();
+      controller?.gotoResult(index);
+    },
+    [controller, ebookNavigated],
   );
 
   // Token transitions drive the link independently of whether the
@@ -269,14 +388,24 @@ export function PlayerView({
   // Re-linking locates the current token immediately rather than
   // waiting for the next transition.
   const toggleLink = useCallback(() => {
-    const enabling = !linked;
-    setLinked(enabling);
-    const latest = sync.activeToken;
-    if (enabling && latest && latest.epubSeq !== null) {
-      lastLocatedSeqRef.current = latest.epubSeq;
-      showInBook(latest);
+    if (linked) {
+      setLinked(false);
+      return;
     }
-  }, [linked, sync.activeToken, showInBook]);
+    const latest = sync.activeToken;
+    if (latest && latest.epubSeq !== null) {
+      lastLocatedSeqRef.current = latest.epubSeq;
+    }
+    carryOut(
+      resolveGesture({
+        gesture: "relink",
+        mode,
+        view: "alignment",
+        wordMatched: latest?.epubSeq != null,
+      }),
+      { token: latest },
+    );
+  }, [linked, sync.activeToken, mode, carryOut]);
 
   // Header toggles: one string serves as both the accessible name and the
   // hover tooltip, and names the action a click performs.
@@ -391,7 +520,7 @@ export function PlayerView({
                 panelOpen={panelOpen}
                 onOpenSearch={() => setPanelOpen(true)}
                 onCloseSearch={closeSearch}
-                onUnlink={() => setLinked(false)}
+                onUnlink={ebookNavigated}
                 theme={theme}
                 onCycleTheme={cycleTheme}
                 font={font}
@@ -438,8 +567,9 @@ export function PlayerView({
                   status={sync.status}
                   activeTokenSeq={sync.activeTokenSeq}
                   activeCueIndex={sync.activeCueIndex}
-                  onSeek={onSeek}
-                  onShowInBook={showInBook}
+                  canSeek={onSeek !== undefined}
+                  onCueClick={onCueClick}
+                  onWordClick={onWordClick}
                   locateFailure={locateFailure}
                 />
               </div>

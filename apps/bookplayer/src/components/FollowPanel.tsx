@@ -6,7 +6,7 @@
  *   ✓▶  1:30:58  11s  1.70×   − +1.0 +   ⏏
  *
  * connection and clock state, audio position, tick age, rate, the offset
- * control, and eject (Stop following: back to the local player).
+ * control, and eject (Stop following: back to local mode).
  */
 import { Link } from "@tanstack/react-router";
 import {

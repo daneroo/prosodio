@@ -4,7 +4,7 @@
  * thoughts/plans/bookplayer-align-refine-model.md, T4.2). Matches are
  * word-by-word — one cue can mix matched and unmatched tokens. During
  * playback the active cue and its active token are highlighted. Residual-gap
- * markers flag book content the narration never reads. Click seeks. A pure
+ * markers flag book content the narration never reads. Clicks are reported to the player view. A pure
  * subscriber (plan thoughts/plans/player-sync-core.md, S2): the player view's
  * usePlayerSync hook (lib/player-sync.ts) owns the artifact fetch/prepare and
  * the active-token/cue derivation, so the link works with this panel
@@ -16,7 +16,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { formatDuration } from "#/lib/browse";
 import type { PreparedAlignment } from "#/lib/alignment-client";
-import type { ActiveTokenInfo, PlayerSync } from "#/lib/player-sync";
+import type { PlayerSync } from "#/lib/player-sync";
 import { buildAlignmentRows, buildCueSegments } from "#/lib/transcript-rows";
 import type { LocateResult } from "#/components/EpubReader";
 
@@ -27,10 +27,11 @@ interface AlignmentViewerProps {
   status: PlayerSync["status"];
   activeTokenSeq: number;
   activeCueIndex: number;
-  onSeek: (sec: number) => void;
-  /** "Show in book": the clicked matched token (word clicks seek AND show;
-   * see CueRow). */
-  onShowInBook?: (token: ActiveTokenInfo) => void;
+  /** Whether clicks can move the audio (local mode); only affects the word
+   * tooltip. What a click does is decided by the player view's gesture rules. */
+  canSeek: boolean;
+  onCueClick: (cueIndex: number) => void;
+  onWordClick: (tokenSeq: number) => void;
   /** Last failed EPUB link/show-in-book attempt; rendered as a status hint. */
   locateFailure?: LocateFailure | null;
 }
@@ -40,8 +41,9 @@ export function AlignmentViewer({
   status,
   activeTokenSeq,
   activeCueIndex,
-  onSeek,
-  onShowInBook,
+  canSeek,
+  onCueClick,
+  onWordClick,
   locateFailure,
 }: AlignmentViewerProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -145,8 +147,9 @@ export function AlignmentViewer({
                     cueIndex={row.cueIndex}
                     isActive={row.cueIndex === activeCueIndex}
                     activeTokenSeq={activeTokenSeq}
-                    onSeek={onSeek}
-                    onShowInBook={onShowInBook}
+                    canSeek={canSeek}
+                    onCueClick={onCueClick}
+                    onWordClick={onWordClick}
                   />
                 )}
               </div>
@@ -163,15 +166,17 @@ function CueRow({
   cueIndex,
   isActive,
   activeTokenSeq,
-  onSeek,
-  onShowInBook,
+  canSeek,
+  onCueClick,
+  onWordClick,
 }: {
   prepared: PreparedAlignment;
   cueIndex: number;
   isActive: boolean;
   activeTokenSeq: number;
-  onSeek: (sec: number) => void;
-  onShowInBook?: (token: ActiveTokenInfo) => void;
+  canSeek: boolean;
+  onCueClick: (cueIndex: number) => void;
+  onWordClick: (tokenSeq: number) => void;
 }) {
   const startSec = prepared.artifact.vtt.cues.startSec[cueIndex] ?? 0;
   const segments = useMemo(
@@ -183,7 +188,7 @@ function CueRow({
   return (
     <button
       type="button"
-      onClick={() => onSeek(startSec)}
+      onClick={() => onCueClick(cueIndex)}
       className={`block w-full rounded px-2 py-0.5 text-left text-xs transition-colors ${
         isActive ? "bg-cue-active-bg" : "hover:bg-row-hover-bg"
       }`}
@@ -205,11 +210,10 @@ function CueRow({
         const seq = segment.tokenSeq;
         const matched = (prepared.epubSeq[seq] ?? -1) >= 0;
         const isActiveToken = isActive && seq === activeTokenSeq;
-        const canShowToken = onShowInBook !== undefined && matched;
         return (
           // One gesture per word (symmetric with the reader's dblclick
-          // reverse-sync): a single click seeks to THAT word's time and,
-          // when it's matched, also shows it in the book. The enclosing row
+          // reverse-sync); what it does per player mode is decided by the
+          // player rules, not here. The enclosing row
           // is already a <button> (cue-start seek), so these stay <span>s
           // with onClick+stopPropagation — nesting buttons would be invalid
           // interactive semantics.
@@ -226,16 +230,15 @@ function CueRow({
             }`}
             onClick={(event) => {
               event.stopPropagation();
-              onSeek(prepared.tokenStart[seq] ?? startSec);
-              if (canShowToken) {
-                onShowInBook({
-                  vttSeq: seq,
-                  epubSeq: prepared.epubSeq[seq] ?? null,
-                  raw: segment.text,
-                });
-              }
+              onWordClick(seq);
             }}
-            title={`Play from this word${canShowToken ? " (shows in book)" : ""}`}
+            title={
+              canSeek
+                ? `Play from this word${matched ? " (shows in book)" : ""}`
+                : matched
+                  ? "Show in book"
+                  : undefined
+            }
           >
             {segment.text}
           </span>

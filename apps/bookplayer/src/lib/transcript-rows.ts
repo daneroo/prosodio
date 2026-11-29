@@ -92,3 +92,17 @@ export function buildCueSegments(
   }
   return segments;
 }
+
+/** The first VTT token of a cue that matched an ebook word, or null. */
+export function firstMatchedToken(
+  prepared: PreparedAlignment,
+  cueIndex: number,
+): number | null {
+  const start = prepared.cueTokenStart[cueIndex] ?? -1;
+  const count = prepared.cueTokenCount[cueIndex] ?? 0;
+  if (start < 0) return null;
+  for (let seq = start; seq < start + count; seq++) {
+    if ((prepared.epubSeq[seq] ?? -1) >= 0) return seq;
+  }
+  return null;
+}

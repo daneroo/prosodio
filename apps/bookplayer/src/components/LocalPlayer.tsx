@@ -1,5 +1,5 @@
 /**
- * Local player: Bookplayer's own audio. Owns the audio element, keyboard
+ * Local player (local mode): Bookplayer's own audio. Owns the audio element, keyboard
  * control (via useAudioTransport) and the bottom bar — transcript panel plus
  * audio control panel (PlayerDock) — and feeds the audio position into the
  * shared PlayerView.
