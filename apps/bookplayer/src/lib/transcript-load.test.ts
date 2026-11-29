@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { JSDOM } from "jsdom";
 
-import { useTranscriptLoad } from "./Transcript.tsx";
+import { useTranscriptLoad } from "./transcript-load.ts";
 
 type TranscriptRequest = NonNullable<Parameters<typeof useTranscriptLoad>[1]>;
 type TranscriptState = ReturnType<typeof useTranscriptLoad>;

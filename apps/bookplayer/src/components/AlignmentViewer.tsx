@@ -17,6 +17,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { formatDuration } from "#/lib/browse";
 import type { PreparedAlignment } from "#/lib/alignment-client";
 import type { ActiveTokenInfo, PlayerSync } from "#/lib/player-sync";
+import { buildAlignmentRows, buildCueSegments } from "#/lib/transcript-rows";
 import type { LocateResult } from "#/components/EpubReader";
 
 type LocateFailure = Extract<LocateResult, { ok: false }>;
@@ -34,10 +35,6 @@ interface AlignmentViewerProps {
   locateFailure?: LocateFailure | null;
 }
 
-type AlignmentRow =
-  | { kind: "gap"; key: string; tokens: number }
-  | { kind: "cue"; key: string; cueIndex: number };
-
 export function AlignmentViewer({
   prepared,
   status,
@@ -49,35 +46,10 @@ export function AlignmentViewer({
 }: AlignmentViewerProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  const rows = useMemo(() => {
-    if (status !== "ready" || !prepared) return [];
-    const cueCount = prepared.artifact.vtt.cues.startSec.length;
-    const nextRows: Array<AlignmentRow> = [];
-    if (prepared.leadingGapEpubTokens > 0) {
-      nextRows.push({
-        kind: "gap",
-        key: "leading-gap",
-        tokens: prepared.leadingGapEpubTokens,
-      });
-    }
-    for (let cueIndex = 0; cueIndex < cueCount; cueIndex++) {
-      const startSec = prepared.artifact.vtt.cues.startSec[cueIndex]!;
-      nextRows.push({
-        kind: "cue",
-        key: `cue-${startSec}-${cueIndex}`,
-        cueIndex,
-      });
-      const gapTokens = prepared.gapEpubTokens[cueIndex] ?? 0;
-      if (gapTokens > 0) {
-        nextRows.push({
-          kind: "gap",
-          key: `gap-${startSec}-${cueIndex}`,
-          tokens: gapTokens,
-        });
-      }
-    }
-    return nextRows;
-  }, [status, prepared]);
+  const rows = useMemo(
+    () => (status !== "ready" || !prepared ? [] : buildAlignmentRows(prepared)),
+    [status, prepared],
+  );
 
   const activeRowIndex = useMemo(
     () =>
@@ -184,56 +156,6 @@ export function AlignmentViewer({
       </div>
     </div>
   );
-}
-
-/** One cue segment: either unstyled text between tokens (whitespace,
- * punctuation) or a token slice eligible for match/unmatched/active styling.
- * Slicing the raw cue text this way (instead of re-joining decoded tokens
- * with inserted spaces) keeps punctuation intact in the rendered line. */
-interface CueSegment {
-  key: string;
-  text: string;
-  tokenSeq: number | null;
-}
-
-function buildCueSegments(
-  prepared: PreparedAlignment,
-  cueIndex: number,
-): Array<CueSegment> {
-  const { artifact, cueTokenStart, cueTokenCount } = prepared;
-  const { vtt } = artifact;
-  const text = vtt.cues.text[cueIndex] ?? "";
-  const tokenStart = cueTokenStart[cueIndex] ?? -1;
-  const tokenCount = cueTokenCount[cueIndex] ?? 0;
-
-  if (tokenCount <= 0 || tokenStart < 0) {
-    return [{ key: "plain-0", text, tokenSeq: null }];
-  }
-
-  const segments: Array<CueSegment> = [];
-  let cursor = 0;
-  for (let k = 0; k < tokenCount; k++) {
-    const seq = tokenStart + k;
-    const charStart = vtt.tokens.charStart[seq] ?? cursor;
-    const charEnd = vtt.tokens.charEnd[seq] ?? charStart;
-    if (charStart > cursor) {
-      segments.push({
-        key: `gap-${seq}`,
-        text: text.slice(cursor, charStart),
-        tokenSeq: null,
-      });
-    }
-    segments.push({
-      key: `tok-${seq}`,
-      text: text.slice(charStart, charEnd),
-      tokenSeq: seq,
-    });
-    cursor = charEnd;
-  }
-  if (cursor < text.length) {
-    segments.push({ key: "trail", text: text.slice(cursor), tokenSeq: null });
-  }
-  return segments;
 }
 
 function CueRow({
