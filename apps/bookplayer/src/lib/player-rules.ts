@@ -18,6 +18,41 @@ export type PlayerMode = "local-mode" | "follow-mode";
 
 export type TranscriptView = "alignment" | "cues";
 
+/** The alignment's load state, as the player view's sync core reports it. */
+export type AlignmentStatus = "loading" | "ready" | "error" | "unavailable";
+
+export interface ViewSelectionInput {
+  /** The listener's global view choice; "alignment" until they choose. */
+  stored: TranscriptView;
+  hasEpub: boolean;
+  alignment: AlignmentStatus;
+}
+
+export interface ViewSelection {
+  /** The view the transcript panel shows. */
+  view: TranscriptView;
+  /** Whether the view toggle shows: only when both views are possible. */
+  toggle: boolean;
+}
+
+/**
+ * Which view the transcript panel shows. The alignment view needs an EPUB and
+ * a ready alignment; without them the cues view stands in. The fallback never
+ * rewrites the stored choice, so the next aligned book opens in the view the
+ * listener chose.
+ */
+export function selectView({
+  stored,
+  hasEpub,
+  alignment,
+}: ViewSelectionInput): ViewSelection {
+  const alignmentPossible = hasEpub && alignment === "ready";
+  return {
+    view: alignmentPossible ? stored : "cues",
+    toggle: alignmentPossible,
+  };
+}
+
 export type Gesture =
   | "row-click"
   | "word-click"

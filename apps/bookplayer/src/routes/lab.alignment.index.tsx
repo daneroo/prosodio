@@ -46,7 +46,7 @@ type LoadState =
  *  (a cold Compute can take minutes — see computeRow). */
 type RowBusy = "computing" | "evicting" | null;
 
-/** One decimal, matching AlignmentViewer's in-player metrics line. */
+/** One decimal (the player's header rounds to a whole percent). */
 function percent(ratio: number): string {
   return `${(ratio * 100).toFixed(1)}%`;
 }

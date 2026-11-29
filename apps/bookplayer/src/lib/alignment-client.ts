@@ -1,5 +1,5 @@
 /**
- * Client-side artifact contract for the AlignmentViewer (plan
+ * Client-side artifact contract for the transcript panel (plan
  * thoughts/plans/bookplayer-align-refine-model.md, T4.1). Two jobs, kept
  * separate:
  *

@@ -982,7 +982,7 @@ export function EpubReader({
           resizeTimer = setTimeout(() => {
             if (!alive() || !rendition) return;
             // epub.js only re-measures on WINDOW resize (stage.js:152), so a
-            // container-only resize — e.g. hiding the stacked alignment panel
+            // container-only resize — e.g. hiding the stacked transcript panel
             // on a phone — left pages laid out at the old height. resize()
             // with no args re-measures the container; it is a no-op when the
             // size is unchanged (manager resize, default/index.js:213).

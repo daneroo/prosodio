@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import type { PreparedAlignment } from "./alignment-client.ts";
-import { buildAlignmentRows, buildCueSegments } from "./transcript-rows.ts";
+import {
+  buildAlignmentRows,
+  buildCueSegments,
+  buildCuesRows,
+  cuesFromArtifact,
+} from "./transcript-rows.ts";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
 
 /**
@@ -248,5 +253,55 @@ describe("buildCueSegments", () => {
       { key: "gap-2", text: " ", tokenSeq: null },
       { key: "tok-2", text: "c", tokenSeq: 2 },
     ]);
+  });
+});
+
+describe("cues view rows", () => {
+  const specs: Array<CueSpec> = [
+    { startSec: 1, text: "one", tokens: [[0, 3]] },
+    { startSec: 4, text: "♪", tokens: [] },
+    { startSec: 7, text: "three", tokens: [[0, 5]] },
+  ];
+
+  test("one cue row per cue, with no gap rows", () => {
+    const prepared = fixture({
+      cues: specs,
+      leadingGapEpubTokens: 2,
+      gapEpubTokens: [3, 1, 0],
+    });
+
+    expect(buildCuesRows(cuesFromArtifact(prepared))).toEqual([
+      { kind: "cue", key: "cue-1-0", cueIndex: 0 },
+      { kind: "cue", key: "cue-4-1", cueIndex: 1 },
+      { kind: "cue", key: "cue-7-2", cueIndex: 2 },
+    ]);
+  });
+
+  test("both data sources yield the same rows as the alignment view's cue rows", () => {
+    const prepared = fixture({ cues: specs, gapEpubTokens: [3, 0, 0] });
+    const fromArtifact = cuesFromArtifact(prepared);
+    // What the transcript loader returns for the same VTT.
+    const fromLoader = specs.map((spec) => ({
+      startSec: spec.startSec,
+      endSec: spec.startSec + 1,
+      text: spec.text,
+    }));
+
+    expect(buildCuesRows(fromArtifact)).toEqual(buildCuesRows(fromLoader));
+    expect(buildCuesRows(fromArtifact)).toEqual(
+      buildAlignmentRows(prepared).filter((row) => row.kind === "cue"),
+    );
+  });
+
+  test("cuesFromArtifact reads start, end and text from the columns", () => {
+    expect(cuesFromArtifact(fixture({ cues: specs }))).toEqual([
+      { startSec: 1, endSec: 2, text: "one" },
+      { startSec: 4, endSec: 5, text: "♪" },
+      { startSec: 7, endSec: 8, text: "three" },
+    ]);
+  });
+
+  test("no cues, no rows", () => {
+    expect(buildCuesRows([])).toEqual([]);
   });
 });

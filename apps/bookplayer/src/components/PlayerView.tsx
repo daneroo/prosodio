@@ -18,12 +18,12 @@ import type { FormEvent, ReactNode } from "react";
 
 import { epubLocatorAt, tokenRaw } from "@prosodio/align/browser";
 
-import { AlignmentViewer } from "#/components/AlignmentViewer";
 import { EMPTY_SEARCH, FONT_NAMES, THEME_NAMES } from "#/components/EpubReader";
 import { ReaderToolbar } from "#/components/ReaderToolbar";
 import { SearchPanel } from "#/components/SearchPanel";
-import { playerModeFor, resolveGesture } from "#/lib/player-rules";
-import type { Effect } from "#/lib/player-rules";
+import { TranscriptPanel } from "#/components/TranscriptPanel";
+import { playerModeFor, resolveGesture, selectView } from "#/lib/player-rules";
+import type { Effect, TranscriptView } from "#/lib/player-rules";
 import { firstMatchedToken } from "#/lib/transcript-rows";
 import { seekTargetForBookPoint, usePlayerSync } from "#/lib/player-sync";
 import type { ActiveTokenInfo } from "#/lib/player-sync";
@@ -41,8 +41,12 @@ import type {
 
 type LocateFailure = Extract<LocateResult, { ok: false }>;
 
-/** Global, not per-book: whether the alignment split is shown. */
+/** Global, not per-book: whether the transcript panel is shown. (The key keeps
+ * its original name so stored preferences survive.) */
 const ALIGN_OPEN_KEY = "bookplayer:align-open";
+
+/** Global, not per-book: the listener's chosen transcript view. */
+const TRANSCRIPT_VIEW_KEY = "bookplayer:transcript-view";
 
 const EpubReader = lazy(() =>
   import("#/components/EpubReader").then((m) => ({ default: m.EpubReader })),
@@ -53,7 +57,7 @@ interface PlayerViewProps {
   /** Seconds into the audiobook; drives the active token/cue. null while
    *  unknown (follow mode before its first tick). */
   audioPosition: number | null;
-  /** Moves the audio position (alignment panel click, reverse sync). Absent
+  /** Moves the audio position (transcript panel click, reverse sync). Absent
    *  in follow mode: audiobookshelf owns playback. Its presence is what makes
    *  this local mode. */
   onSeek?: (sec: number) => void;
@@ -62,7 +66,7 @@ interface PlayerViewProps {
 }
 
 // Shared player view, three bands: single-row top bar, dominant ebook panel
-// (plus the alignment panel), and the bottom bar its caller supplies.
+// (plus the transcript panel), and the bottom bar its caller supplies.
 export function PlayerView({
   book,
   audioPosition,
@@ -104,7 +108,7 @@ export function PlayerView({
   );
   // Reverse-sync refusal notice (plan S4/S5): transient, auto-dismissing —
   // lighter-weight than locateFailure since it's shown regardless of whether
-  // the alignment panel is open.
+  // the transcript panel is open.
   const [reverseSyncNotice, setReverseSyncNotice] = useState<string | null>(
     null,
   );
@@ -126,7 +130,7 @@ export function PlayerView({
       2500,
     );
   }, []);
-  // Alignment split: default on (plan D3) whenever both sides exist.
+  // Transcript panel: default on (plan D3) whenever both sides exist.
   const canAlign = book.hasEpub && book.hasVtt;
   const [alignOpen, setAlignOpen] = useState(canAlign);
   // Persisted globally (a layout preference, like the reader theme). Read
@@ -149,6 +153,18 @@ export function PlayerView({
       /* persistence is best-effort */
     }
   }, [alignOpen]);
+  // The listener's view choice, a global preference (like the panel's open
+  // state above, read after mount). The view actually shown comes from the
+  // player rules; a fallback to the cues view never overwrites this.
+  const [viewChoice, setViewChoice] = useState<TranscriptView>("alignment");
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(TRANSCRIPT_VIEW_KEY);
+      if (stored === "alignment" || stored === "cues") setViewChoice(stored);
+    } catch {
+      /* persistence is best-effort */
+    }
+  }, []);
   // Link (plan D6, there "reader follow"): while linked, the ebook panel
   // keeps the active matched token in view; any manual ebook navigation
   // unlinks it.
@@ -156,9 +172,26 @@ export function PlayerView({
   const lastLocatedSeqRef = useRef(-1);
   // Sync core (plan player-sync-core, S1): owns the artifact fetch/prepare
   // pass and derives the active token/cue from the audio position —
-  // independent of whether the alignment panel is mounted (S2), so the link
+  // independent of whether the transcript panel is mounted (S2), so the link
   // works with it closed.
   const sync = usePlayerSync(book.id, audioPosition, canAlign);
+  const viewSelection = selectView({
+    stored: viewChoice,
+    hasEpub: book.hasEpub,
+    alignment: sync.status,
+  });
+  // The toggle shows only when both views are possible, so the view shown is
+  // the stored choice; flipping it stores the other one.
+  const toggleView = useCallback(() => {
+    const next: TranscriptView =
+      viewSelection.view === "alignment" ? "cues" : "alignment";
+    setViewChoice(next);
+    try {
+      localStorage.setItem(TRANSCRIPT_VIEW_KEY, next);
+    } catch {
+      /* persistence is best-effort */
+    }
+  }, [viewSelection.view]);
 
   const submitSearch = useCallback(
     (event: FormEvent) => {
@@ -280,7 +313,7 @@ export function PlayerView({
     [sync.prepared],
   );
 
-  // Alignment panel gestures: the rules decide, this carries out.
+  // Transcript panel gestures: the rules decide, this carries out.
   const onCueClick = useCallback(
     (cueIndex: number) => {
       const prepared = sync.prepared;
@@ -317,6 +350,20 @@ export function PlayerView({
       );
     },
     [sync.prepared, mode, carryOut, tokenInfo],
+  );
+
+  const onCuesRowClick = useCallback(
+    (startSec: number) =>
+      carryOut(
+        resolveGesture({
+          gesture: "row-click",
+          mode,
+          view: "cues",
+          wordMatched: false,
+        }),
+        { seekSec: startSec },
+      ),
+    [mode, carryOut],
   );
 
   // Reverse-sync gesture (plan S4): double-click a word in the reader ->
@@ -371,8 +418,8 @@ export function PlayerView({
   );
 
   // Token transitions drive the link independently of whether the
-  // alignment panel is mounted — `sync.activeToken` is derived in this view
-  // regardless of AlignmentViewer (plan player-sync-core, S2). `alignOpen`
+  // transcript panel is mounted — `sync.activeToken` is derived in this view
+  // regardless of TranscriptPanel (plan player-sync-core, S2). `alignOpen`
   // must NOT gate this effect.
   useEffect(() => {
     const token = sync.activeToken;
@@ -412,8 +459,8 @@ export function PlayerView({
   const LinkIcon = linked ? Link2 : Link2Off;
   const linkLabel = linked ? "Unlink ebook from audio" : "Link ebook to audio";
   const alignLabel = alignOpen
-    ? "Hide alignment panel"
-    : "Show alignment panel";
+    ? "Hide transcript panel"
+    : "Show transcript panel";
 
   return (
     <div className="flex h-dvh flex-col bg-slate-900 text-white">
@@ -505,7 +552,7 @@ export function PlayerView({
             </div>
           </div>
         ) : (
-          // Alignment split (plan D3): desktop side-by-side 50/50, mobile
+          // Transcript split (plan D3): desktop side-by-side 50/50, mobile
           // stacks vertically; closed = full-band reader (EpubReader's
           // ResizeObserver re-paginates on toggle). The ebook panel is a
           // flex column: ReaderToolbar on top, then the reader fills the
@@ -562,14 +609,20 @@ export function PlayerView({
             </div>
             {canAlign && alignOpen && (
               <div className="min-h-0 min-w-0 flex-1 border-t border-slate-700 sm:border-l sm:border-t-0">
-                <AlignmentViewer
+                <TranscriptPanel
+                  bookId={book.id}
+                  view={viewSelection.view}
+                  showToggle={viewSelection.toggle}
+                  onToggleView={toggleView}
                   prepared={sync.prepared}
                   status={sync.status}
+                  audioPosition={audioPosition}
                   activeTokenSeq={sync.activeTokenSeq}
                   activeCueIndex={sync.activeCueIndex}
                   canSeek={onSeek !== undefined}
                   onCueClick={onCueClick}
                   onWordClick={onWordClick}
+                  onCuesRowClick={onCuesRowClick}
                   locateFailure={locateFailure}
                 />
               </div>

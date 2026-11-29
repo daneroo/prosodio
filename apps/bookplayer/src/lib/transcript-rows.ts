@@ -1,8 +1,9 @@
 /**
- * Pure row building for the alignment panel (AlignmentViewer): which rows
- * to list (a leading gap, one cue row per cue, a gap row after a cue whose
- * gap skipped ebook tokens) and how each cue's text is sliced into token
- * segments and the text between them. No React, no DOM, no epub.js: types
+ * Pure row building for the transcript panel (TranscriptPanel): which rows
+ * to list (alignment view: a leading gap, one cue row per cue, a gap row after
+ * a cue whose gap skipped ebook tokens; cues view: one cue row per cue) and
+ * how each cue's text is sliced into token segments and the text between
+ * them. No React, no DOM, no epub.js: types
  * only from the alignment client.
  */
 import type { PreparedAlignment } from "#/lib/alignment-client";
@@ -10,6 +11,14 @@ import type { PreparedAlignment } from "#/lib/alignment-client";
 export type AlignmentRow =
   | { kind: "gap"; key: string; tokens: number }
   | { kind: "cue"; key: string; cueIndex: number };
+
+/** A cue as the cues view lists it, whichever source it came from (the
+ * alignment artifact's columns or the transcript loader). */
+export interface CueLine {
+  startSec: number;
+  endSec: number;
+  text: string;
+}
 
 /** One cue segment: either unstyled text between tokens (whitespace,
  * punctuation) or a token slice eligible for match/unmatched/active styling.
@@ -51,6 +60,29 @@ export function buildAlignmentRows(
     }
   }
   return rows;
+}
+
+/** The artifact's cue columns as cue lines (cues view, alignment ready). */
+export function cuesFromArtifact(prepared: PreparedAlignment): Array<CueLine> {
+  const { startSec, endSec, text } = prepared.artifact.vtt.cues;
+  return startSec.map((start, index) => ({
+    startSec: start,
+    endSec: endSec[index] ?? start,
+    text: text[index] ?? "",
+  }));
+}
+
+/** Rows for the cues view: one cue row per cue, no alignment layer. Keys
+ * and shape match the alignment view's cue rows, so both sources (and both
+ * views) list the same cues the same way. */
+export function buildCuesRows(
+  cues: ReadonlyArray<{ startSec: number }>,
+): Array<Extract<AlignmentRow, { kind: "cue" }>> {
+  return cues.map((cue, cueIndex) => ({
+    kind: "cue",
+    key: `cue-${cue.startSec}-${cueIndex}`,
+    cueIndex,
+  }));
 }
 
 export function buildCueSegments(

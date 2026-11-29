@@ -153,9 +153,9 @@ function ArtifactReport({ artifact }: { artifact: AlignmentArtifact }) {
   );
 }
 
-/** Exactly AlignmentViewer's in-player format (AlignmentViewer.tsx ~line
- *  142/335) — narration/book coverage rounded to a whole percent — extended
- *  with matched/total token counts for both sides. */
+/** Whole percent, as the player's header rounds VTT coverage (the lab keeps
+ *  ebook coverage and gaps, which the header dropped) — extended with
+ *  matched/total token counts for both sides. */
 function playerPercent(ratio: number): string {
   return `${Math.round(ratio * 100)}%`;
 }

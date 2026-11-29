@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
-import { FOLLOW_MODE_SEEK_NOTICE, resolveGesture } from "#/lib/player-rules";
-import type { Effect, GestureInput } from "#/lib/player-rules";
+import {
+  FOLLOW_MODE_SEEK_NOTICE,
+  resolveGesture,
+  selectView,
+} from "#/lib/player-rules";
+import type {
+  AlignmentStatus,
+  Effect,
+  GestureInput,
+  TranscriptView,
+} from "#/lib/player-rules";
 
 const seek: Effect = { kind: "seek" };
 const show: Effect = { kind: "show-in-ebook" };
@@ -186,5 +195,57 @@ const cases: Array<[string, GestureInput, Array<Effect>]> = [
 describe("resolveGesture", () => {
   test.each(cases)("%s", (_name, input, effects) => {
     expect(resolveGesture(input)).toEqual(effects);
+  });
+});
+
+describe("selectView", () => {
+  const stored: Array<TranscriptView> = ["alignment", "cues"];
+  const statuses: Array<AlignmentStatus> = [
+    "loading",
+    "ready",
+    "error",
+    "unavailable",
+  ];
+  const combos = stored.flatMap((choice) =>
+    [true, false].flatMap((hasEpub) =>
+      statuses.map((alignment): [TranscriptView, boolean, AlignmentStatus] => [
+        choice,
+        hasEpub,
+        alignment,
+      ]),
+    ),
+  );
+
+  test.each(combos)(
+    "stored %s, hasEpub %p, alignment %s",
+    (choice, hasEpub, alignment) => {
+      const possible = hasEpub && alignment === "ready";
+      expect(selectView({ stored: choice, hasEpub, alignment })).toEqual({
+        view: possible ? choice : "cues",
+        toggle: possible,
+      });
+    },
+  );
+
+  test("covers every combination", () => {
+    expect(combos).toHaveLength(16);
+  });
+
+  test("the alignment view shows only with an EPUB and a ready alignment", () => {
+    expect(
+      selectView({ stored: "alignment", hasEpub: true, alignment: "ready" }),
+    ).toEqual({ view: "alignment", toggle: true });
+    expect(
+      selectView({ stored: "alignment", hasEpub: true, alignment: "loading" }),
+    ).toEqual({ view: "cues", toggle: false });
+    expect(
+      selectView({ stored: "alignment", hasEpub: false, alignment: "ready" }),
+    ).toEqual({ view: "cues", toggle: false });
+  });
+
+  test("the listener's cues view choice wins when both views are possible", () => {
+    expect(
+      selectView({ stored: "cues", hasEpub: true, alignment: "ready" }),
+    ).toEqual({ view: "cues", toggle: true });
   });
 });
