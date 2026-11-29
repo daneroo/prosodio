@@ -340,8 +340,9 @@ function AlignmentView({
 /**
  * The virtualized list both views share. `anchorRow` is the index of the row
  * to keep in view: the active cue, or between cues the last one started (-1:
- * none). The anchor row is centered whenever it changes, instantly. The list
- * scrolls only on that change, so while paused the listener can scroll freely.
+ * none). The anchor row is centered on mount (a view switch mounts a fresh
+ * list) and whenever it changes, instantly. The list scrolls only then, so
+ * while paused the listener can scroll freely.
  * The list library clamps at the start and end, so the first and last cues sit
  * as close to the middle as the list allows.
  */
