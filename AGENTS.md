@@ -12,9 +12,9 @@ alongside their ebooks on a synchronized timeline.
 
 ## Execution
 
-For a spec's tickets, see the Coordination and Delegation sections of
-[docs/workflow.md](docs/workflow.md): each ticket gets a `Tier:` line, and a
-coordinator runs them one at a time.
+Planning and coordination follow [docs/workflow.md](docs/workflow.md). Read it
+before starting any of these: `/grill-with-docs`, `/to-spec`, `/to-tickets`, or
+implementing a spec or its tickets.
 
 ## Layout
 
