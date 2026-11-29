@@ -1,14 +1,18 @@
 # Workflow
 
-Idea -> issue -> spec -> tickets -> implement -> done.
+Idea -> grill -> spec -> tickets -> implement -> done.
 
 - Idea: a line in `thoughts/BACKLOG.md`.
-- Issue: promoted to GitHub Issues (`daneroo/prosodio`) when worth tracking.
-- Spec: `/grill-with-docs` sharpens it, `/to-spec` publishes it as a parent
-  issue.
+- Grill: `/grill-with-docs` sharpens the idea by interview; terms land in
+  `GLOSSARY.md`, hard-to-reverse decisions in `docs/adr/`.
+- Spec: `/to-spec` publishes the grilled idea as a parent issue on GitHub
+  (`daneroo/prosodio`).
 - Tickets: `/to-tickets` splits the spec into child issues (sub-issues with
   blocked-by edges). "Ticket" always means a GitHub child issue.
 - Implement: `/implement` works one ticket.
+
+A GitHub issue is a spec or a ticket, nothing else. Anything not yet grilled is
+a backlog line.
 
 Tracker conventions: `docs/agents/issue-tracker.md` (written by
 `/setup-matt-pocock-skills`). Everything in `thoughts/` is transient except
@@ -34,8 +38,8 @@ theme (`## player-ux`, `## corpus quality`, …); themes are the only structure.
 ```
 
 - `<id>`: lowercase kebab slug, unique within the file.
-- Promotion: open a GitHub issue, then delete the line. The issue is the record;
-  git keeps the rest.
+- Promotion: grill it, publish the spec, then delete the line. The spec is the
+  record; git keeps the rest.
 - No scheduling and no closed history here — both live in GitHub.
 
 ## Working files — `thoughts/<kind>/<issue#>-<slug>.md`

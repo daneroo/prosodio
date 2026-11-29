@@ -1,7 +1,7 @@
 # BACKLOG
 
-Idea inbox, grouped by theme: snippets worth not forgetting, not yet worth an
-issue. Promote to a GitHub issue, then delete the line. Rules:
+Idea inbox, grouped by theme: snippets worth not forgetting, not yet grilled
+into a spec. Once its spec is published, delete the line. Rules:
 [docs/workflow.md](../docs/workflow.md).
 
 ## player-ux

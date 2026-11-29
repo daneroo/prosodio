@@ -10,7 +10,7 @@ How to work in this repo — layout, workflow, tooling, style.
 
 - [file-layout.md](file-layout.md) — where things live
 - [privacy.md](privacy.md) — public/private data boundary
-- [workflow.md](workflow.md) — idea -> issue -> spec -> tickets flow; backlog
+- [workflow.md](workflow.md) — idea -> grill -> spec -> tickets flow; backlog
   inbox, working files
 - [agents/](agents/) — agent-skill config: issue tracker, triage labels,
   domain-doc rules
