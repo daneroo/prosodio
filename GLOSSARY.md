@@ -23,10 +23,39 @@ active word as the audio position moves. Navigating the ebook by hand unlinks
 it.\
 _Avoid_: follow, reader follow, tracking
 
+## Transcript and alignment
+
+**Cue**: One timed segment of the VTT transcript: a start time, an end time and
+its text. The smallest unit the VTT has.\
+_Avoid_: line, subtitle, caption
+
+**Span**: A run of consecutive VTT words matched to a run of consecutive ebook
+words.
+
+**Gap**: What lies between two spans, or before the first or after the last, on
+both the VTT and the ebook side. It can be empty on either side.\
+_Avoid_: hole, miss
+
+**VTT coverage**: The share of the VTT's words that fall inside spans. It is
+measured from the transcript side: how much of what is heard is found in the
+ebook.\
+_Avoid_: coverage (unqualified), narration %
+
+**Ebook coverage**: The share of the ebook's words that fall inside spans. It is
+measured from the ebook side: how much of what is written is heard.\
+_Avoid_: coverage (unqualified), book %
+
 ## Follow mode
 
-**Follow mode**: Bookplayer plays no audio and follows another audiobookshelf
-client's playback, keeping the ebook position on what that client is playing.\
+**Local mode**: The player mode in which Bookplayer plays the audio itself, in
+the same app as the ebook panel and transcript panel. "Local" is only meaningful
+as the alternative to follow mode.\
+_Avoid_: local (unqualified), standalone mode
+
+**Follow mode**: The player mode in which Bookplayer plays no audio. The audio
+plays in another audiobookshelf client, and Bookplayer follows its audio
+position from audiobookshelf's ticks, keeping the ebook position on what that
+client is playing.\
 _Avoid_: remote mode, sync mode, remote follow
 
 **Tick**: In follow mode, one progress report from audiobookshelf: which item is
@@ -58,18 +87,24 @@ _Avoid_: top bar (for this strip)
 present when Prosodio runs in a tab rather than from the Home Screen icon.\
 _Avoid_: top bar (for this strip)
 
-**Ebook panel**: The EPUB view, including its toolbar and search.\
+**Ebook panel**: The EPUB, with its toolbar and search.\
 _Avoid_: reader pane, reader band
 
-**Alignment panel**: The transcript cues annotated with how each word matched
-the ebook.
+**Transcript panel**: The panel beside the ebook panel that lists the cues and
+follows the audio position. It shows one of two views: the alignment view or the
+cues view.\
+_Avoid_: alignment panel, transcript strip
 
-**Transcript panel**: The plain, unaligned transcript cues.\
-_Avoid_: transcript strip
+**Alignment view**: The transcript panel's view of the cues annotated with how
+each word matched the ebook. Always say "alignment view", never just
+"alignment", which is the matching data itself.
 
-**Bottom bar**: The strip across the bottom of the player. It holds the
-transcript panel and the audio control panel, or in follow mode only the follow
-panel.\
+**Cues view**: The transcript panel's view of the cues as the VTT has them,
+without anything from the ebook. Always say "cues view", never just "cues".\
+_Avoid_: plain view, transcript view
+
+**Bottom bar**: The strip across the bottom of the player. It holds the audio
+control panel, or in follow mode the follow panel.\
 _Avoid_: dock
 
 **Audio control panel**: Play, seek, skip, speed and volume for Bookplayer's own

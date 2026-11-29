@@ -2,9 +2,9 @@
  * Player-view sync core (plan thoughts/plans/player-sync-core.md, S1/S2): owns
  * the alignment artifact fetch + prepare pass and derives the active
  * token/cue from the audio position, so the link works from the player
- * view regardless of whether the alignment panel is mounted. AlignmentViewer
+ * view regardless of whether the transcript panel is mounted. TranscriptPanel
  * subscribes to this state (`prepared`/`activeTokenSeq`/`activeCueIndex`)
- * instead of deriving it itself — see AlignmentViewer's own header comment.
+ * instead of deriving it itself — see TranscriptPanel's own header comment.
  */
 import { useEffect, useMemo, useState } from "react";
 
@@ -13,13 +13,13 @@ import {
   buildSegPathIndex,
   epubSeqAtDomPoint,
   segIndexForTextNode,
-  tokenRaw,
   vttSeqForEpubSeq,
 } from "@prosodio/align/browser";
 import type { SegPathIndex } from "@prosodio/align/browser";
 
 import { fetchArtifact, prepareAlignment } from "#/lib/alignment-client";
 import type { PreparedAlignment } from "#/lib/alignment-client";
+import { tokenInfoAt } from "#/lib/token-info";
 
 /** One active/double-clicked VTT token, resolved against the EPUB side. */
 export interface ActiveTokenInfo {
@@ -109,14 +109,7 @@ export function usePlayerSync(
   const activeToken = useMemo<ActiveTokenInfo | null>(
     () =>
       state.status === "ready" && activeTokenSeq >= 0
-        ? {
-            vttSeq: activeTokenSeq,
-            epubSeq:
-              (state.prepared.epubSeq[activeTokenSeq] ?? -1) >= 0
-                ? state.prepared.epubSeq[activeTokenSeq]!
-                : null,
-            raw: tokenRaw(state.prepared.artifact.vtt, activeTokenSeq),
-          }
+        ? tokenInfoAt(state.prepared, activeTokenSeq)
         : null,
     [state, activeTokenSeq],
   );

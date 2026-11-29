@@ -1,5 +1,5 @@
 /**
- * Bottom bar: transcript panel above the audio control panel. On desktop
+ * Bottom bar: the audio control panel. On desktop
  * the controls are one row; below `sm` they become two rows (seek above
  * buttons) so every control — ±1m/±15s, speed, volume — stays visible at
  * 390 px (both experiments hid or clipped controls on mobile; this design
@@ -7,7 +7,6 @@
  */
 import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 
-import { Transcript } from "#/components/Transcript";
 import { formatDuration } from "#/lib/browse";
 
 export const SPEED_STEPS = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
@@ -33,7 +32,6 @@ interface PlayerDockProps {
 
 export function PlayerDock(props: PlayerDockProps) {
   const {
-    bookId,
     playing,
     currentTime,
     duration,
@@ -49,8 +47,6 @@ export function PlayerDock(props: PlayerDockProps) {
 
   return (
     <div className="shrink-0" data-testid="player-dock">
-      <Transcript bookId={bookId} currentTime={currentTime} onSeek={onSeek} />
-
       <div className="border-t border-slate-700 bg-slate-800 px-3 py-2">
         {audioError ? (
           <div className="flex items-center justify-between gap-3">

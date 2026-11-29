@@ -1,6 +1,49 @@
 @import "tailwindcss";
 @source "../../../components";
 
+/* Transcript panel colour roles (#38). Each name is defined once here with
+   today's palette value; components use the name, never the raw palette
+   class. Opacity-bearing values are `color-mix(in oklab, …)`, the same form
+   Tailwind emits for `bg-<palette>/<n>`, so the rendered colour is unchanged. */
+@theme {
+  /* Time column in each cue row. */
+  --color-cue-time: var(--color-slate-600);
+  /* Cue text in the cues view; the matched word's text in the alignment view. */
+  --color-cue-text: var(--color-slate-300);
+  /* Background of the active cue row. */
+  --color-cue-active-bg: color-mix(
+    in oklab,
+    var(--color-cyan-900) 50%,
+    transparent
+  );
+  /* Text of the words in the active cue. */
+  --color-cue-active-text: var(--color-cyan-300);
+  /* Background of the active word. */
+  --color-word-active-bg: color-mix(
+    in oklab,
+    var(--color-cyan-400) 30%,
+    transparent
+  );
+  /* Text of the active word. */
+  --color-word-active-text: var(--color-white);
+  /* Text of a word the ebook does not match. */
+  --color-word-unmatched: color-mix(
+    in oklab,
+    var(--color-rose-400) 90%,
+    transparent
+  );
+  /* "~N words not narrated" note between cues. */
+  --color-gap-note: color-mix(
+    in oklab,
+    var(--color-amber-500) 80%,
+    transparent
+  );
+  /* Location error marker (same hue as word-unmatched for now, kept separate). */
+  --color-locate-error: var(--color-rose-400);
+  /* Background of a cue row on hover. */
+  --color-row-hover-bg: var(--color-slate-800);
+}
+
 * {
   box-sizing: border-box;
 }

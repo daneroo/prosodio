@@ -18,10 +18,14 @@ import type { FormEvent, ReactNode } from "react";
 
 import { epubLocatorAt } from "@prosodio/align/browser";
 
-import { AlignmentViewer } from "#/components/AlignmentViewer";
 import { EMPTY_SEARCH, FONT_NAMES, THEME_NAMES } from "#/components/EpubReader";
 import { ReaderToolbar } from "#/components/ReaderToolbar";
 import { SearchPanel } from "#/components/SearchPanel";
+import { TranscriptPanel } from "#/components/TranscriptPanel";
+import { playerModeFor, resolveGesture, selectView } from "#/lib/player-rules";
+import type { Effect, TranscriptView } from "#/lib/player-rules";
+import { tokenInfoAt } from "#/lib/token-info";
+import { firstMatchedToken } from "#/lib/transcript-rows";
 import { seekTargetForBookPoint, usePlayerSync } from "#/lib/player-sync";
 import type { ActiveTokenInfo } from "#/lib/player-sync";
 import { useWakeLock } from "#/lib/wake-lock";
@@ -38,8 +42,12 @@ import type {
 
 type LocateFailure = Extract<LocateResult, { ok: false }>;
 
-/** Global, not per-book: whether the alignment split is shown. */
+/** Global, not per-book: whether the transcript panel is shown. (The key keeps
+ * its original name so stored preferences survive.) */
 const ALIGN_OPEN_KEY = "bookplayer:align-open";
+
+/** Global, not per-book: the listener's chosen transcript view. */
+const TRANSCRIPT_VIEW_KEY = "bookplayer:transcript-view";
 
 const EpubReader = lazy(() =>
   import("#/components/EpubReader").then((m) => ({ default: m.EpubReader })),
@@ -50,14 +58,16 @@ interface PlayerViewProps {
   /** Seconds into the audiobook; drives the active token/cue. null while
    *  unknown (follow mode before its first tick). */
   audioPosition: number | null;
-  /** Moves the audio position (alignment panel click, reverse sync). */
-  onSeek: (sec: number) => void;
+  /** Moves the audio position (transcript panel click, reverse sync). Absent
+   *  in follow mode: audiobookshelf owns playback. Its presence is what makes
+   *  this local mode. */
+  onSeek?: (sec: number) => void;
   /** Bottom bar content, owned by the player that renders this view. */
   bottomBar: ReactNode;
 }
 
 // Shared player view, three bands: single-row top bar, dominant ebook panel
-// (plus the alignment panel), and the bottom bar its caller supplies.
+// (plus the transcript panel), and the bottom bar its caller supplies.
 export function PlayerView({
   book,
   audioPosition,
@@ -99,7 +109,7 @@ export function PlayerView({
   );
   // Reverse-sync refusal notice (plan S4/S5): transient, auto-dismissing —
   // lighter-weight than locateFailure since it's shown regardless of whether
-  // the alignment panel is open.
+  // the transcript panel is open.
   const [reverseSyncNotice, setReverseSyncNotice] = useState<string | null>(
     null,
   );
@@ -113,9 +123,19 @@ export function PlayerView({
     },
     [],
   );
-  // Alignment split: default on (plan D3) whenever both sides exist.
+  const showNotice = useCallback((message: string) => {
+    if (reverseSyncTimerRef.current) clearTimeout(reverseSyncTimerRef.current);
+    setReverseSyncNotice(message);
+    reverseSyncTimerRef.current = setTimeout(
+      () => setReverseSyncNotice(null),
+      2500,
+    );
+  }, []);
+  // Transcript panel: default on (plan D3) whenever both sides exist.
   const canAlign = book.hasEpub && book.hasVtt;
   const [alignOpen, setAlignOpen] = useState(canAlign);
+  // A VTT without an EPUB: the panel is the main area, always shown, no toggle.
+  const transcriptOnly = book.hasVtt && !book.hasEpub;
   // Persisted globally (a layout preference, like the reader theme). Read
   // after mount, not in the initializer: the server can't see localStorage,
   // so reading it during render would mismatch hydration.
@@ -136,6 +156,18 @@ export function PlayerView({
       /* persistence is best-effort */
     }
   }, [alignOpen]);
+  // The listener's view choice, a global preference (like the panel's open
+  // state above, read after mount). The view actually shown comes from the
+  // player rules; a fallback to the cues view never overwrites this.
+  const [viewChoice, setViewChoice] = useState<TranscriptView>("alignment");
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(TRANSCRIPT_VIEW_KEY);
+      if (stored === "alignment" || stored === "cues") setViewChoice(stored);
+    } catch {
+      /* persistence is best-effort */
+    }
+  }, []);
   // Link (plan D6, there "reader follow"): while linked, the ebook panel
   // keeps the active matched token in view; any manual ebook navigation
   // unlinks it.
@@ -143,9 +175,26 @@ export function PlayerView({
   const lastLocatedSeqRef = useRef(-1);
   // Sync core (plan player-sync-core, S1): owns the artifact fetch/prepare
   // pass and derives the active token/cue from the audio position —
-  // independent of whether the alignment panel is mounted (S2), so the link
+  // independent of whether the transcript panel is mounted (S2), so the link
   // works with it closed.
   const sync = usePlayerSync(book.id, audioPosition, canAlign);
+  const viewSelection = selectView({
+    stored: viewChoice,
+    hasEpub: book.hasEpub,
+    alignment: sync.status,
+  });
+  // The toggle shows only when both views are possible, so the view shown is
+  // the stored choice; flipping it stores the other one.
+  const toggleView = useCallback(() => {
+    const next: TranscriptView =
+      viewSelection.view === "alignment" ? "cues" : "alignment";
+    setViewChoice(next);
+    try {
+      localStorage.setItem(TRANSCRIPT_VIEW_KEY, next);
+    } catch {
+      /* persistence is best-effort */
+    }
+  }, [viewSelection.view]);
 
   const submitSearch = useCallback(
     (event: FormEvent) => {
@@ -160,18 +209,6 @@ export function PlayerView({
     setQueryInput("");
     controller?.clearSearch();
   }, [controller]);
-
-  // Jumping to a specific result index is shared by the full result list
-  // (a fresh pick unlinks, matching Chapters/pager) and the collapsed
-  // mini-pager (prev/next within an already-chosen result leaves the link
-  // as-is — it's just paging the same match, not a new navigation).
-  const gotoResult = useCallback(
-    (index: number, opts?: { unlink?: boolean }) => {
-      if (opts?.unlink) setLinked(false);
-      controller?.gotoResult(index);
-    },
-    [controller],
-  );
 
   const showResults = useCallback(() => {
     setSearchState((s) => ({ ...s, activeIndex: null }));
@@ -196,6 +233,8 @@ export function PlayerView({
       void controller
         .locate(locator)
         .then((result) => {
+          // Overtaken by a newer locate: it reports, not this one.
+          if (result.ok && "superseded" in result) return;
           if (result.ok) {
             setLocateFailure(null);
           } else {
@@ -216,6 +255,115 @@ export function PlayerView({
     [controller, sync.prepared],
   );
 
+  const mode = playerModeFor(onSeek !== undefined);
+
+  // Carries out the effects the player rules resolve for a gesture. `target`
+  // is what the gesture points at: a seek time and/or a token to show.
+  const carryOut = useCallback(
+    (
+      effects: ReadonlyArray<Effect>,
+      target: { seekSec?: number; token?: ActiveTokenInfo | null },
+    ) => {
+      for (const effect of effects) {
+        switch (effect.kind) {
+          case "seek":
+            if (target.seekSec !== undefined) onSeek?.(target.seekSec);
+            break;
+          case "show-in-ebook":
+            if (target.token) showInBook(target.token);
+            break;
+          case "link":
+            setLinked(true);
+            break;
+          case "unlink":
+            setLinked(false);
+            break;
+          case "notice":
+            showNotice(effect.message);
+            break;
+          case "nothing":
+            break;
+        }
+      }
+    },
+    [onSeek, showInBook, showNotice],
+  );
+
+  // Ebook navigation by hand (chapters, pager, search result) goes through
+  // the same rules.
+  const ebookNavigated = useCallback(
+    () =>
+      carryOut(
+        resolveGesture({
+          gesture: "ebook-navigate",
+          mode,
+          view: "alignment",
+          wordMatched: false,
+        }),
+        {},
+      ),
+    [carryOut, mode],
+  );
+
+  const tokenInfo = useCallback(
+    (seq: number): ActiveTokenInfo | null =>
+      sync.prepared ? tokenInfoAt(sync.prepared, seq) : null,
+    [sync.prepared],
+  );
+
+  // Transcript panel gestures: the rules decide, this carries out.
+  const onCueClick = useCallback(
+    (cueIndex: number) => {
+      const prepared = sync.prepared;
+      if (!prepared) return;
+      const seq = firstMatchedToken(prepared, cueIndex);
+      carryOut(
+        resolveGesture({
+          gesture: "row-click",
+          mode,
+          view: "alignment",
+          wordMatched: seq !== null,
+        }),
+        {
+          seekSec: prepared.artifact.vtt.cues.startSec[cueIndex] ?? 0,
+          token: seq === null ? null : tokenInfo(seq),
+        },
+      );
+    },
+    [sync.prepared, mode, carryOut, tokenInfo],
+  );
+  const onWordClick = useCallback(
+    (seq: number) => {
+      const prepared = sync.prepared;
+      if (!prepared) return;
+      const token = tokenInfo(seq);
+      carryOut(
+        resolveGesture({
+          gesture: "word-click",
+          mode,
+          view: "alignment",
+          wordMatched: token?.epubSeq != null,
+        }),
+        { seekSec: prepared.tokenStart[seq], token },
+      );
+    },
+    [sync.prepared, mode, carryOut, tokenInfo],
+  );
+
+  const onCuesRowClick = useCallback(
+    (startSec: number) =>
+      carryOut(
+        resolveGesture({
+          gesture: "row-click",
+          mode,
+          view: "cues",
+          wordMatched: false,
+        }),
+        { seekSec: startSec },
+      ),
+    [mode, carryOut],
+  );
+
   // Reverse-sync gesture (plan S4): double-click a word in the reader ->
   // seek the audio there. Play/pause state is untouched — only position
   // moves. The seek does NOT unlink: it re-syncs playback, and resetting
@@ -224,6 +372,17 @@ export function PlayerView({
   // it as already shown.
   const onWordActivate = useCallback(
     (point: WordActivatePoint) => {
+      const effects = resolveGesture({
+        gesture: "ebook-double-click",
+        mode,
+        view: "alignment",
+        wordMatched: true,
+      });
+      // Follow mode: the rules say notice, not seek.
+      if (!effects.some((effect) => effect.kind === "seek")) {
+        carryOut(effects, {});
+        return;
+      }
       if (!sync.prepared) return;
       const target = seekTargetForBookPoint(sync.prepared, point);
       if ("error" in target) {
@@ -231,29 +390,34 @@ export function PlayerView({
           target.error === "no-match-forward"
             ? "word not in the alignment (no match ahead)"
             : "couldn't resolve the clicked word";
-        if (reverseSyncTimerRef.current) {
-          clearTimeout(reverseSyncTimerRef.current);
-        }
-        setReverseSyncNotice(message);
-        reverseSyncTimerRef.current = setTimeout(
-          () => setReverseSyncNotice(null),
-          2500,
-        );
+        showNotice(message);
         return;
       }
       // Seek a hair INTO the token, not exactly onto its boundary: the media
       // element quantizes currentTime and can read back just below the set
       // value, which would make activeTokenAt resolve the PREVIOUS token (the
       // consistent off-by-one-word Daniel observed in P2.6).
-      onSeek(target.timeSec + 0.02);
+      carryOut(effects, { seekSec: target.timeSec + 0.02 });
       lastLocatedSeqRef.current = -1;
     },
-    [sync.prepared, onSeek],
+    [sync.prepared, mode, carryOut, showNotice],
+  );
+
+  // Jumping to a specific result index is shared by the full result list
+  // (a fresh pick unlinks, matching Chapters/pager) and the collapsed
+  // mini-pager (prev/next within an already-chosen result leaves the link
+  // as-is — it's just paging the same match, not a new navigation).
+  const gotoResult = useCallback(
+    (index: number, opts?: { unlink?: boolean }) => {
+      if (opts?.unlink) ebookNavigated();
+      controller?.gotoResult(index);
+    },
+    [controller, ebookNavigated],
   );
 
   // Token transitions drive the link independently of whether the
-  // alignment panel is mounted — `sync.activeToken` is derived in this view
-  // regardless of AlignmentViewer (plan player-sync-core, S2). `alignOpen`
+  // transcript panel is mounted — `sync.activeToken` is derived in this view
+  // regardless of TranscriptPanel (plan player-sync-core, S2). `alignOpen`
   // must NOT gate this effect.
   useEffect(() => {
     const token = sync.activeToken;
@@ -269,22 +433,50 @@ export function PlayerView({
   // Re-linking locates the current token immediately rather than
   // waiting for the next transition.
   const toggleLink = useCallback(() => {
-    const enabling = !linked;
-    setLinked(enabling);
-    const latest = sync.activeToken;
-    if (enabling && latest && latest.epubSeq !== null) {
-      lastLocatedSeqRef.current = latest.epubSeq;
-      showInBook(latest);
+    if (linked) {
+      setLinked(false);
+      return;
     }
-  }, [linked, sync.activeToken, showInBook]);
+    const latest = sync.activeToken;
+    if (latest && latest.epubSeq !== null) {
+      lastLocatedSeqRef.current = latest.epubSeq;
+    }
+    carryOut(
+      resolveGesture({
+        gesture: "relink",
+        mode,
+        view: "alignment",
+        wordMatched: latest?.epubSeq != null,
+      }),
+      { token: latest },
+    );
+  }, [linked, sync.activeToken, mode, carryOut]);
 
   // Header toggles: one string serves as both the accessible name and the
   // hover tooltip, and names the action a click performs.
   const LinkIcon = linked ? Link2 : Link2Off;
   const linkLabel = linked ? "Unlink ebook from audio" : "Link ebook to audio";
+  const transcriptPanel = (
+    <TranscriptPanel
+      bookId={book.id}
+      view={viewSelection.view}
+      showToggle={viewSelection.toggle}
+      onToggleView={toggleView}
+      prepared={sync.prepared}
+      status={sync.status}
+      audioPosition={audioPosition}
+      activeTokenSeq={sync.activeTokenSeq}
+      activeCueIndex={sync.activeCueIndex}
+      canSeek={onSeek !== undefined}
+      onCueClick={onCueClick}
+      onWordClick={onWordClick}
+      onCuesRowClick={onCuesRowClick}
+      locateFailure={locateFailure}
+    />
+  );
   const alignLabel = alignOpen
-    ? "Hide alignment panel"
-    : "Show alignment panel";
+    ? "Hide transcript panel"
+    : "Show transcript panel";
 
   return (
     <div className="flex h-dvh flex-col bg-slate-900 text-white">
@@ -359,7 +551,9 @@ export function PlayerView({
 
       {/* Ebook panel — the dominant surface. */}
       <main className="min-h-0 flex-1">
-        {!book.hasEpub ? (
+        {transcriptOnly ? (
+          transcriptPanel
+        ) : !book.hasEpub ? (
           <div className="flex h-full items-center justify-center p-8">
             <div className="text-center">
               <BookOpenText className="mx-auto mb-3 h-12 w-12 text-slate-600" />
@@ -368,15 +562,8 @@ export function PlayerView({
               </p>
             </div>
           </div>
-        ) : readerError ? (
-          <div className="flex h-full items-center justify-center p-8">
-            <div className="text-center">
-              <p className="mb-1 text-sm text-red-400">Unable to load EPUB</p>
-              <p className="text-xs text-slate-500">{readerError}</p>
-            </div>
-          </div>
         ) : (
-          // Alignment split (plan D3): desktop side-by-side 50/50, mobile
+          // Transcript split (plan D3): desktop side-by-side 50/50, mobile
           // stacks vertically; closed = full-band reader (EpubReader's
           // ResizeObserver re-paginates on toggle). The ebook panel is a
           // flex column: ReaderToolbar on top, then the reader fills the
@@ -391,57 +578,64 @@ export function PlayerView({
                 panelOpen={panelOpen}
                 onOpenSearch={() => setPanelOpen(true)}
                 onCloseSearch={closeSearch}
-                onUnlink={() => setLinked(false)}
+                onUnlink={ebookNavigated}
                 theme={theme}
                 onCycleTheme={cycleTheme}
                 font={font}
                 onCycleFont={cycleFont}
               />
               <div className="relative min-h-0 flex-1">
-                <Suspense
-                  fallback={
-                    <div className="flex h-full items-center justify-center">
-                      <p className="animate-pulse text-sm text-slate-400">
-                        Loading EPUB…
+                {readerError ? (
+                  // The error stays inside the ebook panel: a usable
+                  // transcript panel beside it remains available.
+                  <div className="flex h-full items-center justify-center p-8">
+                    <div className="text-center">
+                      <p className="mb-1 text-sm text-red-400">
+                        Unable to load EPUB
                       </p>
+                      <p className="text-xs text-slate-500">{readerError}</p>
                     </div>
-                  }
-                >
-                  <EpubReader
-                    bookId={book.id}
-                    epubUrl={`/api/epub/${book.id}`}
-                    onController={setController}
-                    onToc={setToc}
-                    onSearchState={setSearchState}
-                    onError={setReaderError}
-                    onWordActivate={canAlign ? onWordActivate : undefined}
-                    onThemeChange={setTheme}
-                    onFontChange={setFont}
-                  />
-                </Suspense>
-                <SearchPanel
-                  panelOpen={panelOpen}
-                  searchState={searchState}
-                  queryInput={queryInput}
-                  onQueryInput={setQueryInput}
-                  onSubmit={submitSearch}
-                  onClose={closeSearch}
-                  onGotoResult={gotoResult}
-                  onShowResults={showResults}
-                />
+                  </div>
+                ) : (
+                  <>
+                    <Suspense
+                      fallback={
+                        <div className="flex h-full items-center justify-center">
+                          <p className="animate-pulse text-sm text-slate-400">
+                            Loading EPUB…
+                          </p>
+                        </div>
+                      }
+                    >
+                      <EpubReader
+                        bookId={book.id}
+                        epubUrl={`/api/epub/${book.id}`}
+                        onController={setController}
+                        onToc={setToc}
+                        onSearchState={setSearchState}
+                        onError={setReaderError}
+                        onWordActivate={canAlign ? onWordActivate : undefined}
+                        onThemeChange={setTheme}
+                        onFontChange={setFont}
+                      />
+                    </Suspense>
+                    <SearchPanel
+                      panelOpen={panelOpen}
+                      searchState={searchState}
+                      queryInput={queryInput}
+                      onQueryInput={setQueryInput}
+                      onSubmit={submitSearch}
+                      onClose={closeSearch}
+                      onGotoResult={gotoResult}
+                      onShowResults={showResults}
+                    />
+                  </>
+                )}
               </div>
             </div>
             {canAlign && alignOpen && (
               <div className="min-h-0 min-w-0 flex-1 border-t border-slate-700 sm:border-l sm:border-t-0">
-                <AlignmentViewer
-                  prepared={sync.prepared}
-                  status={sync.status}
-                  activeTokenSeq={sync.activeTokenSeq}
-                  activeCueIndex={sync.activeCueIndex}
-                  onSeek={onSeek}
-                  onShowInBook={showInBook}
-                  locateFailure={locateFailure}
-                />
+                {transcriptPanel}
               </div>
             )}
           </div>

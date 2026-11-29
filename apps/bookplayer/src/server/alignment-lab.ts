@@ -5,8 +5,8 @@
  * D3 note: there is no metrics computation here. vttCoverage, epubCoverage,
  * spanCount, and gapCount are already computed once, at align time, into
  * every artifact's `match.metrics` (packages/align/src/metrics.ts) — the
- * player's AlignmentViewer reads that same field
- * (`prepared.artifact.match.metrics`, src/components/AlignmentViewer.tsx).
+ * player's transcript panel reads that same field
+ * (`prepared.artifact.match.metrics`, src/components/TranscriptPanel.tsx).
  * This module only plucks that lean 4-field projection from cached artifact
  * JSON; it never invokes the aligner.
  *

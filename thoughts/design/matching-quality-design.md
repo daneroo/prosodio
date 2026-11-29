@@ -125,8 +125,8 @@ review worklist, they never prove an anchor correct.
 | `passes: PassStats[]`                         | per pass: `passId`, `candidates`, `selected`, `survivalRate` (selected/candidates, 1 if none), `acceptedSpans`                                    | CLI report (`metrics.passes`), artifact `match.metrics.passes`                                  |
 | `vttTokens`, `epubTokens`                     | total tokens per stream                                                                                                                           | report, artifact                                                                                |
 | `vttMatchedTokens`, `epubMatchedTokens`       | tokens inside any accepted span                                                                                                                   | report, artifact                                                                                |
-| `vttCoverage`, `epubCoverage`                 | matched/total ratio, gross (every extracted spine doc counted)                                                                                    | report, artifact, AlignmentViewer header (`narration NN% · book NN%`)                           |
-| `spanCount`, `gapCount`                       | accepted span / residual gap counts                                                                                                               | report, artifact, AlignmentViewer header                                                        |
+| `vttCoverage`, `epubCoverage`                 | matched/total ratio, gross (every extracted spine doc counted)                                                                                    | report, artifact, transcript panel header (`NN% matched`, VTT coverage only)                    |
+| `spanCount`, `gapCount`                       | accepted span / residual gap counts                                                                                                               | report, artifact, transcript panel header (span count)                                          |
 | `gapVttTokens`, `gapEpubTokens`, `gapSeconds` | `DistributionSummary` (count/min/max/mean/median) over gap sizes                                                                                  | report, artifact                                                                                |
 | `spines: SpineStats[]`                        | per spine doc: `tokens`, `matchedTokens`, `matchRatio`, `anchorSpans`, `zeroMatch`, `lowMatch` (`< lowMatchRatio`)                                | report, artifact; zero/low-match spines also feed `warnings`                                    |
 | `anchorDensity: DensityBucket[]`              | accepted-span count per `densityBucketMinutes` narration-time bucket, keyed by each span's start-token time                                       | report, artifact                                                                                |
@@ -144,11 +144,11 @@ counts). The **artifact** (`artifact.ts`, `match.metrics`) embeds the FULL
 `AlignmentMetrics` object as-is (`metricsSchema` mirrors it field-for-field)
 inside the versioned, cached, browser-served payload
 (`ALIGNMENT_ARTIFACT_SCHEMA_VERSION = 3`). The **player**
-(`AlignmentViewer.tsx`) reads `prepared.artifact.match.metrics` directly for its
-header strip (`narration NN% · book NN% · N spans · N gaps`); per-gap
-`GapMarker` rows show only a token count from `match.gaps`, not `anomalies`; a
-separate `locateFailure` prop (EPUB DOM-locate failures, not a matching metric)
-renders its own banner.
+(`TranscriptPanel.tsx`) reads `prepared.artifact.match.metrics` directly for its
+alignment-view header (`NN% matched · N spans`); per-gap `GapMarker` rows show
+only a token count from `match.gaps`, not `anomalies`; a separate
+`locateFailure` prop (EPUB DOM-locate failures, not a matching metric) renders
+its own banner.
 
 ## 4. Evolution affordances (design intent, not a commitment)
 

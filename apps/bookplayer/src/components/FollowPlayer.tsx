@@ -21,10 +21,6 @@ import type { FollowConfig } from "#/server/follow";
 
 const REFRESH_MS = 200;
 
-// Nothing to seek: audiobookshelf owns playback and Bookplayer never writes
-// progress back.
-const noSeek = () => {};
-
 export function FollowPlayer({
   book,
   config,
@@ -37,7 +33,6 @@ export function FollowPlayer({
       <PlayerView
         book={book}
         audioPosition={null}
-        onSeek={noSeek}
         bottomBar={<FollowPanel bookId={book.id} session={null} />}
       />
     );
@@ -68,7 +63,6 @@ function ConnectedFollowPlayer({ book, url }: { book: BookRow; url: string }) {
     <PlayerView
       book={book}
       audioPosition={reading?.audioPosition ?? null}
-      onSeek={noSeek}
       bottomBar={
         <FollowPanel bookId={book.id} session={session} reading={reading} />
       }

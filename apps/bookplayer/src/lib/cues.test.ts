@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { activeCueIndex, activeTokenIndex } from "./cues.ts";
+import { activeCueIndex, activeTokenIndex, lastStartedIndex } from "./cues.ts";
 
 const cues = [
   { startSec: 0, endSec: 2 },
@@ -44,5 +44,18 @@ describe("activeTokenIndex", () => {
   test("-1 before the first and at/after the last token end", () => {
     expect(activeTokenIndex(tokens, -0.1)).toBe(-1);
     expect(activeTokenIndex(tokens, 5)).toBe(-1);
+  });
+});
+
+describe("lastStartedIndex", () => {
+  test("names the cue that started last, even in the silence after it", () => {
+    expect(lastStartedIndex(cues, 3.5)).toBe(1);
+    expect(lastStartedIndex(cues, 6)).toBe(1);
+    expect(lastStartedIndex(cues, 99)).toBe(2);
+  });
+
+  test("-1 before the first start, and for no cues", () => {
+    expect(lastStartedIndex(cues, -1)).toBe(-1);
+    expect(lastStartedIndex([], 1)).toBe(-1);
   });
 });
