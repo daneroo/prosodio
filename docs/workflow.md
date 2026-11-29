@@ -61,32 +61,40 @@ Goal: <one line>.
 
 Steps are checkboxes — the agent's live progress tracker; tick as you go.
 
+## Coordination
+
+A spec's tickets run one at a time on the spec's branch, one commit each, with
+`bun run ci` green before every commit. A coordinator (the top-level agent)
+reviews each ticket's work, commits it, and decides whether to continue or stop
+for Daniel. Ticket workers leave their changes uncommitted; only the coordinator
+commits.
+
+The coordinator uses its own judgement on when to inform Daniel or ask him for a
+decision: when something is unclear, not obvious, or departs from the spec. It
+may also ask a model from a different provider for an independent review, of one
+ticket or of the whole spec's work before the PR.
+
+Before the first ticket, the coordinator proposes a model and effort for each
+tier and for reviews, picked from what the harness offers, as a ready default
+Daniel can accept with a yes.
+
+### In T3 Code
+
+Each ticket runs in a new top-level thread, not a subagent, with the model from
+its `Tier:` line. The coordinator settles each thread after committing its work.
+
 ## Delegation
 
-Standing directive (Daniel; proven with Claude and Codex): for coding tasks, use
-your judgement to decide whether delegation is worthwhile — and when it is, pick
-an appropriate lower power model and effort level and run that in a subagent.
-Delegation pays on substantial, spec-able tasks; small fixes found during wiring
-review are cheaper done directly by the orchestrator.
+When `/to-tickets` breaks work down, each ticket gets a `Tier:` line: a model
+class and an effort level, plus boundaries, risk and verification where not
+obvious. Classes are provider-neutral; the coordinator maps them to the models
+the harness offers.
 
-When `/to-tickets` breaks work down, give each ticket a `Tier:` line with a
-model class and effort recommendation, and state boundaries, risk, and
-verification where not obvious. The executor may reassess when implementation
-reveals new complexity. (Experiment: keep while it improves plans; drop if
-models no longer need the prod.)
-
-The tier scheme, proven in practice (`player-sync-core`, `lab-routes-refined`):
-
-- `Tier: low` -> small model, e.g. Haiku (mechanical: renames, extractions with
-  no behavior change, list pages from existing rows).
-- `Tier: med` -> mid model, e.g. Sonnet (scoped feature/refactor work with a
-  written spec).
-- Orchestrator (the top-level agent running `/implement`): specs, wiring review,
-  acceptance, commits; may promote a task a tier when implementation reveals
-  complexity.
-
-Mechanics: sequential delegation, one commit per task, the quality gate green
-before each commit; subagents never commit.
+- `low`: small, fast model. Mechanical work: renames, extractions with no
+  behaviour change.
+- `med`: mid model. Scoped feature or refactor work with a written ticket.
+- `coordinator`: the top-level agent. Specs, review, acceptance, commits. It may
+  raise a ticket's tier when the work turns out harder.
 
 ## Design — `thoughts/design/<issue#>-<slug>.md`
 
