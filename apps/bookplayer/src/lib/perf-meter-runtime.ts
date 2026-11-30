@@ -44,8 +44,10 @@ export function markHighlight(): void {
   if (!current) return;
   const at = performance.now();
   requestAnimationFrame(() => {
-    requestAnimationFrame((frameTime) => {
-      const ms = frameTime - at;
+    requestAnimationFrame(() => {
+      // performance.now(), not the callback's frame timestamp: that is the
+      // frame's start, which can precede `at` and read negative.
+      const ms = performance.now() - at;
       // A hidden page holds its frames: that wait is a pause, not a latency.
       if (current && ms < PAUSE_MS) current.highlights.push({ at, ms });
     });
