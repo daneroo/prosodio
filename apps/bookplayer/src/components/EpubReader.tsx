@@ -275,12 +275,17 @@ const HL_PAD_X = 0.14;
 const HL_PAD_Y = 0.05;
 const HL_RADIUS = 0.19;
 
-/** Grow and round the rects marks-pane just drew for `className` (it draws
- *  synchronously inside `annotations.highlight`). They sit in an SVG overlay,
- *  so this never moves the book's text. marks-pane redraws rects only on
- *  resize, unpadded until the next highlight. */
-function padHighlight(container: HTMLElement, className: string): void {
-  for (const rect of container.querySelectorAll(`g.${className} rect`)) {
+/** The highlight classes whose rects get the pill shape. */
+const PILL_RECTS =
+  "g.bp-align-hl rect:not([data-pill]), g.bp-search-hl rect:not([data-pill])";
+
+/** Grow and round every highlight rect marks-pane has drawn that isn't a
+ *  pill yet; `data-pill` marks it so it is never grown twice. They sit in an
+ *  SVG overlay, so this never moves the book's text. Called from a
+ *  MutationObserver: marks-pane redraws rects from scratch (a new highlight,
+ *  a resize, browser zoom), and the observer runs before the next paint. */
+function padHighlights(container: HTMLElement): void {
+  for (const rect of container.querySelectorAll(PILL_RECTS)) {
     const n = (name: string) => Number(rect.getAttribute(name));
     const height = n("height");
     const padX = HL_PAD_X * height;
@@ -290,6 +295,7 @@ function padHighlight(container: HTMLElement, className: string): void {
     rect.setAttribute("width", String(n("width") + 2 * padX));
     rect.setAttribute("height", String(height + 2 * padY));
     rect.setAttribute("rx", String(HL_RADIUS * height));
+    rect.setAttribute("data-pill", "");
   }
 }
 
@@ -438,6 +444,9 @@ export function EpubReader({
     const container = containerRef.current;
     if (!container) return;
     let destroyed = false;
+    // Highlight pills: re-shape whatever rects marks-pane (re)draws.
+    const pillObserver = new MutationObserver(() => padHighlights(container));
+    pillObserver.observe(container, { childList: true, subtree: true });
     // Accessor keeps control-flow narrowing honest across awaits/closures.
     const alive = () => !destroyed;
     let book: Book | null = null;
@@ -614,7 +623,6 @@ export function EpubReader({
             undefined,
             "bp-search-hl",
           );
-          padHighlight(container, "bp-search-hl");
           activeHighlight.cfi = result.cfi;
         } catch {
           /* highlight is best-effort; navigation already happened */
@@ -1188,7 +1196,6 @@ export function EpubReader({
                 undefined,
                 "bp-align-hl",
               );
-              padHighlight(container, "bp-align-hl");
               activeHighlight.cfi = cfi;
             } catch {
               /* highlight is best-effort; navigation already happened */
@@ -1308,6 +1315,7 @@ export function EpubReader({
 
     return () => {
       destroyed = true;
+      pillObserver.disconnect();
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeObserver?.disconnect();
       callbacksRef.current.onController(null);
