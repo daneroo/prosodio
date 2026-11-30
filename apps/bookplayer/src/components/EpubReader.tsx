@@ -1166,7 +1166,6 @@ export function EpubReader({
               });
             }
             if (!alive()) return fail("reader-not-ready");
-            removeHighlight();
             resumeTarget.cfi = cfi;
             // Visible fast path: word-to-word linking usually stays on the
             // page already displayed — skip display entirely and just move
@@ -1185,8 +1184,12 @@ export function EpubReader({
             }
 
             if (!alive()) return fail("reader-not-ready");
+            // The swap happens at one point, after any page display: the old
+            // word highlight comes off just as the new one goes on. The
+            // performance meter (a no-op unless on) times the whole swap.
+            markHighlight();
+            removeHighlight();
             try {
-              markHighlight(); // perf meter (?perf=1); no-op otherwise
               rendition.annotations.highlight(
                 cfi,
                 {},
