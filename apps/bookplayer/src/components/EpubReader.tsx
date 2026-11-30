@@ -12,22 +12,22 @@
  */
 import { useEffect, useRef, useState } from "react";
 
-import {
-  checkSectionParity,
-  diagnoseRangeFromDomPath,
-  normalizeText,
-} from "@prosodio/align/browser";
 import type {
   DomTokenLocator,
   SectionParityResult,
   SegPath,
 } from "@prosodio/align/browser";
+import {
+  checkSectionParity,
+  diagnoseRangeFromDomPath,
+  normalizeText,
+} from "@prosodio/align/browser";
 import type { Book, Contents, NavItem, Rendition } from "epubjs";
 
 import { neutralizeScripts } from "#/lib/epub-sanitize";
-import { READER_THEME_ATTR, READER_THEME_KEY } from "#/lib/reader-theme";
 import { createLatestWins } from "#/lib/latest-wins";
 import { markHighlight } from "#/lib/perf-meter-runtime";
+import { READER_THEME_ATTR, READER_THEME_KEY } from "#/lib/reader-theme";
 
 export interface TocItem {
   label: string;
@@ -265,14 +265,26 @@ function themeKey(): string {
   return READER_THEME_KEY;
 }
 
-/** Highlight rect attributes per theme. The light faces keep the cyan wash;
- *  on `dark` that cyan (≈21% effective alpha over #0f172a) is nearly
- *  invisible, so dark uses a warm yellow band that leaves the light text
- *  readable (tinted cream) against an olive background. */
-function highlightStyles(theme: ThemeName): Record<string, string> {
-  return theme === "dark"
-    ? { fill: "rgb(250,204,21)", "fill-opacity": "0.3" }
-    : { fill: "rgba(14,116,144,0.35)", "fill-opacity": "0.6" };
+/** Highlight pill shape in CSS px, ported from the prototype Daniel tuned and
+ *  read with (#49): wider than tall, because the font box already gives
+ *  vertical room. Colours live in styles.css. */
+const HL_PAD_X = 3;
+const HL_PAD_Y = 1;
+const HL_RADIUS = 4;
+
+/** Grow and round the rects marks-pane just drew for `className` (it draws
+ *  synchronously inside `annotations.highlight`). They sit in an SVG overlay,
+ *  so this never moves the book's text. marks-pane redraws rects only on
+ *  resize, unpadded until the next highlight. */
+function padHighlight(container: HTMLElement, className: string): void {
+  for (const rect of container.querySelectorAll(`g.${className} rect`)) {
+    const n = (name: string) => Number(rect.getAttribute(name));
+    rect.setAttribute("x", String(n("x") - HL_PAD_X));
+    rect.setAttribute("y", String(n("y") - HL_PAD_Y));
+    rect.setAttribute("width", String(n("width") + 2 * HL_PAD_X));
+    rect.setAttribute("height", String(n("height") + 2 * HL_PAD_Y));
+    rect.setAttribute("rx", String(HL_RADIUS));
+  }
 }
 
 export const THEME_NAMES: ReadonlyArray<ThemeName> = [
@@ -595,8 +607,8 @@ export function EpubReader({
             {},
             undefined,
             "bp-search-hl",
-            highlightStyles(themeRef.current),
           );
+          padHighlight(container, "bp-search-hl");
           activeHighlight.cfi = result.cfi;
         } catch {
           /* highlight is best-effort; navigation already happened */
@@ -1169,8 +1181,8 @@ export function EpubReader({
                 {},
                 undefined,
                 "bp-align-hl",
-                highlightStyles(themeRef.current),
               );
+              padHighlight(container, "bp-align-hl");
               activeHighlight.cfi = cfi;
             } catch {
               /* highlight is best-effort; navigation already happened */

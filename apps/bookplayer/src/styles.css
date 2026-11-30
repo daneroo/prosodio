@@ -82,3 +82,43 @@ body {
 :root[data-reader-theme="dark"] .reader-surface {
   background: #0f172a;
 }
+
+/* Word highlight and search result (#52): rounded pills drawn by epub.js in an
+   SVG overlay above the book, so they never move the text. Their shape (padding
+   and corner radius) is set in EpubReader; their colours live here, keyed on
+   the class names EpubReader passes, overriding epub.js's own defaults
+   (yellow, 0.3, multiply). Per reader theme:
+   - `--color-*-highlight`: the colour.
+   - `--opacity-*-highlight`: its transparency.
+   Light/default keep today's cyan (effective alpha 0.35 × 0.6); dark's word
+   colour is the prototype's amber at 0.22. */
+:root {
+  --color-word-highlight: rgb(14 116 144);
+  --opacity-word-highlight: 0.21;
+  --color-search-highlight: var(--color-violet-600);
+  --opacity-search-highlight: 0.3;
+}
+
+:root[data-reader-theme="dark"] {
+  --color-word-highlight: rgb(251 191 36);
+  --opacity-word-highlight: 0.22;
+  --color-search-highlight: var(--color-violet-400);
+  --opacity-search-highlight: 0.35;
+}
+
+g.bp-align-hl,
+g.bp-search-hl {
+  /* epub.js sets multiply as an attribute; Chromium ignores it there, so
+     normal keeps every engine drawing the same. */
+  mix-blend-mode: normal;
+}
+
+g.bp-align-hl {
+  fill: var(--color-word-highlight);
+  fill-opacity: var(--opacity-word-highlight);
+}
+
+g.bp-search-hl {
+  fill: var(--color-search-highlight);
+  fill-opacity: var(--opacity-search-highlight);
+}
