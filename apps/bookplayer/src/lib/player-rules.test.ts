@@ -10,6 +10,7 @@ import type {
   AlignmentStatus,
   Effect,
   GestureInput,
+  LinkLocateInput,
   TranscriptView,
 } from "#/lib/player-rules";
 
@@ -252,31 +253,49 @@ describe("selectView", () => {
 });
 
 describe("resolveLinkLocate", () => {
-  test.each([
-    ["linked, page visible", true, true, [show]],
-    ["linked, page hidden", true, false, [nothing]],
-    ["unlinked, page visible", false, true, [nothing]],
-    ["unlinked, page hidden", false, false, [nothing]],
-  ] as Array<[string, boolean, boolean, Array<Effect>]>)(
-    "%s",
-    (_name, linked, pageVisible, effects) => {
-      expect(resolveLinkLocate({ linked, pageVisible })).toEqual(effects);
-    },
-  );
+  const base: LinkLocateInput = {
+    linked: true,
+    pageVisible: true,
+    ready: true,
+    activeSeq: 7,
+    lastLocatedSeq: -1,
+  };
+  const locates = (input: Partial<LinkLocateInput>) =>
+    resolveLinkLocate({ ...base, ...input }).some(
+      (effect) => effect.kind === "show-in-ebook",
+    );
 
-  test("a minute hidden then back is one locate, not a backlog", () => {
-    // An active word change every ~third of a second while hidden, then the
-    // page becomes visible: PlayerView asks the rule at each of them.
-    const hiddenWordChanges = Array.from({ length: 180 }, () =>
-      resolveLinkLocate({ linked: true, pageVisible: false }),
-    );
-    const becameVisible = resolveLinkLocate({
-      linked: true,
-      pageVisible: true,
-    });
-    const locates = [...hiddenWordChanges, becameVisible].filter((effects) =>
-      effects.some((effect) => effect.kind === "show-in-ebook"),
-    );
-    expect(locates).toHaveLength(1);
+  test("locates a new active word while linked, visible and ready", () => {
+    expect(locates({})).toBe(true);
+  });
+
+  test("holds while hidden, unlinked, not ready, unmatched, or the same word", () => {
+    expect(locates({ pageVisible: false })).toBe(false);
+    expect(locates({ linked: false })).toBe(false);
+    expect(locates({ ready: false })).toBe(false);
+    expect(locates({ activeSeq: null })).toBe(false);
+    expect(locates({ lastLocatedSeq: 7 })).toBe(false);
+  });
+
+  test("a minute hidden, back before the reader is ready: one locate, once ready", () => {
+    // PlayerView's loop: ask the rule; on a locate, remember the word.
+    let last = -1;
+    let count = 0;
+    const step = (input: Partial<LinkLocateInput>) => {
+      const seq = input.activeSeq ?? -1;
+      if (locates({ ...input, lastLocatedSeq: last })) {
+        last = seq;
+        count++;
+      }
+    };
+    step({ activeSeq: 5 }); // playing, visible: located
+    last = -1; // the page hides: the last located word is forgotten
+    for (let seq = 6; seq < 186; seq++)
+      step({ activeSeq: seq, pageVisible: false });
+    step({ activeSeq: 186, ready: false }); // back, reader not ready yet
+    step({ activeSeq: 186 }); // reader ready: the one locate on return
+    step({ activeSeq: 186 }); // no second locate of the same word
+    expect(count).toBe(2);
+    expect(last).toBe(186);
   });
 });

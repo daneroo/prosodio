@@ -123,21 +123,36 @@ export function resolveGesture({
 
 export interface LinkLocateInput {
   linked: boolean;
-  /** Whether the page is visible now. Asked at each active word change and
-   *  each visibility change. */
+  /** Whether the page is visible now. */
   pageVisible: boolean;
+  /** Whether the reader and the alignment are ready to locate. */
+  ready: boolean;
+  /** The active word's ebook word; null when it has none (unmatched). */
+  activeSeq: number | null;
+  /** The ebook word last located; forgotten (-1) whenever the page hides, so
+   *  that the return locates the active word even if it hasn't changed. */
+  lastLocatedSeq: number;
 }
 
 /**
  * Whether the link locates the active word now. A hidden page's rendering is
  * paused, so locates made then only queue page moves that play out as a
- * flutter on return. While hidden the link holds still; when the page becomes
- * visible while linked, one locate takes the ebook panel to the active word.
- * The same in both player modes.
+ * flutter on return. While hidden the link holds still; once the page is
+ * visible again (and the reader ready), one locate takes the ebook panel to
+ * the active word. The same in both player modes.
  */
 export function resolveLinkLocate({
   linked,
   pageVisible,
+  ready,
+  activeSeq,
+  lastLocatedSeq,
 }: LinkLocateInput): Array<Effect> {
-  return linked && pageVisible ? [{ kind: "show-in-ebook" }] : NOTHING;
+  const locate =
+    linked &&
+    pageVisible &&
+    ready &&
+    activeSeq !== null &&
+    activeSeq !== lastLocatedSeq;
+  return locate ? [{ kind: "show-in-ebook" }] : NOTHING;
 }
