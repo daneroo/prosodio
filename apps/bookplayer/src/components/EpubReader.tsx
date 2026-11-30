@@ -27,6 +27,7 @@ import type { Book, Contents, NavItem, Rendition } from "epubjs";
 import { neutralizeScripts } from "#/lib/epub-sanitize";
 import { READER_THEME_ATTR, READER_THEME_KEY } from "#/lib/reader-theme";
 import { createLatestWins } from "#/lib/latest-wins";
+import { markHighlight } from "#/lib/perf-meter-runtime";
 
 export interface TocItem {
   label: string;
@@ -1162,6 +1163,7 @@ export function EpubReader({
 
             if (!alive()) return fail("reader-not-ready");
             try {
+              markHighlight(); // perf meter (?perf=1); no-op otherwise
               rendition.annotations.highlight(
                 cfi,
                 {},

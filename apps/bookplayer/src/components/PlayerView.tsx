@@ -19,6 +19,7 @@ import type { FormEvent, ReactNode } from "react";
 import { epubLocatorAt } from "@prosodio/align/browser";
 
 import { EMPTY_SEARCH, FONT_NAMES, THEME_NAMES } from "#/components/EpubReader";
+import { PerfMeter } from "#/components/PerfMeter";
 import { ReaderToolbar } from "#/components/ReaderToolbar";
 import { SearchPanel } from "#/components/SearchPanel";
 import { TranscriptPanel } from "#/components/TranscriptPanel";
@@ -652,6 +653,7 @@ export function PlayerView({
                         onFontChange={setFont}
                       />
                     </Suspense>
+                    <PerfMeter />
                     <SearchPanel
                       panelOpen={panelOpen}
                       searchState={searchState}
