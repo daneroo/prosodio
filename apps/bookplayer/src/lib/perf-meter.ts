@@ -44,6 +44,19 @@ export function newPerfLog(startedAt: number, busySupported: boolean): PerfLog {
   };
 }
 
+/** The log without anything before `before`: between timed runs the meter
+ *  keeps only its rolling window, so the log (and the work of reading it)
+ *  stays small however long the meter is on. */
+export function trimLog(log: PerfLog, before: number): PerfLog {
+  return {
+    startedAt: Math.max(log.startedAt, before),
+    frames: log.frames.filter((frame) => frame >= before),
+    highlights: log.highlights.filter((highlight) => highlight.at >= before),
+    longFrames: log.longFrames.filter((frame) => frame.end >= before),
+    busySupported: log.busySupported,
+  };
+}
+
 export interface Readings {
   /** Window length in ms. */
   spanMs: number;

@@ -1,27 +1,20 @@
 /**
  * The browser side of the performance meter: feeds `perf-meter.ts` from
  * requestAnimationFrame and the Long Animation Frames observer. It exists
- * only while a meter is running, and a meter runs only when the URL has
- * `?perf=1`. Without it, nothing here measures anything and `markHighlight`
- * is a no-op.
+ * only while the meter is on (the gauge toggle in the reader toolbar). While
+ * off, nothing here measures anything and `markHighlight` is a no-op.
  */
 import {
   PAUSE_MS,
   formatSummary,
   newPerfLog,
   readWindow,
+  trimLog,
 } from "#/lib/perf-meter";
 import type { PerfLog, Readings } from "#/lib/perf-meter";
 
 /** The live window: long enough to read, short enough to follow the feel. */
 export const ROLLING_MS = 5000;
-
-export function perfRequested(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("perf") === "1"
-  );
-}
 
 let trailCopyCount: () => number = () => 0;
 
@@ -55,11 +48,13 @@ export function markHighlight(): void {
 }
 
 export interface PerfMeterHandle {
-  /** Rolling (last few seconds) and cumulative (since the last reset). */
-  read: () => { rolling: Readings; cumulative: Readings };
-  /** Logs (and best-effort copies) the cumulative summary, then starts a new
-   *  cumulative window. Returns the summary. */
-  reset: () => string;
+  /** Rolling (the last few seconds) and, during a timed run, cumulative
+   *  (since the run started; null otherwise). */
+  read: () => { rolling: Readings; run: Readings | null };
+  /** Start a timed run: a fresh log, kept whole until `finishRun`. */
+  startRun: () => void;
+  /** End the timed run: its one-line summary. */
+  finishRun: () => string;
   stop: () => void;
 }
 
@@ -70,6 +65,7 @@ export function startPerfMeter(): PerfMeterHandle {
     PerformanceObserver.supportedEntryTypes.includes("long-animation-frame");
   const newLog = () => newPerfLog(performance.now(), busySupported);
   let log = newLog();
+  let running = false;
   current = log;
 
   let frameId = requestAnimationFrame(function tick(frameTime) {
@@ -90,12 +86,17 @@ export function startPerfMeter(): PerfMeterHandle {
     observer.observe({ type: "long-animation-frame" });
   }
 
-  const readCumulative = (now: number) =>
-    readWindow(log, log.startedAt, now, trailCopyCount());
+  // markHighlight pushes into `current`, so a replaced log is re-published.
+  const replace = (next: PerfLog) => {
+    log = next;
+    current = next;
+  };
 
   return {
     read: () => {
       const now = performance.now();
+      // Between runs only the rolling window is kept: the log stays small.
+      if (!running) replace(trimLog(log, now - ROLLING_MS));
       return {
         rolling: readWindow(
           log,
@@ -103,18 +104,20 @@ export function startPerfMeter(): PerfMeterHandle {
           now,
           trailCopyCount(),
         ),
-        cumulative: readCumulative(now),
+        run: running
+          ? readWindow(log, log.startedAt, now, trailCopyCount())
+          : null,
       };
     },
-    reset: () => {
-      const summary = formatSummary(readCumulative(performance.now()));
-      console.log(summary);
-      // Best-effort (needs a secure context): console.log is the floor.
-      if ("clipboard" in navigator) {
-        void navigator.clipboard.writeText(summary).catch(() => {});
-      }
-      log = newLog();
-      current = log;
+    startRun: () => {
+      replace(newLog());
+      running = true;
+    },
+    finishRun: () => {
+      const summary = formatSummary(
+        readWindow(log, log.startedAt, performance.now(), trailCopyCount()),
+      );
+      running = false;
       return summary;
     },
     stop: () => {

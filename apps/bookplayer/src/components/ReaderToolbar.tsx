@@ -13,6 +13,7 @@ import {
   BookOpenText,
   ChevronLeft,
   ChevronRight,
+  Gauge,
   Moon,
   Search,
   Sun,
@@ -41,6 +42,9 @@ interface ReaderToolbarProps {
   /** Current reading font (plan T2) — Iowan -> Charter -> Georgia. */
   font: FontName;
   onCycleFont: () => void;
+  /** Whether the performance meter is on (#51); off on every load. */
+  perfOn: boolean;
+  onTogglePerf: () => void;
 }
 
 // Icon + label per theme state (design §6 decision 7): the icon alone shows
@@ -67,10 +71,23 @@ export function ReaderToolbar({
   onCycleTheme,
   font,
   onCycleFont,
+  perfOn,
+  onTogglePerf,
 }: ReaderToolbarProps) {
   const { Icon: ThemeIcon, label: themeLabel } = THEME_DISPLAY[theme];
   return (
     <div className="relative z-10 flex shrink-0 items-center justify-end gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
+      <button
+        type="button"
+        onClick={onTogglePerf}
+        className={`p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+          perfOn ? "text-cyan-400" : "text-slate-400"
+        }`}
+        aria-label={perfOn ? "Performance meter: on" : "Performance meter: off"}
+        aria-pressed={perfOn}
+      >
+        <Gauge className="h-4 w-4" />
+      </button>
       <button
         type="button"
         onClick={onCycleTheme}

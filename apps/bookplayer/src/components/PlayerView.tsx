@@ -95,6 +95,8 @@ export function PlayerView({
   // as EpubReader's own lazy initializers (design §4, §6 decision 3).
   const [theme, setTheme] = useState<ThemeName>("default");
   const [font, setFont] = useState<FontName>("iowan");
+  // Performance meter: off on every load, so it never runs by accident.
+  const [perfOn, setPerfOn] = useState(false);
   const cycleTheme = useCallback(() => {
     // `?? "default"` is defensive only (noUncheckedIndexedAccess): `theme`
     // always came from THEME_NAMES itself, so the modulo index is always in
@@ -518,6 +520,9 @@ export function PlayerView({
           Reader controls (Chapters/pager/search) live with the ebook panel
           below (plan player-sync-core T2.4). */}
       <header className="relative z-10 flex shrink-0 items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
+        {/* Performance meter (gauge toggle in the reader toolbar): centred
+            here, outside the ebook panel it measures. */}
+        {perfOn && <PerfMeter />}
         <Link
           to="/"
           className="shrink-0 p-1 text-slate-400 transition-colors hover:text-white"
@@ -617,6 +622,8 @@ export function PlayerView({
                 onCycleTheme={cycleTheme}
                 font={font}
                 onCycleFont={cycleFont}
+                perfOn={perfOn}
+                onTogglePerf={() => setPerfOn((on) => !on)}
               />
               <div className="relative min-h-0 flex-1">
                 {readerError ? (
@@ -653,7 +660,6 @@ export function PlayerView({
                         onFontChange={setFont}
                       />
                     </Suspense>
-                    <PerfMeter />
                     <SearchPanel
                       panelOpen={panelOpen}
                       searchState={searchState}

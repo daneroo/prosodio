@@ -7,6 +7,7 @@ import {
   newPerfLog,
   quantile,
   readWindow,
+  trimLog,
 } from "./perf-meter.ts";
 import type { PerfLog } from "./perf-meter.ts";
 
@@ -204,5 +205,29 @@ describe("formatting", () => {
     const row = formatRow("5s", readWindow(newPerfLog(0, true), 0, 1000, 0));
     expect(row).toContain("–fps");
     expect(row).toContain("h→f –/–ms");
+  });
+});
+
+describe("trimLog", () => {
+  test("drops everything before the cut and moves the start; keeps the rest", () => {
+    const log = newPerfLog(0, true);
+    steadyFrames(log, 100, 10); // frames at 0..990
+    log.highlights.push({ at: 100, ms: 12 }, { at: 900, ms: 14 });
+    log.longFrames.push({ start: 0, end: 60 }, { start: 880, end: 960 });
+    const trimmed = trimLog(log, 500);
+    expect(trimmed.startedAt).toBe(500);
+    expect(trimmed.frames[0]).toBe(500);
+    expect(trimmed.frames).toHaveLength(50);
+    expect(trimmed.highlights).toEqual([{ at: 900, ms: 14 }]);
+    expect(trimmed.longFrames).toEqual([{ start: 880, end: 960 }]);
+  });
+
+  test("readings over the kept window are unchanged by trimming", () => {
+    const log = newPerfLog(0, true);
+    const last = steadyFrames(log, 600, 1000 / 60);
+    log.highlights.push({ at: 9000, ms: 20 });
+    const before = readWindow(log, last - 5000, last, 0);
+    const after = readWindow(trimLog(log, last - 5000), last - 5000, last, 0);
+    expect(after).toEqual(before);
   });
 });
