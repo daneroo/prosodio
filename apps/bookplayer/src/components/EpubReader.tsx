@@ -265,14 +265,15 @@ function themeKey(): string {
   return READER_THEME_KEY;
 }
 
-/** Highlight pill shape, as fractions of each rect's height. A rect is the
- *  height of its word's font, so the pill scales with the book's font size
- *  (and with headings) at no extra cost. The prototype Daniel tuned and read
- *  with (#49) used 3 px / 1 px / 4 px at roughly a 21 px rect; these keep
- *  that look: wider than tall, because the font box already gives vertical
- *  room. Colours live in styles.css. */
+/** Highlight pill shape: padding and corner radius as fractions of each
+ *  rect's height, not pixels. A rect is as tall as its word's font, so the
+ *  pill keeps its proportions whatever the font size (another book's CSS, a
+ *  heading, a future reader text size); fixed pixels would look tight on
+ *  large text and loose on small. Only the sides are padded: the font box
+ *  already leaves room above and below the glyphs. At a ~21 px rect this is
+ *  about 3 px sideways with 4 px corners. Colours live in styles.css. */
 const HL_PAD_X = 0.14;
-const HL_PAD_Y = 0.05;
+const HL_PAD_Y = 0;
 const HL_RADIUS = 0.19;
 
 /** The highlight classes whose rects get the pill shape. */
