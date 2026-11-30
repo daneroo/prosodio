@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   FOLLOW_MODE_SEEK_NOTICE,
   resolveGesture,
+  resolveLinkLocate,
   selectView,
 } from "#/lib/player-rules";
 import type {
@@ -247,5 +248,35 @@ describe("selectView", () => {
     expect(
       selectView({ stored: "cues", hasEpub: true, alignment: "ready" }),
     ).toEqual({ view: "cues", toggle: true });
+  });
+});
+
+describe("resolveLinkLocate", () => {
+  test.each([
+    ["linked, page visible", true, true, [show]],
+    ["linked, page hidden", true, false, [nothing]],
+    ["unlinked, page visible", false, true, [nothing]],
+    ["unlinked, page hidden", false, false, [nothing]],
+  ] as Array<[string, boolean, boolean, Array<Effect>]>)(
+    "%s",
+    (_name, linked, pageVisible, effects) => {
+      expect(resolveLinkLocate({ linked, pageVisible })).toEqual(effects);
+    },
+  );
+
+  test("a minute hidden then back is one locate, not a backlog", () => {
+    // An active word change every ~third of a second while hidden, then the
+    // page becomes visible: PlayerView asks the rule at each of them.
+    const hiddenWordChanges = Array.from({ length: 180 }, () =>
+      resolveLinkLocate({ linked: true, pageVisible: false }),
+    );
+    const becameVisible = resolveLinkLocate({
+      linked: true,
+      pageVisible: true,
+    });
+    const locates = [...hiddenWordChanges, becameVisible].filter((effects) =>
+      effects.some((effect) => effect.kind === "show-in-ebook"),
+    );
+    expect(locates).toHaveLength(1);
   });
 });

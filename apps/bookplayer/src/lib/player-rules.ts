@@ -11,6 +11,11 @@
  * | Double-click in the ebook | seek, link stays         | notice                     |
  * | Chapters/pager/search     | unlink                   | unlink                     |
  * | Link toggle on            | link + show current word | same                       |
+ *
+ * The link while the page is hidden (another tab, another workspace, a locked
+ * screen), the same in both modes: an active word change locates only while
+ * linked and the page is visible, and the page becoming visible while linked
+ * locates the active word once.
  */
 
 /** Local mode plays audio itself and can seek; follow mode cannot. */
@@ -114,4 +119,25 @@ export function resolveGesture({
     case "relink":
       return [{ kind: "link" }, { kind: "show-in-ebook" }];
   }
+}
+
+export interface LinkLocateInput {
+  linked: boolean;
+  /** Whether the page is visible now. Asked at each active word change and
+   *  each visibility change. */
+  pageVisible: boolean;
+}
+
+/**
+ * Whether the link locates the active word now. A hidden page's rendering is
+ * paused, so locates made then only queue page moves that play out as a
+ * flutter on return. While hidden the link holds still; when the page becomes
+ * visible while linked, one locate takes the ebook panel to the active word.
+ * The same in both player modes.
+ */
+export function resolveLinkLocate({
+  linked,
+  pageVisible,
+}: LinkLocateInput): Array<Effect> {
+  return linked && pageVisible ? [{ kind: "show-in-ebook" }] : NOTHING;
 }

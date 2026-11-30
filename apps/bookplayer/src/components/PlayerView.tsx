@@ -22,7 +22,12 @@ import { EMPTY_SEARCH, FONT_NAMES, THEME_NAMES } from "#/components/EpubReader";
 import { ReaderToolbar } from "#/components/ReaderToolbar";
 import { SearchPanel } from "#/components/SearchPanel";
 import { TranscriptPanel } from "#/components/TranscriptPanel";
-import { playerModeFor, resolveGesture, selectView } from "#/lib/player-rules";
+import {
+  playerModeFor,
+  resolveGesture,
+  resolveLinkLocate,
+  selectView,
+} from "#/lib/player-rules";
 import type { Effect, TranscriptView } from "#/lib/player-rules";
 import { tokenInfoAt } from "#/lib/token-info";
 import { firstMatchedToken } from "#/lib/transcript-rows";
@@ -41,6 +46,8 @@ import type {
 } from "#/components/EpubReader";
 
 type LocateFailure = Extract<LocateResult, { ok: false }>;
+
+const isPageVisible = () => document.visibilityState === "visible";
 
 /** Global, not per-book: whether the transcript panel is shown. (The key keeps
  * its original name so stored preferences survive.) */
@@ -418,17 +425,43 @@ export function PlayerView({
   // Token transitions drive the link independently of whether the
   // transcript panel is mounted — `sync.activeToken` is derived in this view
   // regardless of TranscriptPanel (plan player-sync-core, S2). `alignOpen`
-  // must NOT gate this effect.
+  // must NOT gate this effect. While the page is hidden the player rules say
+  // nothing: the dedupe ref stays put, so the visibility effect below (or the
+  // next word once visible) locates the active word.
   useEffect(() => {
     const token = sync.activeToken;
-    if (!linked || !token || token.epubSeq === null) return;
+    if (!token || token.epubSeq === null) return;
     // Not shown until the reader and artifact are ready: follow mode knows
     // its audio position on mount, before the EPUB has loaded.
     if (!controller || !sync.prepared) return;
     if (lastLocatedSeqRef.current === token.epubSeq) return;
+    const effects = resolveLinkLocate({
+      linked,
+      pageVisible: isPageVisible(),
+    });
+    if (!effects.some((effect) => effect.kind === "show-in-ebook")) return;
     lastLocatedSeqRef.current = token.epubSeq;
     showInBook(token);
   }, [sync.activeToken, sync.prepared, controller, linked, showInBook]);
+
+  // The page becoming visible while linked: one locate to the active word,
+  // not the page moves that piled up while it was hidden (the rules decide).
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      const token = sync.activeToken;
+      if (!token || token.epubSeq === null) return;
+      const effects = resolveLinkLocate({
+        linked,
+        pageVisible: isPageVisible(),
+      });
+      if (!effects.some((effect) => effect.kind === "show-in-ebook")) return;
+      lastLocatedSeqRef.current = token.epubSeq;
+      showInBook(token);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () =>
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [sync.activeToken, linked, showInBook]);
 
   // Re-linking locates the current token immediately rather than
   // waiting for the next transition.
