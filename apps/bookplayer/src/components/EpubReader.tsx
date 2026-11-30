@@ -26,8 +26,12 @@ import type { Book, Contents, NavItem, Rendition } from "epubjs";
 
 import { neutralizeScripts } from "#/lib/epub-sanitize";
 import { createLatestWins } from "#/lib/latest-wins";
-import { markHighlight } from "#/lib/perf-meter-runtime";
+import { markHighlight, setWordTrailCopyCount } from "#/lib/perf-meter-runtime";
 import { READER_THEME_ATTR, READER_THEME_KEY } from "#/lib/reader-theme";
+import {
+  TRAIL_PERSISTENCE_KEY,
+  parseStoredTrailPersistence,
+} from "#/lib/trail-persistence";
 
 export interface TocItem {
   label: string;
@@ -145,6 +149,10 @@ export interface ReaderController {
    * override is actively cleared instead. See `applyFont` below.
    */
   setFont: (name: FontName) => void;
+  /** Set the trail persistence in ms (0: no word trail): applies it to the
+   * word trail, persists it globally and reports it via
+   * `onTrailPersistenceChange`. Takes effect on the next word change. */
+  setTrailPersistence: (ms: number) => void;
 }
 
 export const EMPTY_SEARCH: SearchState = {
@@ -190,6 +198,8 @@ interface EpubReaderProps {
   /** Same shape as `onThemeChange`, for the font preference (plan T2): fired
    * once on init and again on every `ReaderController.setFont` call. */
   onFontChange?: (name: FontName) => void;
+  /** Same shape again, for the trail persistence in ms. */
+  onTrailPersistenceChange?: (ms: number) => void;
 }
 
 /**
@@ -296,6 +306,22 @@ function padHighlights(container: HTMLElement): void {
   }
 }
 
+/** Class of the fading copies a word highlight leaves behind (the word
+ *  trail); styles.css fades them over `--trail-persistence`. */
+const WORD_TRAIL_CLASS = "bp-word-trail";
+
+/** Synchronous localStorage read for the trail persistence `useState` lazy
+ * initializer, same shape as `readStoredTheme`. */
+function readStoredTrailPersistence(): number {
+  try {
+    return parseStoredTrailPersistence(
+      localStorage.getItem(TRAIL_PERSISTENCE_KEY),
+    );
+  } catch {
+    return parseStoredTrailPersistence(null);
+  }
+}
+
 export const THEME_NAMES: ReadonlyArray<ThemeName> = [
   "default",
   "light",
@@ -397,6 +423,7 @@ export function EpubReader({
   onWordActivate,
   onThemeChange,
   onFontChange,
+  onTrailPersistenceChange,
 }: EpubReaderProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const callbacksRef = useRef({
@@ -407,6 +434,7 @@ export function EpubReader({
     onWordActivate,
     onThemeChange,
     onFontChange,
+    onTrailPersistenceChange,
   });
   callbacksRef.current = {
     onController,
@@ -416,6 +444,7 @@ export function EpubReader({
     onWordActivate,
     onThemeChange,
     onFontChange,
+    onTrailPersistenceChange,
   };
   const bookIdRef = useRef(bookId);
   bookIdRef.current = bookId;
@@ -437,10 +466,28 @@ export function EpubReader({
   const fontRef = useRef(font);
   fontRef.current = font;
 
+  // Lazy initializer, same shape as font's. The ref lets `removeHighlight`
+  // read the current value without re-running the reader's lifecycle.
+  const [trailMs, setTrailMs] = useState(() => readStoredTrailPersistence());
+  const trailMsRef = useRef(trailMs);
+  trailMsRef.current = trailMs;
+
+  // Set from an effect rather than rendered as a style: the server cannot
+  // read the stored value, and a hydration mismatch would keep its default.
+  useEffect(() => {
+    containerRef.current?.style.setProperty(
+      "--trail-persistence",
+      `${trailMs}ms`,
+    );
+  }, [trailMs]);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
     let destroyed = false;
+    setWordTrailCopyCount(
+      () => container.querySelectorAll(`g.${WORD_TRAIL_CLASS}`).length,
+    );
     // Highlight pills: re-shape whatever rects marks-pane (re)draws.
     const pillObserver = new MutationObserver(() => padHighlights(container));
     pillObserver.observe(container, { childList: true, subtree: true });
@@ -594,6 +641,32 @@ export function EpubReader({
     const pushSearch = (next: SearchState) => {
       searchState.current = next;
       callbacksRef.current.onSearchState(next);
+    };
+
+    // The word trail: before epub.js drops the outgoing word highlight, a
+    // copy of it stays in the same SVG overlay and CSS fades it out over the
+    // trail persistence; the copy removes itself when its fade ends, so
+    // epub.js only ever holds the one word highlight. Depends on marks-pane
+    // drawing each highlight as a <g class=…> of <rect>s. The rects already
+    // carry `data-pill`, so the copy keeps its pill shape and the pill
+    // observer leaves it alone.
+    const leaveWordTrail = () => {
+      if (trailMsRef.current <= 0) return;
+      for (const g of container.querySelectorAll("g.bp-align-hl")) {
+        const copy = g.cloneNode(true) as SVGGElement;
+        copy.classList.replace("bp-align-hl", WORD_TRAIL_CLASS);
+        copy.addEventListener("animationend", () => copy.remove(), {
+          once: true,
+        });
+        g.after(copy);
+      }
+    };
+    // marks-pane redraws only its own marks on a reflow, so copies would
+    // linger at stale positions.
+    const clearWordTrail = () => {
+      for (const copy of container.querySelectorAll(`g.${WORD_TRAIL_CLASS}`)) {
+        copy.remove();
+      }
     };
 
     const removeHighlight = () => {
@@ -764,6 +837,9 @@ export function EpubReader({
         applyFont(themeRef.current, fontRef.current);
         callbacksRef.current.onThemeChange?.(themeRef.current);
         callbacksRef.current.onFontChange?.(fontRef.current);
+        callbacksRef.current.onTrailPersistenceChange?.(trailMsRef.current);
+
+        rendition.on("resized", clearWordTrail);
 
         rendition.on("relocated", (location: { start: { cfi: string } }) => {
           try {
@@ -1188,6 +1264,7 @@ export function EpubReader({
             // word highlight comes off just as the new one goes on. The
             // performance meter (a no-op unless on) times the whole swap.
             markHighlight();
+            leaveWordTrail();
             removeHighlight();
             try {
               rendition.annotations.highlight(
@@ -1262,6 +1339,15 @@ export function EpubReader({
             callbacksRef.current.onFontChange?.(name);
             redisplayCurrentPosition();
           },
+          setTrailPersistence: (ms) => {
+            setTrailMs(ms);
+            try {
+              localStorage.setItem(TRAIL_PERSISTENCE_KEY, String(ms));
+            } catch {
+              /* storage full/blocked — preference just won't persist */
+            }
+            callbacksRef.current.onTrailPersistenceChange?.(ms);
+          },
         });
 
         // Initial position, NON-BLOCKING, through the same latest-wins
@@ -1315,6 +1401,7 @@ export function EpubReader({
 
     return () => {
       destroyed = true;
+      setWordTrailCopyCount(() => 0);
       pillObserver.disconnect();
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeObserver?.disconnect();

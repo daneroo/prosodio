@@ -22,8 +22,8 @@ export const ROLLING_MS = 5000;
 
 let wordTrailCopyCount: () => number = () => 0;
 
-/** Where the count of live word trail copies comes from; 0 until the word
- *  trail exists. */
+/** Where the count of live word trail copies comes from: the mounted reader;
+ *  0 when there is none. */
 export function setWordTrailCopyCount(provider: () => number): void {
   wordTrailCopyCount = provider;
 }

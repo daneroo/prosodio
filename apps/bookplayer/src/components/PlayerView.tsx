@@ -31,6 +31,10 @@ import {
 } from "#/lib/player-rules";
 import type { Effect, TranscriptView } from "#/lib/player-rules";
 import { tokenInfoAt } from "#/lib/token-info";
+import {
+  DEFAULT_TRAIL_PERSISTENCE_MS,
+  stepTrailPersistence,
+} from "#/lib/trail-persistence";
 import { firstMatchedToken } from "#/lib/transcript-rows";
 import { seekTargetForBookPoint, usePlayerSync } from "#/lib/player-sync";
 import type { ActiveTokenInfo } from "#/lib/player-sync";
@@ -96,6 +100,9 @@ export function PlayerView({
   // as EpubReader's own lazy initializers (design §4, §6 decision 3).
   const [theme, setTheme] = useState<ThemeName>("default");
   const [font, setFont] = useState<FontName>("iowan");
+  // Same shape for the trail persistence: the real value arrives from
+  // EpubReader's init callback.
+  const [trailMs, setTrailMs] = useState(DEFAULT_TRAIL_PERSISTENCE_MS);
   // Performance meter: off on every load, so it never runs by accident.
   const [perfOn, setPerfOn] = useState(false);
   const cycleTheme = useCallback(() => {
@@ -112,6 +119,12 @@ export function PlayerView({
       FONT_NAMES[(FONT_NAMES.indexOf(font) + 1) % FONT_NAMES.length] ?? "iowan";
     controller?.setFont(next);
   }, [controller, font]);
+  const stepTrail = useCallback(
+    (direction: 1 | -1) => {
+      controller?.setTrailPersistence(stepTrailPersistence(trailMs, direction));
+    },
+    [controller, trailMs],
+  );
   const [panelOpen, setPanelOpen] = useState(false);
   const [queryInput, setQueryInput] = useState("");
   const [readerError, setReaderError] = useState<string | null>(null);
@@ -626,6 +639,8 @@ export function PlayerView({
                 onCycleTheme={cycleTheme}
                 font={font}
                 onCycleFont={cycleFont}
+                trailMs={trailMs}
+                onStepTrail={stepTrail}
                 perfOn={perfOn}
                 onTogglePerf={() => setPerfOn((on) => !on)}
               />
@@ -662,6 +677,7 @@ export function PlayerView({
                         onWordActivate={canAlign ? onWordActivate : undefined}
                         onThemeChange={setTheme}
                         onFontChange={setFont}
+                        onTrailPersistenceChange={setTrailMs}
                       />
                     </Suspense>
                     <SearchPanel

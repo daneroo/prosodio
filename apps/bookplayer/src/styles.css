@@ -122,3 +122,21 @@ g.bp-align-hl {
 g.bp-search-hl {
   fill: var(--color-search-highlight);
 }
+
+/* Word trail: copies of past word highlights that EpubReader leaves in the
+   overlay. They carry epub.js's default attributes too, so they get the same
+   overrides, then fade out over the trail persistence and remove themselves
+   when the animation ends. */
+g.bp-word-trail {
+  fill: var(--color-word-highlight);
+  fill-opacity: 1;
+  mix-blend-mode: normal;
+  pointer-events: none;
+  animation: bp-word-trail-fade var(--trail-persistence) ease-out forwards;
+}
+
+@keyframes bp-word-trail-fade {
+  to {
+    opacity: 0;
+  }
+}
