@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  PAUSE_MS,
   formatRow,
   formatSummary,
+  medianFrameMs,
   newPerfLog,
   quantile,
   readWindow,
@@ -43,7 +43,7 @@ describe("fps and dropped frames", () => {
     const last = steadyFrames(log, 61, 1000 / 60);
     const r = readWindow(log, 0, last, 0);
     expect(r.fps).toBeCloseTo(60);
-    expect(r.typicalMs).toBeCloseTo(16.667, 2);
+    expect(r.frameMs).toBeCloseTo(16.667, 2);
     expect(r.dropped).toBe(0);
   });
 
@@ -52,7 +52,7 @@ describe("fps and dropped frames", () => {
     const last = steadyFrames(log, 121, 1000 / 120);
     const r = readWindow(log, 0, last, 0);
     expect(r.fps).toBeCloseTo(120);
-    expect(r.typicalMs).toBeCloseTo(8.333, 2);
+    expect(r.frameMs).toBeCloseTo(8.333, 2);
     expect(r.dropped).toBe(0);
   });
 
@@ -83,13 +83,42 @@ describe("fps and dropped frames", () => {
     expect(readWindow(log, 0, 100, 0).dropped).toBe(0);
   });
 
-  test("a paused page (gap of PAUSE_MS or more) is neither a drop nor slow fps", () => {
+  test("a long foreground stall counts: drops and lower fps", () => {
     const log = newPerfLog(0, true);
     const last = steadyFrames(log, 31, 1000 / 60);
-    steadyFrames(log, 31, 1000 / 60, last + PAUSE_MS + 5000);
-    const r = readWindow(log, 0, 100_000, 0);
+    const end = steadyFrames(log, 31, 1000 / 60, last + 2000);
+    const r = readWindow(log, 0, end, 0, 1000 / 60);
+    expect(r.dropped).toBeGreaterThanOrEqual(119);
+    expect(r.fps).toBeLessThan(30);
+  });
+
+  test("a sustained slowdown to 30 fps drops every other frame against a 60 Hz normal", () => {
+    const log = newPerfLog(0, true);
+    const last = steadyFrames(log, 61, 1000 / 30);
+    const r = readWindow(log, 0, last, 0, 1000 / 60);
+    expect(r.fps).toBeCloseTo(30);
+    expect(r.dropped).toBe(60);
+    // Judged against its own median, the same slowdown would hide.
+    expect(readWindow(log, 0, last, 0).dropped).toBe(0);
+  });
+
+  test("WebKit's 1 ms-rounded 60 Hz cadence (16/17/17) is no drop", () => {
+    const log = newPerfLog(0, false);
+    let t = 0;
+    for (let i = 0; i < 180; i++) {
+      log.frames.push(t);
+      t += [16, 17, 17][i % 3] ?? 17;
+    }
+    const r = readWindow(log, 0, t, 0, 1000 / 60);
     expect(r.dropped).toBe(0);
-    expect(r.fps).toBeCloseTo(60);
+    expect(r.fps).toBeCloseTo(60, 0);
+  });
+
+  test("the normal frame interval is the median interval of an idle window", () => {
+    const log = newPerfLog(0, true);
+    const last = steadyFrames(log, 121, 1000 / 120);
+    expect(medianFrameMs(log, 0, last)).toBeCloseTo(8.333, 2);
+    expect(medianFrameMs(newPerfLog(0, true), 0, 100)).toBeNull();
   });
 
   test("fewer than two frames: no fps", () => {
@@ -98,7 +127,7 @@ describe("fps and dropped frames", () => {
     log.frames.push(10);
     const r = readWindow(log, 0, 100, 0);
     expect(r.fps).toBeNull();
-    expect(r.typicalMs).toBeNull();
+    expect(r.frameMs).toBeNull();
     expect(r.dropped).toBe(0);
   });
 });
@@ -130,30 +159,30 @@ describe("highlight-to-frame", () => {
   });
 });
 
-describe("busy", () => {
+describe("long-frame coverage", () => {
   test("share of the window covered by long animation frames", () => {
     const log = newPerfLog(0, true);
     log.longFrames.push({ start: 1000, end: 1100 }, { start: 3000, end: 3150 });
-    expect(readWindow(log, 0, 5000, 0).busyPct).toBeCloseTo(5);
+    expect(readWindow(log, 0, 5000, 0).longFramePct).toBeCloseTo(5);
   });
 
   test("a long frame straddling the window edge counts only its overlap", () => {
     const log = newPerfLog(0, true);
     log.longFrames.push({ start: 900, end: 1100 });
-    expect(readWindow(log, 1000, 2000, 0).busyPct).toBeCloseTo(10);
+    expect(readWindow(log, 1000, 2000, 0).longFramePct).toBeCloseTo(10);
   });
 
   test("supported but quiet is 0%, not unavailable", () => {
-    expect(readWindow(newPerfLog(0, true), 0, 5000, 0).busyPct).toBe(0);
+    expect(readWindow(newPerfLog(0, true), 0, 5000, 0).longFramePct).toBe(0);
   });
 
   test("no source (Safari): unavailable, even with entries", () => {
     const log = newPerfLog(0, false);
     log.longFrames.push({ start: 1000, end: 1100 });
     const r = readWindow(log, 0, 5000, 0);
-    expect(r.busyPct).toBeNull();
-    expect(formatRow("x", r)).toContain("busy n/a");
-    expect(formatSummary(r)).toContain("busy n/a");
+    expect(r.longFramePct).toBeNull();
+    expect(formatRow("x", r)).toContain("long n/a");
+    expect(formatSummary(r)).toContain("long-frame coverage n/a");
   });
 });
 
@@ -179,13 +208,13 @@ describe("windows and reset", () => {
     expect(r.fps).toBeNull();
     expect(r.dropped).toBe(0);
     expect(r.highlightCount).toBe(0);
-    expect(r.busyPct).toBe(0);
+    expect(r.longFramePct).toBe(0);
   });
 
-  test("the trail copy count is passed through", () => {
+  test("the word trail copy count is passed through", () => {
     const r = readWindow(newPerfLog(0, true), 0, 1000, 7);
-    expect(r.trailCopies).toBe(7);
-    expect(formatSummary(r)).toContain("trail 7");
+    expect(r.wordTrailCopies).toBe(7);
+    expect(formatSummary(r)).toContain("word trail copies 7");
   });
 });
 
@@ -199,6 +228,12 @@ describe("formatting", () => {
     expect(line).toContain("fps 60.0");
     expect(line).toContain("dropped 0");
     expect(line).toContain("p50 20.0ms");
+  });
+
+  test("a run hidden part of the way is marked VOID", () => {
+    const r = readWindow(newPerfLog(0, true), 0, 1000, 0);
+    expect(formatSummary(r, true)).toMatch(/^VOID/);
+    expect(formatSummary(r)).not.toContain("VOID");
   });
 
   test("row marks missing values with a dash", () => {

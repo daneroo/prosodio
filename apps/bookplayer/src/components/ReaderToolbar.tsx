@@ -42,7 +42,7 @@ interface ReaderToolbarProps {
   /** Current reading font (plan T2) — Iowan -> Charter -> Georgia. */
   font: FontName;
   onCycleFont: () => void;
-  /** Whether the performance meter is on (#51); off on every load. */
+  /** Whether the performance meter is on; off on every load. */
   perfOn: boolean;
   onTogglePerf: () => void;
 }

@@ -3,10 +3,14 @@
  * requestAnimationFrame and the Long Animation Frames observer. It exists
  * only while the meter is on (the gauge toggle in the reader toolbar). While
  * off, nothing here measures anything and `markHighlight` is a no-op.
+ *
+ * Between timed runs the log keeps only the rolling window. During a timed
+ * run nothing is read or sorted: frames, highlights and long frames are only
+ * appended, and the run is summarised once, at its end.
  */
 import {
-  PAUSE_MS,
   formatSummary,
+  medianFrameMs,
   newPerfLog,
   readWindow,
   trimLog,
@@ -16,72 +20,81 @@ import type { PerfLog, Readings } from "#/lib/perf-meter";
 /** The live window: long enough to read, short enough to follow the feel. */
 export const ROLLING_MS = 5000;
 
-let trailCopyCount: () => number = () => 0;
+let wordTrailCopyCount: () => number = () => 0;
 
-/** Where the word trail's copy count comes from; 0 until the word trail
- *  exists (#53 wires it). */
-export function setTrailCopyCount(provider: () => number): void {
-  trailCopyCount = provider;
+/** Where the count of live word trail copies comes from; 0 until the word
+ *  trail exists. */
+export function setWordTrailCopyCount(provider: () => number): void {
+  wordTrailCopyCount = provider;
 }
 
 /** The log of the running meter; null when none runs. */
 let current: PerfLog | null = null;
 
 /**
- * Stamp a word highlight call: measures to the frame after it is painted.
- * The first rAF callback runs just before the paint that draws the highlight,
- * the second at the start of the next frame, after that paint. No-op unless
- * a meter runs.
+ * Stamp a word highlight swap, just before the old word highlight comes off:
+ * measures to the frame after the new one is painted. The first rAF callback
+ * runs just before the paint that draws it, the second at the start of the
+ * next frame. The sample lands in the log it was stamped in, never in a later
+ * run's. No-op unless a meter runs.
  */
 export function markHighlight(): void {
-  if (!current) return;
+  const log = current;
+  if (!log) return;
   const at = performance.now();
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      // performance.now(), not the callback's frame timestamp: that is the
-      // frame's start, which can precede `at` and read negative.
-      const ms = performance.now() - at;
-      // A hidden page holds its frames: that wait is a pause, not a latency.
-      if (current && ms < PAUSE_MS) current.highlights.push({ at, ms });
+      if (current === log) {
+        log.highlights.push({ at, ms: performance.now() - at });
+      }
     });
   });
 }
 
 export interface PerfMeterHandle {
-  /** Rolling (the last few seconds) and, during a timed run, cumulative
-   *  (since the run started; null otherwise). */
-  read: () => { rolling: Readings; run: Readings | null };
-  /** Start a timed run: a fresh log, kept whole until `finishRun`. */
+  /** The last few seconds. Between runs only; a run reads nothing. */
+  read: () => Readings;
+  /** Start a timed run: a fresh log, kept whole until `finishRun`. Drops
+   *  are judged against the normal frame interval measured just before. */
   startRun: () => void;
-  /** End the timed run: its one-line summary. */
-  finishRun: () => string;
+  /** End the timed run: the one-line summary of exactly `durationMs` from
+   *  its start, VOID if the page was hidden at any point. */
+  finishRun: (durationMs: number) => string;
   stop: () => void;
 }
 
 export function startPerfMeter(): PerfMeterHandle {
-  const busySupported =
+  const longFramesSupported =
     typeof PerformanceObserver !== "undefined" &&
     "supportedEntryTypes" in PerformanceObserver &&
     PerformanceObserver.supportedEntryTypes.includes("long-animation-frame");
-  const newLog = () => newPerfLog(performance.now(), busySupported);
+  const newLog = () => newPerfLog(performance.now(), longFramesSupported);
   let log = newLog();
-  let running = false;
   current = log;
+
+  let run: { normalFrameMs: number | null; voided: boolean } | null = null;
+  const onVisibility = () => {
+    if (run && document.visibilityState === "hidden") run.voided = true;
+  };
+  document.addEventListener("visibilitychange", onVisibility);
 
   let frameId = requestAnimationFrame(function tick(frameTime) {
     log.frames.push(frameTime);
     frameId = requestAnimationFrame(tick);
   });
 
+  const pushLongFrames = (entries: PerformanceEntryList) => {
+    for (const entry of entries) {
+      log.longFrames.push({
+        start: entry.startTime,
+        end: entry.startTime + entry.duration,
+      });
+    }
+  };
   let observer: PerformanceObserver | null = null;
-  if (busySupported) {
+  if (longFramesSupported) {
     observer = new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) {
-        log.longFrames.push({
-          start: entry.startTime,
-          end: entry.startTime + entry.duration,
-        });
-      }
+      pushLongFrames(list.getEntries());
     });
     observer.observe({ type: "long-animation-frame" });
   }
@@ -95,34 +108,35 @@ export function startPerfMeter(): PerfMeterHandle {
   return {
     read: () => {
       const now = performance.now();
-      // Between runs only the rolling window is kept: the log stays small.
-      if (!running) replace(trimLog(log, now - ROLLING_MS));
-      return {
-        rolling: readWindow(
-          log,
-          Math.max(log.startedAt, now - ROLLING_MS),
-          now,
-          trailCopyCount(),
-        ),
-        run: running
-          ? readWindow(log, log.startedAt, now, trailCopyCount())
-          : null,
-      };
+      replace(trimLog(log, now - ROLLING_MS));
+      return readWindow(log, log.startedAt, now, wordTrailCopyCount());
     },
     startRun: () => {
+      const now = performance.now();
+      const normalFrameMs = medianFrameMs(log, now - ROLLING_MS, now);
+      run = {
+        normalFrameMs,
+        voided: document.visibilityState === "hidden",
+      };
       replace(newLog());
-      running = true;
     },
-    finishRun: () => {
-      const summary = formatSummary(
-        readWindow(log, log.startedAt, performance.now(), trailCopyCount()),
+    finishRun: (durationMs) => {
+      if (observer) pushLongFrames(observer.takeRecords());
+      const readings = readWindow(
+        log,
+        log.startedAt,
+        log.startedAt + durationMs,
+        wordTrailCopyCount(),
+        run?.normalFrameMs ?? null,
       );
-      running = false;
+      const summary = formatSummary(readings, run?.voided ?? false);
+      run = null;
       return summary;
     },
     stop: () => {
       cancelAnimationFrame(frameId);
       observer?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
       if (current === log) current = null;
     },
   };

@@ -5,9 +5,10 @@
  * all measuring.
  *
  * One row: the last few seconds. ▶ starts a timed run: it measures for
- * RUN_MS (a second row shows the run so far), then sends the run's one-line
- * summary to the dev server, which prints it in its terminal. Press play
- * first, then ▶. Nothing to copy on the measuring device.
+ * RUN_MS, showing only a countdown (reading the log mid-run would add work to
+ * what is measured), then sends the run's one-line summary to the dev
+ * server, which prints it in its terminal. Press play first, then ▶. Nothing
+ * to copy on the measuring device.
  */
 import { useEffect, useRef, useState } from "react";
 
@@ -18,7 +19,7 @@ import { reportPerf } from "#/server/perf";
 
 const UPDATE_MS = 500;
 
-/** A timed run: the 2-minute measurement in #49. */
+/** A timed run: long enough to average over hundreds of word changes. */
 const RUN_MS = 120_000;
 
 type RunState =
@@ -29,26 +30,18 @@ type RunState =
 
 export function PerfMeter() {
   const [meter, setMeter] = useState<PerfMeterHandle | null>(null);
-  const [rows, setRows] = useState<[string, string | null]>(["", null]);
+  const [row, setRow] = useState("");
   const [run, setRun] = useState<RunState>({ kind: "idle" });
   const [now, setNow] = useState(0);
   const runTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const runningRef = useRef(false);
 
   useEffect(() => {
     const handle = startPerfMeter();
     setMeter(handle);
     const id = setInterval(() => {
-      const { rolling, run: runReadings } = handle.read();
-      setRows([
-        formatRow("5s", rolling),
-        runReadings
-          ? formatRow(
-              `Σ${(runReadings.spanMs / 1000).toFixed(0)}s`,
-              runReadings,
-            )
-          : null,
-      ]);
       setNow(Date.now());
+      if (!runningRef.current) setRow(formatRow("5s", handle.read()));
     }, UPDATE_MS);
     return () => {
       clearInterval(id);
@@ -60,9 +53,11 @@ export function PerfMeter() {
   const startRun = () => {
     if (!meter || run.kind === "running") return;
     meter.startRun();
+    runningRef.current = true;
     setRun({ kind: "running", endsAt: Date.now() + RUN_MS });
     runTimer.current = setTimeout(() => {
-      const line = meter.finishRun();
+      const line = meter.finishRun(RUN_MS);
+      runningRef.current = false;
       reportPerf({ data: { line, device: navigator.userAgent } })
         .then(() => setRun({ kind: "sent" }))
         .catch(() => setRun({ kind: "failed" }));
@@ -91,10 +86,9 @@ export function PerfMeter() {
       </button>
       <span
         className="whitespace-pre rounded border border-slate-600 bg-slate-900 px-1.5 py-0.5"
-        title="fps · dropped · highlight-to-frame p50/p95 · busy % (Chromium) · word trail copies"
+        title="last 5 s: fps · dropped · highlight-to-frame p50/p95 · long-frame coverage (Chromium) · word trail copies"
       >
-        {rows[0]}
-        {rows[1] ? `\n${rows[1]}` : ""}
+        {run.kind === "running" ? "measuring…" : row}
       </span>
     </div>
   );
