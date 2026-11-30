@@ -265,12 +265,15 @@ function themeKey(): string {
   return READER_THEME_KEY;
 }
 
-/** Highlight pill shape in CSS px, ported from the prototype Daniel tuned and
- *  read with (#49): wider than tall, because the font box already gives
- *  vertical room. Colours live in styles.css. */
-const HL_PAD_X = 3;
-const HL_PAD_Y = 1;
-const HL_RADIUS = 4;
+/** Highlight pill shape, as fractions of each rect's height. A rect is the
+ *  height of its word's font, so the pill scales with the book's font size
+ *  (and with headings) at no extra cost. The prototype Daniel tuned and read
+ *  with (#49) used 3 px / 1 px / 4 px at roughly a 21 px rect; these keep
+ *  that look: wider than tall, because the font box already gives vertical
+ *  room. Colours live in styles.css. */
+const HL_PAD_X = 0.14;
+const HL_PAD_Y = 0.05;
+const HL_RADIUS = 0.19;
 
 /** Grow and round the rects marks-pane just drew for `className` (it draws
  *  synchronously inside `annotations.highlight`). They sit in an SVG overlay,
@@ -279,11 +282,14 @@ const HL_RADIUS = 4;
 function padHighlight(container: HTMLElement, className: string): void {
   for (const rect of container.querySelectorAll(`g.${className} rect`)) {
     const n = (name: string) => Number(rect.getAttribute(name));
-    rect.setAttribute("x", String(n("x") - HL_PAD_X));
-    rect.setAttribute("y", String(n("y") - HL_PAD_Y));
-    rect.setAttribute("width", String(n("width") + 2 * HL_PAD_X));
-    rect.setAttribute("height", String(n("height") + 2 * HL_PAD_Y));
-    rect.setAttribute("rx", String(HL_RADIUS));
+    const height = n("height");
+    const padX = HL_PAD_X * height;
+    const padY = HL_PAD_Y * height;
+    rect.setAttribute("x", String(n("x") - padX));
+    rect.setAttribute("y", String(n("y") - padY));
+    rect.setAttribute("width", String(n("width") + 2 * padX));
+    rect.setAttribute("height", String(height + 2 * padY));
+    rect.setAttribute("rx", String(HL_RADIUS * height));
   }
 }
 
