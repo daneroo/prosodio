@@ -24,12 +24,14 @@ import { ReaderToolbar } from "#/components/ReaderToolbar";
 import { SearchPanel } from "#/components/SearchPanel";
 import { TranscriptPanel } from "#/components/TranscriptPanel";
 import {
+  ebookNavigationEnabled,
   playerModeFor,
   resolveArrowKey,
   resolveEbookNavigation,
   resolveGesture,
   resolveLinkLocate,
   selectView,
+  showsLinkToggle,
 } from "#/lib/player-rules";
 import type {
   EbookNavigation,
@@ -299,6 +301,9 @@ export function PlayerView({
   );
 
   const mode = playerModeFor(onSeek !== undefined);
+  // Follow mode: the ebook stays on what the other client plays. Its
+  // navigation controls show disabled and the link toggle hides.
+  const navigable = ebookNavigationEnabled(mode);
 
   // Carries out the effects the player rules resolve for a gesture. `target`
   // is what the gesture points at: a seek time and/or a token to show, or the
@@ -704,7 +709,7 @@ export function PlayerView({
           </span>
         )}
         <div className="flex-1" />
-        {canAlign && (
+        {canAlign && showsLinkToggle(mode) && (
           <button
             type="button"
             onClick={toggleLink}
@@ -781,7 +786,7 @@ export function PlayerView({
             >
               {/* The ebook panel has the arrow keys: a quiet outline, drawn
                   over everything so the frame and toolbar can't cover it. */}
-              {ebookHasKeys && (
+              {ebookHasKeys && navigable && (
                 <div
                   aria-hidden
                   className="pointer-events-none absolute inset-0 z-30 border border-cyan-500/40"
@@ -791,6 +796,7 @@ export function PlayerView({
                 chapters={chapterSnapshot.chapters}
                 onScreenId={chapterSnapshot.onScreenId}
                 canStep={chapterSnapshot.canStep}
+                navigable={navigable}
                 panelOpen={panelOpen}
                 onOpenSearch={() => setPanelOpen(true)}
                 onCloseSearch={closeSearch}

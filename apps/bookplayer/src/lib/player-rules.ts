@@ -3,22 +3,28 @@
  * One table, resolved here, carried out by PlayerView. Pure: no React, no
  * DOM, no epub.js, no imports at all.
  *
- * | Gesture                   | Local mode                  | Follow mode                |
- * | ------------------------- | --------------------------- | -------------------------- |
- * | Row, alignment view       | seek                        | show first matched, unlink |
- * | Word, alignment view      | seek + show, link stays     | show, unlink               |
- * | Row/word, cues view       | seek                        | nothing                    |
- * | Double-click in the ebook | seek, link stays            | notice                     |
- * | Ebook navigation          | unlink + navigate           | same                       |
- * | Search mini-pager step    | navigate, link stays        | same                       |
- * | Ebook navigation, nowhere | nothing (dead link: notice) | same                       |
- * | Link toggle on            | link + show current word    | same                       |
+ * | Gesture                   | Local mode                  | Follow mode            |
+ * | ------------------------- | --------------------------- | ---------------------- |
+ * | Row, alignment view       | seek                        | nothing                |
+ * | Word, alignment view      | seek + show, link stays     | nothing                |
+ * | Row/word, cues view       | seek                        | nothing                |
+ * | Double-click in the ebook | seek, link stays            | notice                 |
+ * | Ebook navigation          | unlink + navigate           | nothing (disabled)     |
+ * | Search mini-pager step    | navigate, link stays        | nothing (disabled)     |
+ * | Link in the book's text   | unlink + navigate           | notice                 |
+ * | Ebook navigation, nowhere | nothing (dead link: notice) | nothing (link: notice) |
+ * | Link toggle on            | link + show current word    | nothing (hidden)       |
+ *
+ * Follow mode keeps the ebook on what the other client plays: nothing the
+ * listener does moves the ebook or unlinks it. Its navigation controls show
+ * disabled (`ebookNavigationEnabled`), search included; the link toggle is
+ * hidden (`showsLinkToggle`). A link in the text can't look disabled, so it
+ * says why it does nothing.
  *
  * Ebook navigation (page turn by button or key, ebook chapter pick, chapter
  * step by button or key, search result jump, link in the book's text) passes
- * one gate,
- * `resolveEbookNavigation`: it never seeks, and an action that is disabled or
- * leads nowhere is rejected before anything unlinks or moves.
+ * one gate, `resolveEbookNavigation`: it never seeks, and an action that is
+ * disabled or leads nowhere is rejected before anything unlinks or moves.
  *
  * Arrow keys go to whichever side has the keys (`resolveArrowKey`): the ebook
  * panel turns the page or, with Shift, steps chapters; the audio skips.
@@ -117,16 +123,28 @@ export function resolveGesture({
           ? [seek, { kind: "show-in-ebook" }]
           : [seek];
       }
-      return view === "alignment" && wordMatched
-        ? [{ kind: "show-in-ebook" }, { kind: "unlink" }]
-        : NOTHING;
+      return NOTHING;
     case "ebook-double-click":
       return inLocalMode
         ? [{ kind: "seek" }]
         : [{ kind: "notice", message: FOLLOW_MODE_SEEK_NOTICE }];
     case "relink":
-      return [{ kind: "link" }, { kind: "show-in-ebook" }];
+      return showsLinkToggle(mode)
+        ? [{ kind: "link" }, { kind: "show-in-ebook" }]
+        : NOTHING;
   }
+}
+
+/** Whether the link toggle shows: follow mode hides it, so there is no
+ *  unlinked state to get stuck in. */
+export function showsLinkToggle(mode: PlayerMode): boolean {
+  return mode === "local-mode";
+}
+
+/** Whether the ebook navigation controls (the ebook chapter selector,
+ *  `«` `‹` `›` `»`, search) are enabled; follow mode shows them disabled. */
+export function ebookNavigationEnabled(mode: PlayerMode): boolean {
+  return mode === "local-mode";
 }
 
 /** The ebook navigations, each a move of the ebook position by the user. */
@@ -150,18 +168,25 @@ export interface EbookNavigationInput {
 }
 
 export const DEAD_LINK_NOTICE = "this link leads nowhere in the book";
+export const FOLLOW_MODE_LINK_NOTICE = "can't move the ebook while following";
 
 /**
  * The one gate every ebook navigation passes. It unlinks and never seeks;
  * the search mini-pager alone keeps the link, since it pages the match
  * already chosen. Without a destination nothing unlinks or moves, and a dead
- * link in the text says so. Player mode is an input so follow mode can lock
- * ebook navigation; today both modes behave alike.
+ * link in the text says so. Follow mode rejects every ebook navigation: its
+ * controls are disabled, and a link in the text gets a notice.
  */
 export function resolveEbookNavigation({
   navigation,
+  mode,
   hasDestination,
 }: EbookNavigationInput): Array<Effect> {
+  if (!ebookNavigationEnabled(mode)) {
+    return navigation === "text-link"
+      ? [{ kind: "notice", message: FOLLOW_MODE_LINK_NOTICE }]
+      : NOTHING;
+  }
   if (!hasDestination) {
     return navigation === "text-link"
       ? [{ kind: "notice", message: DEAD_LINK_NOTICE }]

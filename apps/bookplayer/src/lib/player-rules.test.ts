@@ -2,12 +2,15 @@ import { describe, expect, test } from "bun:test";
 
 import {
   DEAD_LINK_NOTICE,
+  FOLLOW_MODE_LINK_NOTICE,
   FOLLOW_MODE_SEEK_NOTICE,
+  ebookNavigationEnabled,
   resolveEbookNavigation,
   resolveArrowKey,
   resolveGesture,
   resolveLinkLocate,
   selectView,
+  showsLinkToggle,
 } from "#/lib/player-rules";
 import type {
   AlignmentStatus,
@@ -47,7 +50,7 @@ const cases: Array<[string, GestureInput, Array<Effect>]> = [
       view: "alignment",
       wordMatched: true,
     },
-    [show, unlink],
+    [nothing],
   ],
   [
     "row without a matched word, alignment view, follow mode",
@@ -87,7 +90,7 @@ const cases: Array<[string, GestureInput, Array<Effect>]> = [
       view: "alignment",
       wordMatched: true,
     },
-    [show, unlink],
+    [nothing],
   ],
   [
     "unmatched word, alignment view, follow mode",
@@ -170,20 +173,39 @@ const cases: Array<[string, GestureInput, Array<Effect>]> = [
     [link, show],
   ],
   [
-    "link toggle, follow mode",
+    "link toggle, follow mode (hidden)",
     {
       gesture: "relink",
       mode: "follow-mode",
       view: "alignment",
       wordMatched: true,
     },
-    [link, show],
+    [nothing],
   ],
 ];
 
 describe("resolveGesture", () => {
   test.each(cases)("%s", (_name, input, effects) => {
     expect(resolveGesture(input)).toEqual(effects);
+  });
+
+  test("follow mode: no transcript click shows anything in the ebook or unlinks", () => {
+    for (const gesture of ["row-click", "word-click"] as const) {
+      for (const view of ["alignment", "cues"] as const) {
+        for (const wordMatched of [true, false]) {
+          expect(
+            resolveGesture({ gesture, mode: "follow-mode", view, wordMatched }),
+          ).toEqual([nothing]);
+        }
+      }
+    }
+  });
+});
+
+describe("showsLinkToggle", () => {
+  test("shown in local mode, hidden in follow mode", () => {
+    expect(showsLinkToggle("local-mode")).toBe(true);
+    expect(showsLinkToggle("follow-mode")).toBe(false);
   });
 });
 
@@ -203,19 +225,39 @@ describe("resolveEbookNavigation", () => {
     hasDestination: boolean,
   ) => resolveEbookNavigation({ navigation, mode, hasDestination });
 
-  test.each(
-    modes.flatMap((mode) =>
-      unlinking.map((navigation): [EbookNavigation, PlayerMode] => [
-        navigation,
-        mode,
-      ]),
-    ),
-  )("%s, %s: unlinks, then navigates", (navigation, mode) => {
-    expect(resolve(navigation, mode, true)).toEqual([unlink, navigate]);
+  test.each(unlinking)(
+    "%s, local mode: unlinks, then navigates",
+    (navigation) => {
+      expect(resolve(navigation, "local-mode", true)).toEqual([
+        unlink,
+        navigate,
+      ]);
+    },
+  );
+
+  test("search mini-pager step, local mode: keeps the link", () => {
+    expect(resolve("search-step", "local-mode", true)).toEqual([navigate]);
   });
 
-  test.each(modes)("search mini-pager step, %s: keeps the link", (mode) => {
-    expect(resolve("search-step", mode, true)).toEqual([navigate]);
+  test.each([...unlinking, "search-step" as const])(
+    "%s, follow mode: rejected, controls disabled",
+    (navigation) => {
+      for (const hasDestination of [true, false]) {
+        const effects = resolve(navigation, "follow-mode", hasDestination);
+        expect(effects).not.toContainEqual(unlink);
+        expect(effects).not.toContainEqual(navigate);
+        expect(effects).toEqual(
+          navigation === "text-link"
+            ? [{ kind: "notice", message: FOLLOW_MODE_LINK_NOTICE }]
+            : [nothing],
+        );
+      }
+    },
+  );
+
+  test("controls enabled in local mode, disabled in follow mode", () => {
+    expect(ebookNavigationEnabled("local-mode")).toBe(true);
+    expect(ebookNavigationEnabled("follow-mode")).toBe(false);
   });
 
   test("never seeks", () => {
@@ -231,23 +273,18 @@ describe("resolveEbookNavigation", () => {
   });
 
   test.each(
-    modes.flatMap((mode) =>
-      ([...unlinking, "search-step"] as Array<EbookNavigation>)
-        .filter((navigation) => navigation !== "text-link")
-        .map((navigation): [EbookNavigation, PlayerMode] => [navigation, mode]),
+    ([...unlinking, "search-step"] as Array<EbookNavigation>).filter(
+      (navigation) => navigation !== "text-link",
     ),
-  )("%s without a destination, %s: does nothing", (navigation, mode) => {
-    expect(resolve(navigation, mode, false)).toEqual([nothing]);
+  )("%s without a destination, local mode: does nothing", (navigation) => {
+    expect(resolve(navigation, "local-mode", false)).toEqual([nothing]);
   });
 
-  test.each(modes)(
-    "a dead link in the text, %s: a notice, no unlink, no move",
-    (mode) => {
-      expect(resolve("text-link", mode, false)).toEqual([
-        { kind: "notice", message: DEAD_LINK_NOTICE },
-      ]);
-    },
-  );
+  test("a dead link in the text, local mode: a notice, no unlink, no move", () => {
+    expect(resolve("text-link", "local-mode", false)).toEqual([
+      { kind: "notice", message: DEAD_LINK_NOTICE },
+    ]);
+  });
 });
 
 describe("resolveArrowKey", () => {

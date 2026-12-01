@@ -41,6 +41,10 @@ interface ReaderToolbarProps {
   onScreenId: EbookChapterId | null;
   /** Whether `«` and `»` have somewhere to go; disabled otherwise. */
   canStep: { back: boolean; forward: boolean };
+  /** Whether ebook navigation is allowed (false in follow mode): otherwise
+   * the selector, `«` `‹` `›` `»` and search show disabled, and the
+   * selector still shows the chapter on screen. */
+  navigable: boolean;
   panelOpen: boolean;
   onOpenSearch: () => void;
   onCloseSearch: () => void;
@@ -91,6 +95,7 @@ export function ReaderToolbar({
   chapters,
   onScreenId,
   canStep,
+  navigable,
   panelOpen,
   onOpenSearch,
   onCloseSearch,
@@ -187,7 +192,8 @@ export function ReaderToolbar({
       {chapters.length > 0 && (
         <select
           aria-label="Chapters"
-          className="max-w-36 truncate rounded bg-slate-700 px-2 py-1 text-xs text-slate-300 outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 sm:max-w-52"
+          disabled={!navigable}
+          className="max-w-36 truncate rounded bg-slate-700 px-2 py-1 text-xs text-slate-300 outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:bg-slate-800 disabled:text-slate-400 sm:max-w-52"
           value={onScreenId ?? ""}
           onChange={(e) => {
             // Controlled: the selector keeps showing the chapter on screen
@@ -213,7 +219,7 @@ export function ReaderToolbar({
       <button
         type="button"
         onClick={() => onChapterStep(-1)}
-        disabled={!canStep.back}
+        disabled={!navigable || !canStep.back}
         className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
         aria-label="Previous chapter"
       >
@@ -222,7 +228,8 @@ export function ReaderToolbar({
       <button
         type="button"
         onClick={() => onPageTurn(-1)}
-        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500"
+        disabled={!navigable}
+        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
         aria-label="Previous page"
       >
         <ChevronLeft className="h-4 w-4" />
@@ -230,7 +237,8 @@ export function ReaderToolbar({
       <button
         type="button"
         onClick={() => onPageTurn(1)}
-        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500"
+        disabled={!navigable}
+        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
         aria-label="Next page"
       >
         <ChevronRight className="h-4 w-4" />
@@ -238,7 +246,7 @@ export function ReaderToolbar({
       <button
         type="button"
         onClick={() => onChapterStep(1)}
-        disabled={!canStep.forward}
+        disabled={!navigable || !canStep.forward}
         className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
         aria-label="Next chapter"
       >
@@ -247,7 +255,8 @@ export function ReaderToolbar({
       <button
         type="button"
         onClick={() => (panelOpen ? onCloseSearch() : onOpenSearch())}
-        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500"
+        disabled={!navigable}
+        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
         aria-label={panelOpen ? "Close search" : "Search book"}
       >
         {panelOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
