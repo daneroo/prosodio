@@ -846,6 +846,7 @@ export function PlayerView({
                         onTextLink={followTextLink}
                         onFrameKeyDown={onFrameKeyDown}
                         onFramePointerDown={onFramePointerDown}
+                        onSwipe={turnPage}
                         onThemeChange={setTheme}
                         onFontChange={setFont}
                         onTrailPersistenceChange={setTrailPersistenceMs}

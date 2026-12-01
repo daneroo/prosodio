@@ -43,6 +43,14 @@ import type {
 } from "#/lib/ebook-chapters";
 import { neutralizeScripts } from "#/lib/epub-sanitize";
 import { createLatestWins } from "#/lib/latest-wins";
+import {
+  NO_WHEEL_STREAM,
+  isPinchZoomed,
+  resolveTouchSwipe,
+  stepWheelSwipe,
+  wheelPixels,
+} from "#/lib/page-swipe";
+import type { PageDirection } from "#/lib/page-swipe";
 import { resolveTextLink } from "#/lib/text-link";
 import { markHighlight, setWordTrailCopyCount } from "#/lib/perf-meter-runtime";
 import { READER_THEME_ATTR, READER_THEME_KEY } from "#/lib/reader-theme";
@@ -234,6 +242,9 @@ interface EpubReaderProps {
   /** A mouse press or touch inside the EPUB's frame, which the host page's
    * own listeners never see. */
   onFramePointerDown?: () => void;
+  /** A sideways swipe over the ebook panel (one finger on a touchscreen, two
+   * on a trackpad) asks for one page turn; the player view decides. */
+  onSwipe?: (direction: PageDirection) => void;
 }
 
 /**
@@ -461,6 +472,7 @@ export function EpubReader({
   onTextLink,
   onFrameKeyDown,
   onFramePointerDown,
+  onSwipe,
 }: EpubReaderProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const callbacksRef = useRef({
@@ -475,6 +487,7 @@ export function EpubReader({
     onTextLink,
     onFrameKeyDown,
     onFramePointerDown,
+    onSwipe,
   });
   callbacksRef.current = {
     onController,
@@ -488,6 +501,7 @@ export function EpubReader({
     onTextLink,
     onFrameKeyDown,
     onFramePointerDown,
+    onSwipe,
   };
   const bookIdRef = useRef(bookId);
   bookIdRef.current = bookId;
@@ -538,6 +552,26 @@ export function EpubReader({
     pillObserver.observe(container, { childList: true, subtree: true });
     // Accessor keeps control-flow narrowing honest across awaits/closures.
     const alive = () => !destroyed;
+    // Trackpad swipes: one wheel stream, whether it lands on the panel's
+    // margins (this container) or on the text (a frame document, whose
+    // events never reach this container), turns one page. Times come from
+    // this window's clock: a frame's event timeStamps count from its own
+    // load. Non-passive, since cancelling is the point: Chrome and Safari
+    // treat document-level wheel listeners as passive unless told otherwise.
+    let wheelStream = NO_WHEEL_STREAM;
+    const handleWheel = (event: WheelEvent) => {
+      const pagePx = container.clientWidth;
+      const step = stepWheelSwipe(wheelStream, {
+        timeMs: performance.now(),
+        dx: wheelPixels(event.deltaX, event.deltaMode, pagePx),
+        dy: wheelPixels(event.deltaY, event.deltaMode, pagePx),
+        ctrlKey: event.ctrlKey,
+      });
+      wheelStream = step.state;
+      if (step.cancel && event.cancelable) event.preventDefault();
+      if (step.turn !== null) callbacksRef.current.onSwipe?.(step.turn);
+    };
+    container.addEventListener("wheel", handleWheel, { passive: false });
     let book: Book | null = null;
     let rendition: Rendition | null = null;
     let resizeObserver: ResizeObserver | null = null;
@@ -1145,16 +1179,30 @@ export function EpubReader({
           // resolved tap point through the SAME `resolveDblClickPoint` ->
           // `activatePoint` path `dblclick` uses above — no parallel
           // coordinate-resolution or CFI-bridging logic.
-          let touchStart: { x: number; y: number } | null = null;
+          // The same touch may instead be a one-finger swipe: a page turn.
+          let touchStart: { x: number; y: number; selection: string } | null =
+            null;
           let lastTap: { time: number; x: number; y: number } | null = null;
+          // The viewport's scale at rest is not always 1 (iPad Safari reports
+          // 1.25), so pinch-zoom is judged against the smallest scale seen.
+          let restingScale = Number.POSITIVE_INFINITY;
+          const selectionText = () =>
+            contents.window.getSelection()?.toString() ?? "";
           const handleTouchStart = (event: TouchEvent) => {
-            // Only a single, stationary touch counts toward a tap — a
-            // second simultaneous touch is a pinch, not part of a double-
-            // tap sequence.
+            restingScale = Math.min(
+              restingScale,
+              window.visualViewport?.scale ?? 1,
+            );
+            // Only a single touch counts toward a tap or a swipe — a second
+            // simultaneous touch is a pinch, not part of either.
             const touch = event.touches.item(0);
             touchStart =
               event.touches.length === 1 && touch
-                ? { x: touch.clientX, y: touch.clientY }
+                ? {
+                    x: touch.clientX,
+                    y: touch.clientY,
+                    selection: selectionText(),
+                  }
                 : null;
           };
           const handleTouchEnd = (event: TouchEvent) => {
@@ -1165,14 +1213,27 @@ export function EpubReader({
               lastTap = null;
               return;
             }
-            // A tap that MOVED is a swipe/page-turn or a scroll (epub.js
-            // paginated flow uses swipes), never a word activation — reset
-            // rather than let it count as either tap of a double-tap.
+            // A touch that MOVED is a swipe or a scroll, never a word
+            // activation — reset rather than let it count as either tap of a
+            // double-tap. A swipe outruns any tap's drift (SWIPE_MIN_PX).
             const moved = start
               ? tapDistance(start.x, start.y, end.clientX, end.clientY)
               : null;
             if (!start || (moved !== null && moved > TAP_MOVE_PX)) {
               lastTap = null;
+              const swipe = start
+                ? resolveTouchSwipe({
+                    dx: end.clientX - start.x,
+                    dy: end.clientY - start.y,
+                    oneFinger: event.touches.length === 0,
+                    selectionChanged: selectionText() !== start.selection,
+                    zoomed: isPinchZoomed(
+                      window.visualViewport?.scale ?? 1,
+                      restingScale,
+                    ),
+                  })
+                : null;
+              if (swipe !== null) callbacksRef.current.onSwipe?.(swipe);
               return;
             }
             const now = Date.now();
@@ -1212,6 +1273,9 @@ export function EpubReader({
           contents.document.addEventListener("touchend", handleTouchEnd, {
             passive: false,
           });
+          contents.document.addEventListener("wheel", handleWheel, {
+            passive: false,
+          });
 
           wordActivateCleanup.set(contents.document, () => {
             contents.document.removeEventListener("dblclick", handleDblClick);
@@ -1225,6 +1289,7 @@ export function EpubReader({
               handleTouchStart,
             );
             contents.document.removeEventListener("touchend", handleTouchEnd);
+            contents.document.removeEventListener("wheel", handleWheel);
             if (suppressTimer) clearTimeout(suppressTimer);
           });
         });
@@ -1607,6 +1672,7 @@ export function EpubReader({
 
     return () => {
       destroyed = true;
+      container.removeEventListener("wheel", handleWheel);
       setWordTrailCopyCount(() => 0);
       pillObserver.disconnect();
       if (resizeTimer) clearTimeout(resizeTimer);

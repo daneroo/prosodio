@@ -21,8 +21,8 @@
  * hidden (`showsLinkToggle`). A link in the text can't look disabled, so it
  * says why it does nothing.
  *
- * Ebook navigation (page turn by button or key, ebook chapter pick, chapter
- * step by button or key, search result jump, link in the book's text) passes
+ * Ebook navigation (page turn by button, key or swipe, ebook chapter pick,
+ * chapter step by button or key, search result jump, link in the book's text) passes
  * one gate, `resolveEbookNavigation`: it never seeks, and an action that is
  * disabled or leads nowhere is rejected before anything unlinks or moves.
  *
