@@ -377,6 +377,20 @@ export function PlayerView({
     },
     [chapterSnapshot, controller, navigateEbook],
   );
+  // « and »: the reader works out the destination from the displayed page;
+  // the snapshot says whether there is one.
+  const stepChapter = useCallback(
+    (direction: -1 | 1) => {
+      const { back, forward } = chapterSnapshot.canStep;
+      navigateEbook(
+        "chapter-step",
+        controller && (direction < 0 ? back : forward)
+          ? () => controller.stepChapter(direction)
+          : null,
+      );
+    },
+    [chapterSnapshot, controller, navigateEbook],
+  );
   // A link in the book's text, intercepted by the ebook panel: its display
   // target, or null when its file doesn't exist.
   const followTextLink = useCallback(
@@ -431,12 +445,15 @@ export function PlayerView({
       if (action.kind === "page-turn") {
         event.preventDefault();
         turnPage(action.direction);
+      } else if (action.kind === "chapter-step") {
+        event.preventDefault();
+        stepChapter(action.direction);
       } else if (action.kind === "audio-skip" && onSkip) {
         event.preventDefault();
         onSkip(action.seconds);
       }
     },
-    [turnPage, onSkip],
+    [turnPage, stepChapter, onSkip],
   );
   useEffect(() => {
     const onHostKey = (event: KeyboardEvent) => dispatchArrowKey(event, false);
@@ -773,11 +790,13 @@ export function PlayerView({
               <ReaderToolbar
                 chapters={chapterSnapshot.chapters}
                 onScreenId={chapterSnapshot.onScreenId}
+                canStep={chapterSnapshot.canStep}
                 panelOpen={panelOpen}
                 onOpenSearch={() => setPanelOpen(true)}
                 onCloseSearch={closeSearch}
                 onPageTurn={turnPage}
                 onChapterPick={pickChapter}
+                onChapterStep={stepChapter}
                 theme={theme}
                 onCycleTheme={cycleTheme}
                 font={font}

@@ -420,16 +420,19 @@ export function ebookChapters(
 }
 
 /** What the ebook panel publishes for an open book, all at once: its ebook
- * chapters and the one on screen (null: the placeholder). */
+ * chapters, the one on screen (null: the placeholder), and whether `«` and
+ * `»` have somewhere to go from the displayed page. */
 export interface EbookChapterSnapshot {
   chapters: ReadonlyArray<EbookChapter>;
   onScreenId: EbookChapterId | null;
+  canStep: { back: boolean; forward: boolean };
 }
 
 /** No book open, or its ebook chapters not loaded yet. */
 export const NO_CHAPTER_SNAPSHOT: EbookChapterSnapshot = {
   chapters: [],
   onScreenId: null,
+  canStep: { back: false, forward: false },
 };
 
 /** Orders two positions in reading order: <0, 0 or >0. */
@@ -468,6 +471,18 @@ export function chapterOnScreen<TPosition>(
   compare: ComparePositions<TPosition>,
 ): ChapterOnScreen {
   if (page === null) return { kind: "unknown-page" };
+  const index = onScreenIndex(entries, starts, page, compare);
+  return index === null
+    ? { kind: "placeholder" }
+    : { kind: "chapter", id: ebookChapterId(index) };
+}
+
+function onScreenIndex<TPosition>(
+  entries: ReadonlyArray<Pick<TocEntry, "depth">>,
+  starts: ReadonlyArray<TPosition | null>,
+  page: DisplayedPage<TPosition>,
+  compare: ComparePositions<TPosition>,
+): number | null {
   let best: { index: number; start: TPosition; depth: number } | null = null;
   for (const [index, start] of starts.entries()) {
     if (start === null || compare(start, page.end) > 0) continue;
@@ -478,7 +493,63 @@ export function chapterOnScreen<TPosition>(
     }
     best = { index, start, depth };
   }
+  return best?.index ?? null;
+}
+
+export type ChapterStep =
+  /** No page bounds: no step is taken. */
+  | { kind: "unknown-page" }
+  /** Nowhere to go this way: the control is disabled. */
+  | { kind: "none" }
+  | { kind: "chapter"; id: EbookChapterId };
+
+/**
+ * Where `«` (-1) and `»` (+1) land: only where the selector could, and
+ * always somewhere off the displayed page, so every press makes visible
+ * progress.
+ *
+ * - `«`: the start of the ebook chapter on screen if it started before the
+ *   page; otherwise the nearest earlier target off the page.
+ * - `»`: the nearest target beyond the page.
+ *
+ * Broken chapters (a null start) are skipped. `visible` is the adapter's
+ * answer to whether a position shows on the displayed page, leading edge
+ * included; entries that share a page are passed over together. Positions
+ * that tie go to the greatest depth, then to TOC order, as on screen.
+ */
+export function stepChapter<TPosition>(
+  direction: -1 | 1,
+  entries: ReadonlyArray<Pick<TocEntry, "depth">>,
+  starts: ReadonlyArray<TPosition | null>,
+  page: DisplayedPage<TPosition> | null,
+  compare: ComparePositions<TPosition>,
+  visible: (position: TPosition) => boolean,
+): ChapterStep {
+  if (page === null) return { kind: "unknown-page" };
+  if (direction < 0) {
+    const onScreen = onScreenIndex(entries, starts, page, compare);
+    const start = onScreen === null ? null : starts[onScreen];
+    if (onScreen !== null && start != null && !visible(start)) {
+      return { kind: "chapter", id: ebookChapterId(onScreen) };
+    }
+  }
+  let best: { index: number; start: TPosition; depth: number } | null = null;
+  for (const [index, start] of starts.entries()) {
+    if (start === null || visible(start)) continue;
+    const off =
+      direction < 0
+        ? compare(start, page.start) < 0
+        : compare(start, page.end) > 0;
+    if (!off) continue;
+    const depth = entries[index]?.depth ?? 0;
+    if (best !== null) {
+      // Nearest first: the latest before the page, the earliest beyond it.
+      const order = direction * compare(start, best.start);
+      if (order > 0 || (order === 0 && depth <= best.depth)) continue;
+    }
+    best = { index, start, depth };
+  }
   return best === null
-    ? { kind: "placeholder" }
+    ? { kind: "none" }
     : { kind: "chapter", id: ebookChapterId(best.index) };
 }

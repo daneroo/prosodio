@@ -14,13 +14,14 @@
  * | Ebook navigation, nowhere | nothing (dead link: notice) | same                       |
  * | Link toggle on            | link + show current word    | same                       |
  *
- * Ebook navigation (page turn by button or key, ebook chapter pick, search
- * result jump, link in the book's text) passes one gate,
+ * Ebook navigation (page turn by button or key, ebook chapter pick, chapter
+ * step by button or key, search result jump, link in the book's text) passes
+ * one gate,
  * `resolveEbookNavigation`: it never seeks, and an action that is disabled or
  * leads nowhere is rejected before anything unlinks or moves.
  *
  * Arrow keys go to whichever side has the keys (`resolveArrowKey`): the ebook
- * panel turns the page, the audio skips.
+ * panel turns the page or, with Shift, steps chapters; the audio skips.
  *
  * The link while the page is hidden (another tab, another workspace, a locked
  * screen), the same in both modes: an active word change locates only while
@@ -132,6 +133,8 @@ export function resolveGesture({
 export type EbookNavigation =
   | "page-turn"
   | "chapter-pick"
+  /** `«` `»`: the previous or next ebook chapter off the displayed page. */
+  | "chapter-step"
   | "search-result"
   /** Prev/next in the search mini-pager: paging the match already chosen. */
   | "search-step"
@@ -190,13 +193,14 @@ export interface ArrowKeyInput {
 
 export type ArrowKeyAction =
   | { kind: "page-turn"; direction: -1 | 1 }
+  | { kind: "chapter-step"; direction: -1 | 1 }
   | { kind: "audio-skip"; seconds: number }
   | { kind: "nothing" };
 
 /**
- * Who the arrow keys act on. The ebook panel: `←` `→` turn the page (an ebook
- * navigation, through the gate), `Shift+←` `Shift+→` do nothing yet. The
- * audio: `←` `→` skip 15 s, `Shift+←` `Shift+→` skip 60 s.
+ * Who the arrow keys act on. The ebook panel: `←` `→` turn the page,
+ * `Shift+←` `Shift+→` step chapters as `«` `»` (ebook navigations, through
+ * the gate). The audio: `←` `→` skip 15 s, `Shift+←` `Shift+→` skip 60 s.
  */
 export function resolveArrowKey({
   key,
@@ -208,7 +212,7 @@ export function resolveArrowKey({
   const direction = key === "ArrowLeft" ? -1 : key === "ArrowRight" ? 1 : 0;
   if (direction === 0 || otherModifier || inField) return { kind: "nothing" };
   if (ebookHasKeys) {
-    return shift ? { kind: "nothing" } : { kind: "page-turn", direction };
+    return { kind: shift ? "chapter-step" : "page-turn", direction };
   }
   return {
     kind: "audio-skip",

@@ -17,7 +17,8 @@
  * - Answers position questions: each chapter's start and the displayed page
  *   as `ChapterPosition`s (point CFIs, ordered by epub.js's own compare,
  *   which includes reading order; a file's start and end are their own
- *   kinds), handed to the policy with their comparison.
+ *   kinds), handed to the policy with their comparison; and whether a
+ *   position is visible on the displayed page, leading edge included.
  *
  * Browser-only: epub.js is imported dynamically, never at module scope.
  */
@@ -30,10 +31,12 @@ import {
   planTargetRepair,
   repairTargets,
   shapeToc,
+  stepChapter,
 } from "#/lib/ebook-chapters";
 import type {
   BookPaths,
   ChapterOnScreen,
+  ChapterStep,
   ComparePositions,
   DisplayedPage,
   EbookChapter,
@@ -357,6 +360,72 @@ export function displayedPage(
   };
 }
 
+/** A spine item's document as displayed now; null when it is not. */
+export type RenderedDocument = (spine: EpubSpineIndex) => Document | null;
+
+/** Whether nothing visible lies between a position and the page's mapped
+ * start in the displayed document: no text, since epub.js maps a page's
+ * start to its first non-blank text node. */
+function blankBefore(
+  document: Document,
+  position: ChapterPosition,
+  pageStartCfi: string,
+  Cfi: EpubCFIClass,
+): boolean {
+  try {
+    // Typed as a Range; null when the CFI misses.
+    const end = new Cfi(pageStartCfi).toRange(document) as Range | null;
+    if (!end) return false;
+    const range = document.createRange();
+    if (position.kind === "file-start") {
+      // An XML-parsed document may have no `body` despite its typing.
+      range.setStart(
+        document.querySelector("body") ?? document.documentElement,
+        0,
+      );
+    } else if (position.kind === "point") {
+      const at = new Cfi(position.cfi).toRange(document) as Range | null;
+      if (!at) return false;
+      range.setStart(at.startContainer, at.startOffset);
+    } else {
+      return false;
+    }
+    range.setEnd(end.startContainer, end.startOffset);
+    return range.toString().trim() === "";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a position is visible on the displayed page: between its bounds,
+ * or at its leading edge. A page's mapped start is its first word, which
+ * can come after the heading or the file start that begins it; those count
+ * as visible when nothing visible lies between.
+ */
+function visibleOnPage(
+  page: DisplayedPage<ChapterPosition>,
+  compare: ComparePositions<ChapterPosition>,
+  rendered: RenderedDocument,
+  Cfi: EpubCFIClass,
+): (position: ChapterPosition) => boolean {
+  const start = page.start;
+  const startSpine =
+    start.kind === "point" ? new Cfi(start.cfi).spinePos : start.spine;
+  return (position) => {
+    if (compare(position, page.end) > 0) return false;
+    if (compare(position, start) >= 0) return true;
+    if (start.kind !== "point") return false;
+    const spine =
+      position.kind === "point"
+        ? new Cfi(position.cfi).spinePos
+        : position.spine;
+    if (spine !== startSpine) return false;
+    const document = rendered(spine as EpubSpineIndex);
+    return document !== null && blankBefore(document, position, start.cfi, Cfi);
+  };
+}
+
 /** Where a resolved target starts: its anchor element as a point CFI, built
  * on the detached load the anchor check used; null when it cannot be. */
 async function targetPosition(
@@ -389,6 +458,12 @@ export interface EbookChapterSet {
   displayTarget: (id: EbookChapterId) => string | null;
   /** The ebook chapter on screen for a displayed location. */
   onScreen: (location: DisplayedLocation | null | undefined) => ChapterOnScreen;
+  /** Where `«` (-1) or `»` (+1) lands from a displayed location. */
+  step: (
+    direction: -1 | 1,
+    location: DisplayedLocation | null | undefined,
+    rendered: RenderedDocument,
+  ) => ChapterStep;
 }
 
 export const NO_EBOOK_CHAPTERS: EbookChapterSet = {
@@ -398,6 +473,8 @@ export const NO_EBOOK_CHAPTERS: EbookChapterSet = {
     displayedPage(location)
       ? { kind: "placeholder" }
       : { kind: "unknown-page" },
+  step: (_direction, location) =>
+    displayedPage(location) ? { kind: "none" } : { kind: "unknown-page" },
 };
 
 /**
@@ -441,5 +518,16 @@ export async function loadEbookChapters(book: Book): Promise<EbookChapterSet> {
     displayTarget: (id) => targets.get(id) ?? null,
     onScreen: (location) =>
       chapterOnScreen(entries, starts, displayedPage(location), compare),
+    step: (direction, location, rendered) => {
+      const page = displayedPage(location);
+      return stepChapter(
+        direction,
+        entries,
+        starts,
+        page,
+        compare,
+        page ? visibleOnPage(page, compare, rendered, Cfi) : () => false,
+      );
+    },
   };
 }

@@ -1,10 +1,10 @@
 /**
  * Slim toolbar for the ebook panel (plan player-sync-core T2.4): theme
- * cycle, font cycle, Chapters select, prev/next pager, search open/close
+ * cycle, font cycle, Chapters select, « ‹ › » chapter and page steps, search open/close
  * toggle (plan T2 adds the first two). Colocated with the EPUB view instead
  * of the global top bar so the ebook panel is self-contained. Deliberately
- * free of alignment/sync knowledge — its page turns and ebook chapter picks
- * go up to the player view, which passes them through the ebook navigation
+ * free of alignment/sync knowledge — its page turns, ebook chapter picks
+ * and chapter steps go up to the player view, which passes them through the ebook navigation
  * gate, and it drives the search-panel open flag; the player view owns the theme/font state and
  * cycling logic too (this component just renders current state and calls
  * the cycle callbacks — same "dumb" contract, design §6 decision 7). The
@@ -15,6 +15,8 @@ import {
   BookOpenText,
   ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Footprints,
   Gauge,
   Minus,
@@ -37,12 +39,15 @@ interface ReaderToolbarProps {
   /** What the selector shows: the ebook chapter on screen; null shows the
    * placeholder. Display only: picking goes through `onChapterPick`. */
   onScreenId: EbookChapterId | null;
+  /** Whether `«` and `»` have somewhere to go; disabled otherwise. */
+  canStep: { back: boolean; forward: boolean };
   panelOpen: boolean;
   onOpenSearch: () => void;
   onCloseSearch: () => void;
   /** Ebook navigation, through the player view's gate. */
   onPageTurn: (direction: -1 | 1) => void;
   onChapterPick: (id: EbookChapterId) => void;
+  onChapterStep: (direction: -1 | 1) => void;
   /** Current reading theme (plan T2) — book default -> light -> dark. */
   theme: ThemeName;
   onCycleTheme: () => void;
@@ -85,11 +90,13 @@ function chapterOptionText(chapter: EbookChapter): string {
 export function ReaderToolbar({
   chapters,
   onScreenId,
+  canStep,
   panelOpen,
   onOpenSearch,
   onCloseSearch,
   onPageTurn,
   onChapterPick,
+  onChapterStep,
   theme,
   onCycleTheme,
   font,
@@ -205,6 +212,15 @@ export function ReaderToolbar({
       )}
       <button
         type="button"
+        onClick={() => onChapterStep(-1)}
+        disabled={!canStep.back}
+        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
+        aria-label="Previous chapter"
+      >
+        <ChevronsLeft className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
         onClick={() => onPageTurn(-1)}
         className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500"
         aria-label="Previous page"
@@ -218,6 +234,15 @@ export function ReaderToolbar({
         aria-label="Next page"
       >
         <ChevronRight className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        onClick={() => onChapterStep(1)}
+        disabled={!canStep.forward}
+        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
+        aria-label="Next chapter"
+      >
+        <ChevronsRight className="h-4 w-4" />
       </button>
       <button
         type="button"

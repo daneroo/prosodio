@@ -34,6 +34,7 @@ import {
 import type {
   DisplayedLocation,
   EbookChapterSet,
+  RenderedDocument,
 } from "#/lib/ebook-chapter-adapter";
 import { NO_CHAPTER_SNAPSHOT } from "#/lib/ebook-chapters";
 import type {
@@ -114,6 +115,9 @@ export interface ReaderController {
   goTo: (href: string) => void;
   /** Land on an ebook chapter; nothing when it is broken or unknown. */
   goToChapter: (id: EbookChapterId) => void;
+  /** `«` (-1) or `»` (+1) from the displayed page; nothing when that way
+   * has no destination or the page is unknown. */
+  stepChapter: (direction: -1 | 1) => void;
   search: (query: string) => Promise<void>;
   gotoResult: (index: number) => void;
   clearSearch: () => void;
@@ -558,13 +562,57 @@ export function EpubReader({
       chapterSnapshot = snapshot;
       callbacksRef.current.onChapterSnapshot(snapshot);
     };
+    // The displayed document of a spine item, for the leading edge of the
+    // page (whether a chapter start just before its first word shows).
+    const renderedDocument: RenderedDocument = (spine) => {
+      try {
+        const contents = (
+          rendition as unknown as {
+            getContents: () => Array<{
+              sectionIndex?: number;
+              document?: Document;
+            }>;
+          } | null
+        )?.getContents();
+        return (
+          contents?.find((c) => c.sectionIndex === spine)?.document ?? null
+        );
+      } catch {
+        return null;
+      }
+    };
+    // The chapter on screen and where « and » lead, from the latest page;
+    // null when the page is unknown.
+    const chapterPlace = () => {
+      const onScreen = chapterSet.onScreen(latestLocation);
+      if (onScreen.kind === "unknown-page") return null;
+      const leads = (direction: -1 | 1) =>
+        chapterSet.step(direction, latestLocation, renderedDocument).kind ===
+        "chapter";
+      return {
+        onScreenId: onScreen.kind === "chapter" ? onScreen.id : null,
+        canStep: { back: leads(-1), forward: leads(1) },
+      };
+    };
     // An unknown page keeps what is shown; only a change is published.
     const updateChapterOnScreen = () => {
-      const onScreen = chapterSet.onScreen(latestLocation);
-      if (onScreen.kind === "unknown-page") return;
-      const onScreenId = onScreen.kind === "chapter" ? onScreen.id : null;
-      if (onScreenId === chapterSnapshot.onScreenId) return;
-      publishChapters({ ...chapterSnapshot, onScreenId });
+      const place = chapterPlace();
+      if (place === null) return;
+      const shown = chapterSnapshot;
+      if (
+        place.onScreenId === shown.onScreenId &&
+        place.canStep.back === shown.canStep.back &&
+        place.canStep.forward === shown.canStep.forward
+      ) {
+        return;
+      }
+      publishChapters({ ...shown, ...place });
+    };
+    const displayChapter = (id: EbookChapterId) => {
+      const target = chapterSet.displayTarget(id);
+      if (!target) return;
+      resumeTarget.cfi = null;
+      void rendition?.display(target);
     };
     // The reflow-preservation target: set when a search result is the last
     // navigation intent, cleared once the user navigates elsewhere.
@@ -1244,11 +1292,14 @@ export function EpubReader({
             resumeTarget.cfi = null;
             void rendition?.display(href);
           },
-          goToChapter: (id) => {
-            const target = chapterSet.displayTarget(id);
-            if (!target) return;
-            resumeTarget.cfi = null;
-            void rendition?.display(target);
+          goToChapter: displayChapter,
+          stepChapter: (direction) => {
+            const step = chapterSet.step(
+              direction,
+              latestLocation,
+              renderedDocument,
+            );
+            if (step.kind === "chapter") displayChapter(step.id);
           },
           clearSearch: () => {
             removeHighlight();
@@ -1500,10 +1551,10 @@ export function EpubReader({
             (loaded) => {
               if (!alive()) return;
               chapterSet = loaded;
-              const onScreen = loaded.onScreen(latestLocation);
               publishChapters({
+                ...NO_CHAPTER_SNAPSHOT,
                 chapters: loaded.chapters,
-                onScreenId: onScreen.kind === "chapter" ? onScreen.id : null,
+                ...chapterPlace(),
               });
             },
             (error: unknown) => {

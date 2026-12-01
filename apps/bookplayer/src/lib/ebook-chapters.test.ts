@@ -10,11 +10,13 @@ import {
   planTargetRepair,
   repairTargets,
   shapeToc,
+  stepChapter,
 } from "#/lib/ebook-chapters";
 import type {
   BookPaths,
   CandidateName,
   ChapterOnScreen,
+  ChapterStep,
   FoundAnchors,
   TargetResolution,
   TocNode,
@@ -404,5 +406,110 @@ describe("chapter on screen", () => {
 
   test("an unknown page says nothing", () => {
     expect(onScreen([[0, 0]], null)).toEqual({ kind: "unknown-page" });
+  });
+});
+
+describe("chapter step", () => {
+  // Positions are plain numbers in reading order. A page shows what lies
+  // between its bounds, plus whatever `leading` holds: targets before the
+  // page's mapped start with nothing visible between them and it.
+  const compare = (a: number, b: number) => a - b;
+  const page = (start: number, end: number) => ({ start, end });
+  const step = (
+    direction: -1 | 1,
+    chapters: Array<[depth: number, start: number | null]>,
+    displayed: { start: number; end: number } | null,
+    leading: Array<number> = [],
+  ) =>
+    stepChapter(
+      direction,
+      chapters.map(([depth]) => ({ depth })),
+      chapters.map(([, start]) => start),
+      displayed,
+      compare,
+      (p) =>
+        displayed !== null &&
+        ((p >= displayed.start && p <= displayed.end) || leading.includes(p)),
+    );
+  const chapter = (index: number): ChapterStep => ({
+    kind: "chapter",
+    id: ebookChapterId(index),
+  });
+  const NONE: ChapterStep = { kind: "none" };
+  const book: Array<[number, number]> = [
+    [0, 0],
+    [0, 100],
+    [0, 200],
+  ];
+
+  test("« at mid-chapter restarts it; again steps back", () => {
+    expect(step(-1, book, page(150, 160))).toEqual(chapter(1));
+    expect(step(-1, book, page(100, 110))).toEqual(chapter(0));
+  });
+
+  test("» goes to the nearest chapter beyond the page", () => {
+    expect(step(1, book, page(0, 10))).toEqual(chapter(1));
+    expect(step(1, book, page(150, 160))).toEqual(chapter(2));
+  });
+
+  test("a chapter start at the leading edge is on the page", () => {
+    // The page's mapped start (105) is the first word after the heading.
+    expect(step(-1, book, page(105, 120), [100])).toEqual(chapter(0));
+    expect(step(-1, book, page(105, 120))).toEqual(chapter(1));
+  });
+
+  test("entries sharing a page are skipped", () => {
+    const shared: Array<[number, number]> = [
+      [0, 0],
+      [0, 100],
+      [1, 105],
+      [0, 200],
+    ];
+    // From beyond: « lands on the later of the two, which shows both.
+    expect(step(-1, shared, page(150, 160))).toEqual(chapter(2));
+    // Then « passes over both, » passes over the second.
+    expect(step(-1, shared, page(100, 120))).toEqual(chapter(0));
+    expect(step(1, shared, page(100, 120))).toEqual(chapter(3));
+    // From before: » lands on the first; again it passes over both.
+    expect(step(1, shared, page(0, 10))).toEqual(chapter(1));
+  });
+
+  test("broken chapters are skipped", () => {
+    const broken: Array<[number, number | null]> = [
+      [0, 0],
+      [0, null],
+      [0, 200],
+    ];
+    expect(step(1, broken, page(0, 10))).toEqual(chapter(2));
+    expect(step(-1, broken, page(200, 210))).toEqual(chapter(0));
+  });
+
+  test("ties go to the greatest depth, then to TOC order", () => {
+    const tied: Array<[number, number]> = [
+      [0, 100],
+      [1, 100],
+      [1, 100],
+    ];
+    expect(step(1, tied, page(0, 10))).toEqual(chapter(1));
+    expect(step(-1, tied, page(150, 160))).toEqual(chapter(1));
+  });
+
+  test("each direction is disabled only without a destination", () => {
+    expect(step(-1, book, page(0, 10))).toEqual(NONE);
+    expect(step(1, book, page(0, 10))).not.toEqual(NONE);
+    expect(step(1, book, page(200, 210))).toEqual(NONE);
+    expect(step(-1, book, page(200, 210))).not.toEqual(NONE);
+    // Before the first chapter (front matter): « has nowhere to go.
+    expect(step(-1, [[0, 100]], page(0, 10))).toEqual(NONE);
+    expect(step(1, [], page(0, 10))).toEqual(NONE);
+  });
+
+  test("« works at the first chapter when its start is off screen", () => {
+    expect(step(-1, book, page(50, 60))).toEqual(chapter(0));
+  });
+
+  test("an unknown page takes no step", () => {
+    expect(step(-1, book, null)).toEqual({ kind: "unknown-page" });
+    expect(step(1, book, null)).toEqual({ kind: "unknown-page" });
   });
 });

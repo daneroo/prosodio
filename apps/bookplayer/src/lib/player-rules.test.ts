@@ -192,6 +192,7 @@ describe("resolveEbookNavigation", () => {
   const unlinking: Array<EbookNavigation> = [
     "page-turn",
     "chapter-pick",
+    "chapter-step",
     "search-result",
     "text-link",
   ];
@@ -275,12 +276,12 @@ describe("resolveArrowKey", () => {
     [
       "ebook, Shift+→",
       { ebookHasKeys: true, shift: true },
-      { kind: "nothing" },
+      { kind: "chapter-step", direction: 1 },
     ],
     [
       "ebook, Shift+←",
       { key: "ArrowLeft", ebookHasKeys: true, shift: true },
-      { kind: "nothing" },
+      { kind: "chapter-step", direction: -1 },
     ],
     ["audio, in a field", { inField: true }, { kind: "nothing" }],
     [
