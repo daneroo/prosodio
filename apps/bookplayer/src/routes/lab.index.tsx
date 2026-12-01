@@ -45,6 +45,12 @@ const SURFACES: Array<SurfaceCard> = [
     to: "/lab/epub",
   },
   {
+    title: "EPUB TOC",
+    description:
+      "Ebook chapter targets per book: target repair by candidate, nav vs NCX, broken chapters.",
+    to: "/lab/epubtoc",
+  },
+  {
     title: "VTT",
     description: "Transcripts with cue counts and span durations.",
     to: "/lab/vtt",

@@ -28,6 +28,7 @@ const TABS = [
   { to: "/lab/corpora", label: "Corpora" },
   { to: "/lab/audiobooks", label: "Audiobooks" },
   { to: "/lab/epub", label: "Epub" },
+  { to: "/lab/epubtoc", label: "EPUB TOC" },
   { to: "/lab/vtt", label: "VTT" },
   { to: "/lab/alignment", label: "Alignment" },
   { to: "/lab/locate", label: "Locate" },

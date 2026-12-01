@@ -1,0 +1,287 @@
+import { describe, expect, test } from "bun:test";
+
+import {
+  candidatesFor,
+  epubjsReading,
+  isExternalTarget,
+  planTargetRepair,
+  repairTargets,
+  shapeToc,
+} from "#/lib/ebook-chapters";
+import type {
+  BookPaths,
+  CandidateName,
+  FoundAnchors,
+  TargetResolution,
+  TocNode,
+} from "#/lib/ebook-chapters";
+
+const node = (
+  label: string,
+  target: string,
+  children: Array<TocNode> = [],
+): TocNode => ({ label, target, children });
+
+const anchors = (entries: Record<string, Array<string>>): FoundAnchors =>
+  new Map(Object.entries(entries).map(([href, ids]) => [href, new Set(ids)]));
+
+/** Resolve a flat TOC of one or more targets against one book. */
+function resolve(
+  book: BookPaths,
+  targets: Array<string>,
+  found: FoundAnchors = new Map(),
+  allowed?: Array<CandidateName>,
+): Array<TargetResolution> {
+  const { entries } = shapeToc(targets.map((t, i) => node(`c${i}`, t)));
+  return repairTargets(planTargetRepair(entries, book), found, allowed);
+}
+
+const resolved = (
+  candidate: CandidateName,
+  spineHref: string,
+  anchor: string | null = null,
+): TargetResolution => ({ kind: "resolved", candidate, spineHref, anchor });
+
+describe("target repair: each candidate wins or falls through", () => {
+  test("toc-relative: a TOC in a subfolder links relative to itself", () => {
+    const book = {
+      tocPath: "text/nav.xhtml",
+      spine: ["text/cover.xhtml", "text/part1.xhtml"],
+    };
+    expect(resolve(book, ["part1.xhtml"])).toEqual([
+      resolved("toc-relative", "text/part1.xhtml"),
+    ]);
+  });
+
+  test("toc-relative falls through to the next candidate", () => {
+    const book = { tocPath: "nav/toc.ncx", spine: ["ch1.xhtml"] };
+    expect(resolve(book, ["ch1.xhtml"])).toEqual([
+      resolved("path-end", "ch1.xhtml"),
+    ]);
+  });
+
+  test("toc-relative wins where epub.js's reading leads elsewhere", () => {
+    const book = {
+      tocPath: "text/nav.xhtml",
+      spine: ["ch1.xhtml", "text/ch1.xhtml"],
+    };
+    expect(resolve(book, ["ch1.xhtml"])).toEqual([
+      resolved("toc-relative", "text/ch1.xhtml"),
+    ]);
+    expect(epubjsReading("ch1.xhtml", book).spineHref).toBe("ch1.xhtml");
+  });
+
+  test("path-end: the target carries a folder the spine does not", () => {
+    // A nav above the package folder writes `OEBPS/…`; the spine is
+    // package-relative.
+    const book = {
+      tocPath: "../nav.xhtml",
+      spine: ["cover.xhtml", "chap-1.html"],
+    };
+    expect(resolve(book, ["OEBPS/chap-1.html"])).toEqual([
+      resolved("path-end", "chap-1.html"),
+    ]);
+  });
+
+  test("path-end: the spine carries a folder the target does not", () => {
+    const book = { tocPath: "toc.ncx", spine: ["Text/ch1.xhtml"] };
+    expect(
+      resolve(book, ["ch1.xhtml#a"], anchors({ "Text/ch1.xhtml": ["a"] })),
+    ).toEqual([resolved("path-end", "Text/ch1.xhtml", "a")]);
+  });
+
+  test("path-end matches whole components only", () => {
+    const book = { tocPath: "toc.ncx", spine: ["Text/xch1.xhtml"] };
+    expect(resolve(book, ["ch1.xhtml"])).toEqual([{ kind: "broken" }]);
+  });
+
+  test("other-extension: .html and .xhtml swap, keeping the anchor", () => {
+    const book = { tocPath: "toc.ncx", spine: ["Text/ch1.xhtml", "ch2.html"] };
+    const found = anchors({ "Text/ch1.xhtml": ["s1"] });
+    expect(resolve(book, ["ch1.html#s1", "Text/ch2.xhtml"], found)).toEqual([
+      resolved("other-extension", "Text/ch1.xhtml", "s1"),
+      resolved("other-extension", "ch2.html"),
+    ]);
+  });
+
+  test("a missing anchor falls through to the next candidate", () => {
+    // toc-relative and path-end both land on text/ch1.xhtml, which lacks
+    // the anchor; the other extension's file has it.
+    const book = {
+      tocPath: "text/nav.xhtml",
+      spine: ["text/ch1.xhtml", "old/ch1.html"],
+    };
+    const found = anchors({ "text/ch1.xhtml": [], "old/ch1.html": ["h"] });
+    expect(resolve(book, ["ch1.xhtml#h"], found)).toEqual([
+      resolved("other-extension", "old/ch1.html", "h"),
+    ]);
+  });
+
+  test("a missing anchor in every candidate is broken, not the file start", () => {
+    const book = { tocPath: "toc.ncx", spine: ["ch1.xhtml"] };
+    expect(resolve(book, ["ch1.xhtml#gone"])).toEqual([{ kind: "broken" }]);
+  });
+
+  test("none wins: broken", () => {
+    const book = { tocPath: "toc.ncx", spine: ["ch1.xhtml"] };
+    expect(resolve(book, ["missing.xhtml"])).toEqual([{ kind: "broken" }]);
+  });
+
+  test("a removed candidate no longer rescues", () => {
+    const book = { tocPath: "toc.ncx", spine: ["Text/ch1.xhtml"] };
+    expect(
+      resolve(book, ["ch1.xhtml"], new Map(), [
+        "toc-relative",
+        "other-extension",
+      ]),
+    ).toEqual([{ kind: "broken" }]);
+  });
+});
+
+describe("target repair: target forms", () => {
+  test("fragment-only targets point into the TOC file itself", () => {
+    const book = { tocPath: "text/toc.xhtml", spine: ["text/toc.xhtml"] };
+    const found = anchors({ "text/toc.xhtml": ["part2"] });
+    expect(resolve(book, ["#part2"], found)).toEqual([
+      resolved("toc-relative", "text/toc.xhtml", "part2"),
+    ]);
+    const [, pathEnd, otherExtension] = candidatesFor("#part2", book);
+    expect(pathEnd?.path).toBeNull();
+    expect(otherExtension?.path).toBeNull();
+    expect(epubjsReading("#part2", book).spineHref).toBeNull();
+  });
+
+  test("percent-encoded paths and anchors are decoded on both sides", () => {
+    const book = {
+      tocPath: "toc.ncx",
+      spine: ["Text/Chapter%201.xhtml", "Text/Chapter 2.xhtml"],
+    };
+    const found = anchors({ "Text/Chapter%201.xhtml": ["a b"] });
+    expect(
+      resolve(
+        book,
+        ["Text/Chapter 1.xhtml#a%20b", "Text/Chapter%202.xhtml"],
+        found,
+      ),
+    ).toEqual([
+      resolved("toc-relative", "Text/Chapter%201.xhtml", "a b"),
+      resolved("toc-relative", "Text/Chapter 2.xhtml"),
+    ]);
+  });
+
+  test("./ and ../ segments resolve against the TOC folder", () => {
+    const book = { tocPath: "nav/toc.xhtml", spine: ["text/ch1.xhtml"] };
+    expect(resolve(book, ["../text/./ch1.xhtml"])).toEqual([
+      resolved("toc-relative", "text/ch1.xhtml"),
+    ]);
+  });
+});
+
+describe("target repair: ambiguous matches are rejected", () => {
+  test("a non-unique path-end match", () => {
+    const book = { tocPath: "toc.ncx", spine: ["a/ch1.xhtml", "b/ch1.xhtml"] };
+    expect(resolve(book, ["ch1.xhtml"])).toEqual([{ kind: "broken" }]);
+    expect(candidatesFor("ch1.xhtml", book)[1]).toMatchObject({
+      name: "path-end",
+      spineHref: null,
+      matches: 2,
+    });
+  });
+
+  test("a non-unique extension match", () => {
+    const book = { tocPath: "toc.ncx", spine: ["a/ch1.xhtml", "b/ch1.xhtml"] };
+    expect(resolve(book, ["ch1.html"])).toEqual([{ kind: "broken" }]);
+    expect(candidatesFor("ch1.html", book)[2]).toMatchObject({
+      name: "other-extension",
+      spineHref: null,
+      matches: 2,
+    });
+  });
+});
+
+describe("shaping the TOC", () => {
+  const book = {
+    tocPath: "toc.ncx",
+    spine: ["part1.xhtml", "ch1.xhtml", "ch2.xhtml"],
+  };
+
+  test("an empty parent goes to its first navigable descendant", () => {
+    const { entries } = shapeToc([
+      node("Part One", "", [
+        node("Broken", "missing.xhtml"),
+        node("Chapter 1", "ch1.xhtml"),
+      ]),
+      node("Chapter 2", "ch2.xhtml"),
+    ]);
+    expect(entries.map((e) => [e.label, e.depth, e.end])).toEqual([
+      ["Part One", 0, 3],
+      ["Broken", 1, 2],
+      ["Chapter 1", 1, 3],
+      ["Chapter 2", 0, 4],
+    ]);
+    const resolutions = repairTargets(
+      planTargetRepair(entries, book),
+      new Map(),
+    );
+    expect(resolutions[0]).toEqual({
+      kind: "descendant",
+      entry: 2,
+      spineHref: "ch1.xhtml",
+      anchor: null,
+    });
+  });
+
+  test("an empty parent with nothing navigable below it is broken", () => {
+    const { entries } = shapeToc([
+      node("Part One", "", [node("Broken", "missing.xhtml")]),
+      node("Chapter 2", "ch2.xhtml"),
+    ]);
+    const resolutions = repairTargets(
+      planTargetRepair(entries, book),
+      new Map(),
+    );
+    expect(resolutions[0]).toEqual({ kind: "broken" });
+  });
+
+  test("a mail or web address hidden in a percent-encoded path is external", () => {
+    expect(isExternalTarget("text/mailto%3aname%40example.com")).toBe(true);
+    expect(isExternalTarget("Text/https%3A//example.com/")).toBe(true);
+    expect(isExternalTarget("Text/mailbox.xhtml#mailto")).toBe(false);
+    const shaped = shapeToc([
+      node("name@example.com", "text/mailto%3aname%40example.com"),
+      node("Chapter 1", "ch1.xhtml"),
+    ]);
+    expect(shaped.externals).toBe(1);
+    expect(shaped.entries.map((e) => e.label)).toEqual(["Chapter 1"]);
+  });
+
+  test("external targets are dropped; their nested entries stay", () => {
+    const shaped = shapeToc([
+      node("Publisher", "https://example.com/", [
+        node("Chapter 1", "ch1.xhtml"),
+      ]),
+      node("Mail", "mailto:a@example.com"),
+      node("Chapter 2", "ch2.xhtml"),
+    ]);
+    expect(shaped.externals).toBe(2);
+    expect(shaped.entries.map((e) => [e.label, e.depth])).toEqual([
+      ["Chapter 1", 0],
+      ["Chapter 2", 0],
+    ]);
+  });
+});
+
+describe("anchor checks", () => {
+  test("grouped by file, only for candidates that land in the spine", () => {
+    const book = { tocPath: "text/nav.xhtml", spine: ["text/ch1.xhtml"] };
+    const { entries } = shapeToc([
+      node("a", "ch1.xhtml#a"),
+      node("b", "ch1.xhtml#b"),
+      node("c", "missing.xhtml#c"),
+    ]);
+    const plan = planTargetRepair(entries, book);
+    expect([...plan.anchorChecks]).toEqual([
+      ["text/ch1.xhtml", new Set(["a", "b"])],
+    ]);
+  });
+});
