@@ -30,6 +30,11 @@ describe("trail persistence", () => {
     expect(parseStoredTrailPersistence("5000")).toBe(5000);
   });
 
+  test("clamps an out-of-range stored value", () => {
+    expect(parseStoredTrailPersistence("-300")).toBe(0);
+    expect(parseStoredTrailPersistence("9000")).toBe(5000);
+  });
+
   test("defaults to 1000 ms when missing or garbled", () => {
     expect(DEFAULT_TRAIL_PERSISTENCE_MS).toBe(1000);
     expect(parseStoredTrailPersistence(null)).toBe(1000);

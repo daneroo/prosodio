@@ -49,8 +49,8 @@ interface ReaderToolbarProps {
   font: FontName;
   onCycleFont: () => void;
   /** Trail persistence in ms; 0 means no word trail. */
-  trailMs: number;
-  onStepTrail: (direction: 1 | -1) => void;
+  trailPersistenceMs: number;
+  onStepTrailPersistence: (direction: 1 | -1) => void;
   /** Whether the performance meter is on; off on every load. */
   perfOn: boolean;
   onTogglePerf: () => void;
@@ -80,13 +80,14 @@ export function ReaderToolbar({
   onCycleTheme,
   font,
   onCycleFont,
-  trailMs,
-  onStepTrail,
+  trailPersistenceMs,
+  onStepTrailPersistence,
   perfOn,
   onTogglePerf,
 }: ReaderToolbarProps) {
   const { Icon: ThemeIcon, label: themeLabel } = THEME_DISPLAY[theme];
-  const trailText = trailMs === 0 ? "off" : `${trailMs}ms`;
+  const trailPersistenceText =
+    trailPersistenceMs === 0 ? "off" : `${trailPersistenceMs}ms`;
   return (
     <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
       <button
@@ -134,28 +135,28 @@ export function ReaderToolbar({
         role="group"
         className="flex items-center text-slate-400"
         aria-label={
-          trailMs === 0
+          trailPersistenceMs === 0
             ? "Trail persistence: off"
-            : `Trail persistence: ${trailMs} ms`
+            : `Trail persistence: ${trailPersistenceMs} ms`
         }
       >
         <Footprints className="h-4 w-4" aria-hidden />
         <button
           type="button"
-          onClick={() => onStepTrail(-1)}
-          disabled={trailMs <= 0}
+          onClick={() => onStepTrailPersistence(-1)}
+          disabled={trailPersistenceMs <= 0}
           className="touch-manipulation p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
           aria-label="Shorter trail persistence"
         >
           <Minus className="h-3 w-3" />
         </button>
         <span className="w-11 text-center text-xs tabular-nums">
-          {trailText}
+          {trailPersistenceText}
         </span>
         <button
           type="button"
-          onClick={() => onStepTrail(1)}
-          disabled={trailMs >= MAX_TRAIL_PERSISTENCE_MS}
+          onClick={() => onStepTrailPersistence(1)}
+          disabled={trailPersistenceMs >= MAX_TRAIL_PERSISTENCE_MS}
           className="touch-manipulation p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
           aria-label="Longer trail persistence"
         >

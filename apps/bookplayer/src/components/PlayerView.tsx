@@ -102,7 +102,9 @@ export function PlayerView({
   const [font, setFont] = useState<FontName>("iowan");
   // Same shape for the trail persistence: the real value arrives from
   // EpubReader's init callback.
-  const [trailMs, setTrailMs] = useState(DEFAULT_TRAIL_PERSISTENCE_MS);
+  const [trailPersistenceMs, setTrailPersistenceMs] = useState(
+    DEFAULT_TRAIL_PERSISTENCE_MS,
+  );
   // Performance meter: off on every load, so it never runs by accident.
   const [perfOn, setPerfOn] = useState(false);
   const cycleTheme = useCallback(() => {
@@ -119,11 +121,13 @@ export function PlayerView({
       FONT_NAMES[(FONT_NAMES.indexOf(font) + 1) % FONT_NAMES.length] ?? "iowan";
     controller?.setFont(next);
   }, [controller, font]);
-  const stepTrail = useCallback(
+  const changeTrailPersistence = useCallback(
     (direction: 1 | -1) => {
-      controller?.setTrailPersistence(stepTrailPersistence(trailMs, direction));
+      controller?.setTrailPersistence(
+        stepTrailPersistence(trailPersistenceMs, direction),
+      );
     },
-    [controller, trailMs],
+    [controller, trailPersistenceMs],
   );
   const [panelOpen, setPanelOpen] = useState(false);
   const [queryInput, setQueryInput] = useState("");
@@ -639,8 +643,8 @@ export function PlayerView({
                 onCycleTheme={cycleTheme}
                 font={font}
                 onCycleFont={cycleFont}
-                trailMs={trailMs}
-                onStepTrail={stepTrail}
+                trailPersistenceMs={trailPersistenceMs}
+                onStepTrailPersistence={changeTrailPersistence}
                 perfOn={perfOn}
                 onTogglePerf={() => setPerfOn((on) => !on)}
               />
@@ -677,7 +681,7 @@ export function PlayerView({
                         onWordActivate={canAlign ? onWordActivate : undefined}
                         onThemeChange={setTheme}
                         onFontChange={setFont}
-                        onTrailPersistenceChange={setTrailMs}
+                        onTrailPersistenceChange={setTrailPersistenceMs}
                       />
                     </Suspense>
                     <SearchPanel

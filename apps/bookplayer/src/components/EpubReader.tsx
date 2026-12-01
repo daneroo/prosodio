@@ -466,20 +466,22 @@ export function EpubReader({
   const fontRef = useRef(font);
   fontRef.current = font;
 
-  // Lazy initializer, same shape as font's. The ref lets `removeHighlight`
+  // Lazy initializer, same shape as font's. The ref lets `leaveWordTrail`
   // read the current value without re-running the reader's lifecycle.
-  const [trailMs, setTrailMs] = useState(() => readStoredTrailPersistence());
-  const trailMsRef = useRef(trailMs);
-  trailMsRef.current = trailMs;
+  const [trailPersistenceMs, setTrailPersistenceMs] = useState(() =>
+    readStoredTrailPersistence(),
+  );
+  const trailPersistenceMsRef = useRef(trailPersistenceMs);
+  trailPersistenceMsRef.current = trailPersistenceMs;
 
   // Set from an effect rather than rendered as a style: the server cannot
   // read the stored value, and a hydration mismatch would keep its default.
   useEffect(() => {
     containerRef.current?.style.setProperty(
       "--trail-persistence",
-      `${trailMs}ms`,
+      `${trailPersistenceMs}ms`,
     );
-  }, [trailMs]);
+  }, [trailPersistenceMs]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -651,7 +653,7 @@ export function EpubReader({
     // carry `data-pill`, so the copy keeps its pill shape and the pill
     // observer leaves it alone.
     const leaveWordTrail = () => {
-      if (trailMsRef.current <= 0) return;
+      if (trailPersistenceMsRef.current <= 0) return;
       for (const g of container.querySelectorAll("g.bp-align-hl")) {
         const copy = g.cloneNode(true) as SVGGElement;
         copy.classList.replace("bp-align-hl", WORD_TRAIL_CLASS);
@@ -837,7 +839,9 @@ export function EpubReader({
         applyFont(themeRef.current, fontRef.current);
         callbacksRef.current.onThemeChange?.(themeRef.current);
         callbacksRef.current.onFontChange?.(fontRef.current);
-        callbacksRef.current.onTrailPersistenceChange?.(trailMsRef.current);
+        callbacksRef.current.onTrailPersistenceChange?.(
+          trailPersistenceMsRef.current,
+        );
 
         rendition.on("resized", clearWordTrail);
 
@@ -1264,7 +1268,8 @@ export function EpubReader({
             // word highlight comes off just as the new one goes on. The
             // performance meter (a no-op unless on) times the whole swap.
             markHighlight();
-            leaveWordTrail();
+            // Re-locating the same word leaves no copy over the active one.
+            if (activeHighlight.cfi !== cfi) leaveWordTrail();
             removeHighlight();
             try {
               rendition.annotations.highlight(
@@ -1299,6 +1304,9 @@ export function EpubReader({
           },
           setTheme: (name) => {
             if (!rendition) return;
+            // The text reflows, so word trail copies would sit at stale
+            // positions; the same for a font change.
+            clearWordTrail();
             rendition.themes.select(name);
             // Re-apply (or clear) the standing font override for the NEW
             // theme — a font choice made under `light` must not silently
@@ -1324,6 +1332,7 @@ export function EpubReader({
           },
           setFont: (name) => {
             if (!rendition) return;
+            clearWordTrail();
             // Gated the same way as the theme-change path above: under
             // `default` this clears the override rather than injecting the
             // new font, so book-default stays honest even while the
@@ -1340,7 +1349,7 @@ export function EpubReader({
             redisplayCurrentPosition();
           },
           setTrailPersistence: (ms) => {
-            setTrailMs(ms);
+            setTrailPersistenceMs(ms);
             try {
               localStorage.setItem(TRAIL_PERSISTENCE_KEY, String(ms));
             } catch {
