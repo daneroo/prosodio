@@ -11,10 +11,6 @@ into a spec. Once its spec is published, delete the line. Rules:
       later home-page options). Replaces the small controls in the reader
       toolbar, which are stopgaps. Needs its own grilling, together with the top
       bar and app theming.
-- [ ] chapter-selector — chapter links that work (repaired when the book opens;
-      the EPUB is never changed), a selector that tracks the ebook position, and
-      a chapter pick that moves the audio too. Prototype, notes and corpus
-      counts: branch `prototype/chapter-selector`.
 - [ ] page-position — show "page x of y" in the ebook panel, per ebook chapter
       and maybe for the whole book. epub.js gives the page within the current
       file for free; a whole-book count needs `book.locations`, which measures
