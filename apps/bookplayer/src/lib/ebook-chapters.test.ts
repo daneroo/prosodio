@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   candidatesFor,
+  ebookChapters,
   epubjsReading,
   isExternalTarget,
   planTargetRepair,
@@ -283,5 +284,30 @@ describe("anchor checks", () => {
     expect([...plan.anchorChecks]).toEqual([
       ["text/ch1.xhtml", new Set(["a", "b"])],
     ]);
+  });
+});
+
+describe("ebook chapters", () => {
+  test("TOC preorder with depth; broken where nothing resolves", () => {
+    const book = { tocPath: "toc.ncx", spine: ["ch1.xhtml", "ch2.xhtml"] };
+    const { entries } = shapeToc([
+      node("Part One", "", [
+        node("Chapter 1", "ch1.xhtml"),
+        node("Missing", "gone.xhtml"),
+      ]),
+      node("Publisher", "https://example.com/"),
+      node("Chapter 2", "ch2.xhtml#nowhere"),
+    ]);
+    const chapters = ebookChapters(
+      entries,
+      repairTargets(planTargetRepair(entries, book), new Map()),
+    );
+    expect(chapters.map((c) => [c.label, c.depth, c.broken])).toEqual([
+      ["Part One", 0, false],
+      ["Chapter 1", 1, false],
+      ["Missing", 1, true],
+      ["Chapter 2", 0, true],
+    ]);
+    expect(new Set(chapters.map((c) => c.id)).size).toBe(chapters.length);
   });
 });

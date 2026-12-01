@@ -22,8 +22,17 @@ import {
   diagnoseRangeFromDomPath,
   normalizeText,
 } from "@prosodio/align/browser";
-import type { Book, Contents, NavItem, Rendition } from "epubjs";
+import type { Book, Contents, Rendition } from "epubjs";
 
+import {
+  NO_EBOOK_CHAPTERS,
+  anchorExists,
+  detachedSectionLoader,
+  displayTarget,
+  loadEbookChapters,
+} from "#/lib/ebook-chapter-adapter";
+import type { EbookChapterSet } from "#/lib/ebook-chapter-adapter";
+import type { EbookChapter, EbookChapterId } from "#/lib/ebook-chapters";
 import { neutralizeScripts } from "#/lib/epub-sanitize";
 import { createLatestWins } from "#/lib/latest-wins";
 import { resolveTextLink } from "#/lib/text-link";
@@ -33,11 +42,6 @@ import {
   TRAIL_PERSISTENCE_KEY,
   parseStoredTrailPersistence,
 } from "#/lib/trail-persistence";
-
-export interface TocItem {
-  label: string;
-  href: string;
-}
 
 /** Three-state reading surface (plan T1, design §6 decision 1): `default` is
  * the book's own CSS with nothing injected; `light`/`dark` layer proven
@@ -99,7 +103,10 @@ export type LocateResult =
 export interface ReaderController {
   prev: () => void;
   next: () => void;
+  /** Display a target as epub.js takes it (a link in the text). */
   goTo: (href: string) => void;
+  /** Land on an ebook chapter; nothing when it is broken or unknown. */
+  goToChapter: (id: EbookChapterId) => void;
   search: (query: string) => Promise<void>;
   gotoResult: (index: number) => void;
   clearSearch: () => void;
@@ -183,7 +190,10 @@ interface EpubReaderProps {
   bookId: string;
   epubUrl: string;
   onController: (controller: ReaderController | null) => void;
-  onToc: (items: Array<TocItem>) => void;
+  /** The open book's ebook chapters, in TOC preorder: published once their
+   * anchors are checked, after the first display; [] when the reader
+   * closes. */
+  onChapters: (chapters: ReadonlyArray<EbookChapter>) => void;
   onSearchState: (state: SearchState) => void;
   onError: (message: string) => void;
   /** Reverse-sync gesture (plan S4): dblclick in the reader reports the
@@ -191,7 +201,7 @@ interface EpubReaderProps {
    * entirely (e.g. when the book has no alignment to map against). */
   onWordActivate?: (point: WordActivatePoint) => void;
   /** Fired once on init (with the localStorage-derived initial theme) and
-   * again on every `ReaderController.setTheme` call — mirrors how `onToc`
+   * again on every `ReaderController.setTheme` call — mirrors how `onChapters`
    * reports state the toolbar needs to render (design §6 decision 5).
    * Optional: T1 wires the model, T2 wires the toolbar control that consumes
    * this. */
@@ -203,8 +213,8 @@ interface EpubReaderProps {
   onTrailPersistenceChange?: (ms: number) => void;
   /** A link in the book's text was clicked. epub.js no longer displays it:
    * the reader reports its display target (for `ReaderController.goTo`), or
-   * null when its file doesn't exist, and the player view decides. Links
-   * leaving the book (web, mail) stay with the browser. */
+   * null when its file or its anchor doesn't exist, and the player view
+   * decides. Links leaving the book (web, mail) stay with the browser. */
   onTextLink?: (target: string | null) => void;
   /** A key pressed while focus is inside the EPUB's frame, whose events
    * never reach the host page's own listeners. */
@@ -429,7 +439,7 @@ export function EpubReader({
   bookId,
   epubUrl,
   onController,
-  onToc,
+  onChapters,
   onSearchState,
   onError,
   onWordActivate,
@@ -443,7 +453,7 @@ export function EpubReader({
   const containerRef = useRef<HTMLDivElement>(null);
   const callbacksRef = useRef({
     onController,
-    onToc,
+    onChapters,
     onSearchState,
     onError,
     onWordActivate,
@@ -456,7 +466,7 @@ export function EpubReader({
   });
   callbacksRef.current = {
     onController,
-    onToc,
+    onChapters,
     onSearchState,
     onError,
     onWordActivate,
@@ -529,6 +539,9 @@ export function EpubReader({
     // later request owns the screen (e.g. a follow-mode transcript click
     // that then unlinks must not be pulled back by an older link locate).
     let latestLocate = 0;
+    // The ebook chapters and where each lands, once their anchors are
+    // checked; none until then.
+    let chapterSet: EbookChapterSet = NO_EBOOK_CHAPTERS;
     // The reflow-preservation target: set when a search result is the last
     // navigation intent, cleared once the user navigates elsewhere.
     const resumeTarget: { cfi: string | null } = { cfi: null };
@@ -1011,22 +1024,43 @@ export function EpubReader({
           // capture listener on the document runs first and stops the click
           // there, so the link goes through the player view's ebook
           // navigation gate instead. Links leaving the book are left alone.
+          // A link whose anchor exists nowhere in its file leads nowhere too
+          // (epub.js would land silently at the file's start): checked on a
+          // detached load, like the ebook chapters' anchors.
           const handleLinkClick = (event: MouseEvent) => {
             const anchor = (event.target as Partial<Element> | null)?.closest?.(
               "a[href]",
             );
             const href = anchor?.getAttribute("href");
-            if (href == null || !book) return;
+            const linkBook = book;
+            if (href == null || !linkBook) return;
             const link = resolveTextLink(
               href,
               contents.document.baseURI,
-              spineItems(book),
+              spineItems(linkBook),
             );
             if (link.kind === "external") return;
             event.preventDefault();
             event.stopPropagation();
-            callbacksRef.current.onTextLink?.(
-              link.kind === "in-book" ? link.target : null,
+            const report = (target: string | null) => {
+              if (alive()) callbacksRef.current.onTextLink?.(target);
+            };
+            if (link.kind === "dead") {
+              report(null);
+              return;
+            }
+            const target = displayTarget(link.spineHref, link.anchor);
+            if (link.anchor === null) {
+              report(target);
+              return;
+            }
+            anchorExists(
+              link.spineHref,
+              link.anchor,
+              detachedSectionLoader(linkBook),
+            ).then(
+              (exists) => report(exists ? target : null),
+              () => report(null),
             );
           };
           contents.document.addEventListener("click", handleLinkClick, true);
@@ -1136,18 +1170,10 @@ export function EpubReader({
         // Nothing user-critical may await a display from here on: an epub.js
         // display() can wedge (never settle — the same failure class the
         // latest-wins scheduler exists for), and the initial display used to
-        // sit between book.ready and onToc/onController/ResizeObserver,
-        // leaving the controller null forever when it wedged. Deliver all of
-        // those first; the initial position is scheduled non-blocking below.
-        // NB: book.ready's Promise.all already includes loaded.navigation,
-        // so this await is an already-settled promise, not a real wait.
-        const nav = await book.loaded.navigation;
-        callbacksRef.current.onToc(
-          nav.toc.map((item: NavItem) => ({
-            label: item.label.trim(),
-            href: item.href,
-          })),
-        );
+        // sit between book.ready and onController/ResizeObserver, leaving
+        // the controller null forever when it wedged. Deliver those first;
+        // the initial position is scheduled non-blocking below, and the
+        // ebook chapters load after it.
 
         // Re-display the search target after container resizes settle, so a
         // reflow cannot lose the match the user just navigated to. Routed
@@ -1187,6 +1213,12 @@ export function EpubReader({
           goTo: (href) => {
             resumeTarget.cfi = null;
             void rendition?.display(href);
+          },
+          goToChapter: (id) => {
+            const target = chapterSet.displayTarget(id);
+            if (!target) return;
+            resumeTarget.cfi = null;
+            void rendition?.display(target);
           },
           clearSearch: () => {
             removeHighlight();
@@ -1428,10 +1460,28 @@ export function EpubReader({
         // deadlock. First open: saved location, else the first readable
         // (non-cover) spine item so text, not cover art, is the default
         // surface.
+        // The ebook chapters: their anchor checks read every file a chapter
+        // targets, so they start only once the first display has settled
+        // (or timed out), never delaying opening or the resume.
+        const openedBook = book;
+        const loadChapters = () => {
+          if (!alive()) return;
+          loadEbookChapters(openedBook).then(
+            (loaded) => {
+              if (!alive()) return;
+              chapterSet = loaded;
+              callbacksRef.current.onChapters(loaded.chapters);
+            },
+            (error: unknown) => {
+              console.warn("[reader] ebook chapters failed to load", error);
+            },
+          );
+        };
         const savedCfi = localStorage.getItem(cfiKey(bookIdRef.current));
         const initialTarget = savedCfi ?? firstReadableHref(book);
         if (initialTarget) {
           void displayScheduler(initialTarget)
+            .finally(loadChapters)
             .then((outcome) => {
               // "superseded": an early link locate already took the
               // screen — it owns the position; no cover-advance either.
@@ -1457,7 +1507,7 @@ export function EpubReader({
         } else {
           // No saved position and no readable spine href to aim at: let
           // epub.js pick its default start (still non-blocking).
-          void rendition.display();
+          void rendition.display().finally(loadChapters);
         }
       } catch (error) {
         if (alive()) {
@@ -1477,6 +1527,7 @@ export function EpubReader({
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeObserver?.disconnect();
       callbacksRef.current.onController(null);
+      callbacksRef.current.onChapters([]);
       callbacksRef.current.onSearchState(EMPTY_SEARCH);
       try {
         book?.destroy();

@@ -12,17 +12,24 @@
  *   mutates the Section the rendition displays from and has wedged its
  *   display queue.
  *
+ * - Gives the ebook panel its ebook chapters (`loadEbookChapters`) and keeps
+ *   where each one lands to itself.
+ *
  * Browser-only: epub.js is imported dynamically, never at module scope.
  */
 import type { Book } from "epubjs";
 
 import {
+  ebookChapterId,
+  ebookChapters,
   planTargetRepair,
   repairTargets,
   shapeToc,
 } from "#/lib/ebook-chapters";
 import type {
   BookPaths,
+  EbookChapter,
+  EbookChapterId,
   FoundAnchors,
   RepairPlan,
   TargetResolution,
@@ -243,4 +250,66 @@ export async function textOffset(
   } catch {
     return null;
   }
+}
+
+/** Where epub.js lands for a spine item and an anchor (an element id, as
+ * written in the document): what `rendition.display` takes. */
+export function displayTarget(spineHref: string, anchor: string | null) {
+  return anchor === null ? spineHref : `${spineHref}#${anchor}`;
+}
+
+/** Whether an anchor exists in a spine item, on a detached load. */
+export async function anchorExists(
+  spineHref: string,
+  anchor: string,
+  load: SectionLoader,
+): Promise<boolean> {
+  const found = await findAnchors(
+    new Map([[spineHref, new Set([anchor])]]),
+    load,
+  );
+  return found.get(spineHref)?.has(anchor) ?? false;
+}
+
+/** An open book's ebook chapters, as the ebook panel uses them. */
+export interface EbookChapterSet {
+  chapters: ReadonlyArray<EbookChapter>;
+  /** What `rendition.display` takes to land on a chapter; null when it is
+   * broken or unknown. */
+  displayTarget: (id: EbookChapterId) => string | null;
+}
+
+export const NO_EBOOK_CHAPTERS: EbookChapterSet = {
+  chapters: [],
+  displayTarget: () => null,
+};
+
+/**
+ * The ebook chapters of an open book (its spine loaded): the TOC source
+ * epub.js reads, shaped and repaired, anchors checked on detached loads.
+ * Never waits on epub.js's own navigation promise; a TOC that is absent,
+ * empty or unreadable gives no chapters.
+ */
+export async function loadEbookChapters(book: Book): Promise<EbookChapterSet> {
+  const source = epubjsTocSource(book);
+  if (!source) return NO_EBOOK_CHAPTERS;
+  const toc = await loadToc(book, source);
+  if (toc.status !== "loaded") return NO_EBOOK_CHAPTERS;
+  const { entries, resolutions } = await checkChapterTargets(
+    toc.nodes,
+    bookPaths(book, toc.path),
+    detachedSectionLoader(book),
+  );
+  const targets = new Map<EbookChapterId, string>();
+  resolutions.forEach((resolution, i) => {
+    if (resolution.kind === "broken") return;
+    targets.set(
+      ebookChapterId(i),
+      displayTarget(resolution.spineHref, resolution.anchor),
+    );
+  });
+  return {
+    chapters: ebookChapters(entries, resolutions),
+    displayTarget: (id) => targets.get(id) ?? null,
+  };
 }

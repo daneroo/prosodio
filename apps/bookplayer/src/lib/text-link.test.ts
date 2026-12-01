@@ -15,21 +15,37 @@ describe("resolveTextLink", () => {
   test("a sibling file, with its fragment", () => {
     expect(resolveTextLink("ch%201.xhtml#p3", base, spine)).toEqual({
       kind: "in-book",
-      target: "Text/ch 1.xhtml#p3",
+      spineHref: "Text/ch 1.xhtml",
+      anchor: "p3",
     });
   });
 
   test("a file in a parent folder", () => {
     expect(resolveTextLink("../notes.xhtml#n1", base, spine)).toEqual({
       kind: "in-book",
-      target: "notes.xhtml#n1",
+      spineHref: "notes.xhtml",
+      anchor: "n1",
     });
   });
 
   test("a fragment in the same file", () => {
     expect(resolveTextLink("#top", base, spine)).toEqual({
       kind: "in-book",
-      target: "Text/cover.xhtml#top",
+      spineHref: "Text/cover.xhtml",
+      anchor: "top",
+    });
+  });
+
+  test("no fragment is the start of the file; a fragment is decoded", () => {
+    expect(resolveTextLink("../notes.xhtml", base, spine)).toEqual({
+      kind: "in-book",
+      spineHref: "notes.xhtml",
+      anchor: null,
+    });
+    expect(resolveTextLink("#a%20b", base, spine)).toEqual({
+      kind: "in-book",
+      spineHref: "Text/cover.xhtml",
+      anchor: "a b",
     });
   });
 

@@ -28,16 +28,18 @@ import {
 
 import { FONT_LABELS } from "#/components/EpubReader";
 import { MAX_TRAIL_PERSISTENCE_MS } from "#/lib/trail-persistence";
-import type { FontName, ThemeName, TocItem } from "#/components/EpubReader";
+import type { FontName, ThemeName } from "#/components/EpubReader";
+import type { EbookChapter, EbookChapterId } from "#/lib/ebook-chapters";
 
 interface ReaderToolbarProps {
-  toc: Array<TocItem>;
+  /** The ebook chapter selector's entries, in TOC preorder. */
+  chapters: ReadonlyArray<EbookChapter>;
   panelOpen: boolean;
   onOpenSearch: () => void;
   onCloseSearch: () => void;
   /** Ebook navigation, through the player view's gate. */
   onPageTurn: (direction: -1 | 1) => void;
-  onChapterPick: (href: string) => void;
+  onChapterPick: (id: EbookChapterId) => void;
   /** Current reading theme (plan T2) — book default -> light -> dark. */
   theme: ThemeName;
   onCycleTheme: () => void;
@@ -65,8 +67,20 @@ const THEME_DISPLAY: Record<
   dark: { Icon: Moon, label: "Reading theme: dark" },
 };
 
+/** Native options can't be padded everywhere (iOS ignores it): nesting is
+ * shown with no-break spaces, which every picker keeps. */
+const CHAPTER_INDENT = "\u00a0\u00a0\u00a0";
+
+function chapterOptionText(chapter: EbookChapter): string {
+  return (
+    CHAPTER_INDENT.repeat(chapter.depth) +
+    (chapter.broken ? "✗ " : "") +
+    chapter.label
+  );
+}
+
 export function ReaderToolbar({
-  toc,
+  chapters,
   panelOpen,
   onOpenSearch,
   onCloseSearch,
@@ -159,26 +173,27 @@ export function ReaderToolbar({
           <Plus className="h-3 w-3" />
         </button>
       </div>
-      {toc.length > 0 && (
+      {chapters.length > 0 && (
         <select
           aria-label="Chapters"
           className="max-w-36 truncate rounded bg-slate-700 px-2 py-1 text-xs text-slate-300 outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 sm:max-w-52"
           defaultValue=""
           onChange={(e) => {
-            onChapterPick(e.target.value);
+            const picked = chapters.find((c) => c.id === e.target.value);
             e.target.value = "";
+            if (picked) onChapterPick(picked.id);
           }}
         >
           <option value="" disabled>
             Chapters…
           </option>
-          {/* Keyed by index, not href: a TOC can legitimately point several
-              entries at the same file (chapters split inside one XHTML doc),
-              which made React warn about duplicate keys. The value stays the
-              href — that's what `goTo` needs. */}
-          {toc.map((item, index) => (
-            <option key={`${index}-${item.href}`} value={item.href}>
-              {item.label}
+          {chapters.map((chapter) => (
+            <option
+              key={chapter.id}
+              value={chapter.id}
+              disabled={chapter.broken}
+            >
+              {chapterOptionText(chapter)}
             </option>
           ))}
         </select>

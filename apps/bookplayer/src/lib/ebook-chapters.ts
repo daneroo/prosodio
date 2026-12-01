@@ -385,3 +385,36 @@ export function repairTargets(
   });
   return resolutions;
 }
+
+/** Opaque id of one ebook chapter, stable while its book is open. */
+export type EbookChapterId = string & { readonly __ebookChapterId: true };
+
+/** One ebook chapter as the ebook panel lists it: no target, position or
+ * candidate leaves the ebook panel's chapter code. */
+export interface EbookChapter {
+  id: EbookChapterId;
+  label: string;
+  /** 0 = top level. */
+  depth: number;
+  /** No candidate resolves it: listed, never navigable. */
+  broken: boolean;
+}
+
+/** The id of the entry at this index in the shaped TOC. */
+export function ebookChapterId(index: number): EbookChapterId {
+  return `chapter-${index}` as EbookChapterId;
+}
+
+/** The ebook chapters, in TOC preorder, from the shaped TOC and its
+ * resolutions (same order). */
+export function ebookChapters(
+  entries: ReadonlyArray<TocEntry>,
+  resolutions: ReadonlyArray<TargetResolution>,
+): Array<EbookChapter> {
+  return entries.map((entry, i) => ({
+    id: ebookChapterId(i),
+    label: entry.label,
+    depth: entry.depth,
+    broken: (resolutions[i]?.kind ?? "broken") === "broken",
+  }));
+}

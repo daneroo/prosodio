@@ -44,6 +44,7 @@ import {
 import { firstMatchedToken } from "#/lib/transcript-rows";
 import { seekTargetForBookPoint, usePlayerSync } from "#/lib/player-sync";
 import type { ActiveTokenInfo } from "#/lib/player-sync";
+import type { EbookChapter, EbookChapterId } from "#/lib/ebook-chapters";
 import { useWakeLock } from "#/lib/wake-lock";
 import type { BookRow } from "#/server/library";
 import type {
@@ -52,7 +53,6 @@ import type {
   ReaderController,
   SearchState,
   ThemeName,
-  TocItem,
   WordActivatePoint,
 } from "#/components/EpubReader";
 
@@ -100,11 +100,11 @@ export function PlayerView({
   // Screen stays awake on both player screens: always on, no setting.
   useWakeLock();
   const [controller, setController] = useState<ReaderController | null>(null);
-  const [toc, setToc] = useState<Array<TocItem>>([]);
+  const [chapters, setChapters] = useState<ReadonlyArray<EbookChapter>>([]);
   const [searchState, setSearchState] = useState<SearchState>(EMPTY_SEARCH);
   // Reading theme/font (plan T2): fed by EpubReader's onThemeChange/
   // onFontChange (fired once on init with the localStorage-derived value,
-  // and again on every setTheme/setFont), same shape as toc/controller
+  // and again on every setTheme/setFont), same shape as chapters/controller
   // above. "default"/"iowan" are placeholder initial values only — the real
   // first-paint-correct value comes from the init callback, same reasoning
   // as EpubReader's own lazy initializers (design §4, §6 decision 3).
@@ -361,12 +361,16 @@ export function PlayerView({
     [controller, navigateEbook],
   );
   const pickChapter = useCallback(
-    (href: string) =>
+    (id: EbookChapterId) => {
+      const chapter = chapters.find((c) => c.id === id);
       navigateEbook(
         "chapter-pick",
-        controller && href ? () => controller.goTo(href) : null,
-      ),
-    [controller, navigateEbook],
+        controller && chapter && !chapter.broken
+          ? () => controller.goToChapter(id)
+          : null,
+      );
+    },
+    [chapters, controller, navigateEbook],
   );
   // A link in the book's text, intercepted by the ebook panel: its display
   // target, or null when its file doesn't exist.
@@ -762,7 +766,7 @@ export function PlayerView({
                 />
               )}
               <ReaderToolbar
-                toc={toc}
+                chapters={chapters}
                 panelOpen={panelOpen}
                 onOpenSearch={() => setPanelOpen(true)}
                 onCloseSearch={closeSearch}
@@ -804,7 +808,7 @@ export function PlayerView({
                         bookId={book.id}
                         epubUrl={`/api/epub/${book.id}`}
                         onController={setController}
-                        onToc={setToc}
+                        onChapters={setChapters}
                         onSearchState={setSearchState}
                         onError={setReaderError}
                         onWordActivate={canAlign ? onWordActivate : undefined}
