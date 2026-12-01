@@ -15,6 +15,10 @@ into a spec. Once its spec is published, delete the line. Rules:
       the EPUB is never changed), a selector that tracks the ebook position, and
       a chapter pick that moves the audio too. Prototype, notes and corpus
       counts: branch `prototype/chapter-selector`.
+- [ ] page-position — show "page x of y" in the ebook panel, per ebook chapter
+      and maybe for the whole book. epub.js gives the page within the current
+      file for free; a whole-book count needs `book.locations`, which measures
+      characters, not screen pages.
 - [ ] link-toggle-placement — the link toggle (ebook panel ↔ audio position)
       does not belong in the top bar; find it a home. Icon and rename land with
       follow mode v1 (#10).
