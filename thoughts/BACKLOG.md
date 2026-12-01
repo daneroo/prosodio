@@ -11,6 +11,10 @@ into a spec. Once its spec is published, delete the line. Rules:
       later home-page options). Replaces the small controls in the reader
       toolbar, which are stopgaps. Needs its own grilling, together with the top
       bar and app theming.
+- [ ] chapter-selector — chapter links that work (repaired when the book opens;
+      the EPUB is never changed), a selector that tracks the ebook position, and
+      a chapter pick that moves the audio too. Prototype, notes and corpus
+      counts: branch `prototype/chapter-selector`.
 - [ ] link-toggle-placement — the link toggle (ebook panel ↔ audio position)
       does not belong in the top bar; find it a home. Icon and rename land with
       follow mode v1 (#10).
@@ -98,8 +102,6 @@ vtt/alignment.
       `apps/align/lib/discovery.ts` (exact-first, refuse on ambiguity).
 - [ ] storyteller-package-doc-failures — 17 books fail Storyteller "could not
       read the package document"; not EPUB 2, both epub.ts paths open them.
-- [ ] epub-toc-href-validation — resolve nav hrefs against manifest/spine;
-      settles the TOC href-baseline ambiguity in the FINDINGS doc.
 - [ ] epubts-node-jsdom-always — consider dropping the LinkeDOM-first hybrid for
       jsdom-always (jsdom opens every book LinkeDOM hangs on; simpler, some
       speed cost). Also carries epoch4's open compromise 1: align forces jsdom
@@ -116,6 +118,11 @@ vtt/alignment.
       Harmless reader console noise (burn-in 2026-10-02: 23 errors across 5
       books). Detectable statically by resolving XHTML/CSS hrefs against the
       zip, no browser needed: an epub-validation candidate.
+
+- [ ] corpus-exploded-site — explore an "exploded" copy of the whole corpus:
+      every EPUB unpacked so the library can be browsed as one huge static
+      website (for example an Astro site, or stored on IPFS). Originals stay
+      untouched.
 
 ## infra
 
