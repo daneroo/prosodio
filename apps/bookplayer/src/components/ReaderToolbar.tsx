@@ -34,6 +34,9 @@ import type { EbookChapter, EbookChapterId } from "#/lib/ebook-chapters";
 interface ReaderToolbarProps {
   /** The ebook chapter selector's entries, in TOC preorder. */
   chapters: ReadonlyArray<EbookChapter>;
+  /** What the selector shows: the ebook chapter on screen; null shows the
+   * placeholder. Display only: picking goes through `onChapterPick`. */
+  onScreenId: EbookChapterId | null;
   panelOpen: boolean;
   onOpenSearch: () => void;
   onCloseSearch: () => void;
@@ -81,6 +84,7 @@ function chapterOptionText(chapter: EbookChapter): string {
 
 export function ReaderToolbar({
   chapters,
+  onScreenId,
   panelOpen,
   onOpenSearch,
   onCloseSearch,
@@ -177,10 +181,11 @@ export function ReaderToolbar({
         <select
           aria-label="Chapters"
           className="max-w-36 truncate rounded bg-slate-700 px-2 py-1 text-xs text-slate-300 outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 sm:max-w-52"
-          defaultValue=""
+          value={onScreenId ?? ""}
           onChange={(e) => {
+            // Controlled: the selector keeps showing the chapter on screen
+            // until the pick moves the page.
             const picked = chapters.find((c) => c.id === e.target.value);
-            e.target.value = "";
             if (picked) onChapterPick(picked.id);
           }}
         >

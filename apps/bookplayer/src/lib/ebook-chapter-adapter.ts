@@ -14,12 +14,17 @@
  *
  * - Gives the ebook panel its ebook chapters (`loadEbookChapters`) and keeps
  *   where each one lands to itself.
+ * - Answers position questions: each chapter's start and the displayed page
+ *   as `ChapterPosition`s (point CFIs, ordered by epub.js's own compare,
+ *   which includes reading order; a file's start and end are their own
+ *   kinds), handed to the policy with their comparison.
  *
  * Browser-only: epub.js is imported dynamically, never at module scope.
  */
-import type { Book } from "epubjs";
+import type { Book, EpubCFI } from "epubjs";
 
 import {
+  chapterOnScreen,
   ebookChapterId,
   ebookChapters,
   planTargetRepair,
@@ -28,6 +33,9 @@ import {
 } from "#/lib/ebook-chapters";
 import type {
   BookPaths,
+  ChapterOnScreen,
+  ComparePositions,
+  DisplayedPage,
   EbookChapter,
   EbookChapterId,
   FoundAnchors,
@@ -59,11 +67,26 @@ export interface ChapterTargets {
   resolutions: Array<TargetResolution>;
 }
 
+/** An index into epub.js's reading order (its spine). Never the alignment's
+ * `spineIndex`, which numbers a different list. */
+export type EpubSpineIndex = number & { readonly __epubSpineIndex: true };
+
+/** A place in the book, in reading order: a point CFI, or the start of a
+ * spine item (a chapter target with no anchor), or its end (a page that
+ * shows the last of its file). */
+export type ChapterPosition =
+  | { kind: "file-start"; spine: EpubSpineIndex }
+  | { kind: "point"; cfi: string }
+  | { kind: "file-end"; spine: EpubSpineIndex };
+
 // epubjs's Spine type hides its sections; only the members used here.
 interface SpineItemLike {
   href: string;
   /** What book.load() takes for a detached fetch. */
   url: string;
+  index: EpubSpineIndex;
+  /** The spine step every CFI into this item starts with. */
+  cfiBase: string;
 }
 
 function spineItems(book: Book): Array<SpineItemLike> {
@@ -271,17 +294,110 @@ export async function anchorExists(
   return found.get(spineHref)?.has(anchor) ?? false;
 }
 
+/** The parts of epub.js's displayed location (`relocated`,
+ * `currentLocation()`) that bound the page. */
+export interface DisplayedLocation {
+  start?: { cfi?: string };
+  end?: {
+    cfi?: string;
+    index?: number;
+    /** Page numbers within the end's spine item. */
+    displayed?: { page?: number; total?: number };
+  };
+}
+
+type EpubCFIClass = typeof EpubCFI;
+
+const RANK: Record<ChapterPosition["kind"], number> = {
+  "file-start": 0,
+  point: 1,
+  "file-end": 2,
+};
+
+/** Reading order of positions: epub.js's CFI compare for two points; by
+ * spine item otherwise, a file's start before every point in it and its
+ * end after them. */
+function comparePositions(
+  Cfi: EpubCFIClass,
+): ComparePositions<ChapterPosition> {
+  const comparator = new Cfi();
+  const spineOf = (position: ChapterPosition) =>
+    position.kind === "point" ? new Cfi(position.cfi).spinePos : position.spine;
+  const rank = (position: ChapterPosition) => RANK[position.kind];
+  return (a, b) => {
+    if (a.kind === "point" && b.kind === "point") {
+      return comparator.compare(a.cfi, b.cfi);
+    }
+    return spineOf(a) - spineOf(b) || rank(a) - rank(b);
+  };
+}
+
+/** Everything displayed, a two-page spread included; null when epub.js
+ * gives no bounds. epub.js maps a page's end to its last text, so a page
+ * that shows the last of its file ends at the file's end instead: an
+ * anchored image or empty heading after that text is on it too. */
+export function displayedPage(
+  location: DisplayedLocation | null | undefined,
+): DisplayedPage<ChapterPosition> | null {
+  const start = location?.start?.cfi;
+  const end = location?.end;
+  if (!start || !end?.cfi) return null;
+  const page = end.displayed?.page;
+  const total = end.displayed?.total;
+  const lastOfFile =
+    end.index !== undefined &&
+    page !== undefined &&
+    total !== undefined &&
+    page >= total;
+  return {
+    start: { kind: "point", cfi: start },
+    end: lastOfFile
+      ? { kind: "file-end", spine: end.index as EpubSpineIndex }
+      : { kind: "point", cfi: end.cfi },
+  };
+}
+
+/** Where a resolved target starts: its anchor element as a point CFI, built
+ * on the detached load the anchor check used; null when it cannot be. */
+async function targetPosition(
+  book: Book,
+  spineHref: string,
+  anchor: string | null,
+  load: SectionLoader,
+  Cfi: EpubCFIClass,
+): Promise<ChapterPosition | null> {
+  const section = spineItems(book).find((item) => item.href === spineHref);
+  if (!section) return null;
+  if (anchor === null) return { kind: "file-start", spine: section.index };
+  const element = (await load(spineHref))?.getElementById(anchor);
+  if (!element) return null;
+  try {
+    return {
+      kind: "point",
+      cfi: new Cfi(element, section.cfiBase).toString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** An open book's ebook chapters, as the ebook panel uses them. */
 export interface EbookChapterSet {
   chapters: ReadonlyArray<EbookChapter>;
   /** What `rendition.display` takes to land on a chapter; null when it is
    * broken or unknown. */
   displayTarget: (id: EbookChapterId) => string | null;
+  /** The ebook chapter on screen for a displayed location. */
+  onScreen: (location: DisplayedLocation | null | undefined) => ChapterOnScreen;
 }
 
 export const NO_EBOOK_CHAPTERS: EbookChapterSet = {
   chapters: [],
   displayTarget: () => null,
+  onScreen: (location) =>
+    displayedPage(location)
+      ? { kind: "placeholder" }
+      : { kind: "unknown-page" },
 };
 
 /**
@@ -295,21 +411,35 @@ export async function loadEbookChapters(book: Book): Promise<EbookChapterSet> {
   if (!source) return NO_EBOOK_CHAPTERS;
   const toc = await loadToc(book, source);
   if (toc.status !== "loaded") return NO_EBOOK_CHAPTERS;
+  const load = detachedSectionLoader(book);
   const { entries, resolutions } = await checkChapterTargets(
     toc.nodes,
     bookPaths(book, toc.path),
-    detachedSectionLoader(book),
+    load,
   );
+  const { EpubCFI: Cfi } = await import("epubjs");
   const targets = new Map<EbookChapterId, string>();
-  resolutions.forEach((resolution, i) => {
-    if (resolution.kind === "broken") return;
-    targets.set(
-      ebookChapterId(i),
-      displayTarget(resolution.spineHref, resolution.anchor),
-    );
-  });
+  const starts = await Promise.all(
+    resolutions.map((resolution, i) => {
+      if (resolution.kind === "broken") return null;
+      targets.set(
+        ebookChapterId(i),
+        displayTarget(resolution.spineHref, resolution.anchor),
+      );
+      return targetPosition(
+        book,
+        resolution.spineHref,
+        resolution.anchor,
+        load,
+        Cfi,
+      );
+    }),
+  );
+  const compare = comparePositions(Cfi);
   return {
     chapters: ebookChapters(entries, resolutions),
     displayTarget: (id) => targets.get(id) ?? null,
+    onScreen: (location) =>
+      chapterOnScreen(entries, starts, displayedPage(location), compare),
   };
 }

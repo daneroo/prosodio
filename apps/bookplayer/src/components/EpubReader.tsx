@@ -31,8 +31,15 @@ import {
   displayTarget,
   loadEbookChapters,
 } from "#/lib/ebook-chapter-adapter";
-import type { EbookChapterSet } from "#/lib/ebook-chapter-adapter";
-import type { EbookChapter, EbookChapterId } from "#/lib/ebook-chapters";
+import type {
+  DisplayedLocation,
+  EbookChapterSet,
+} from "#/lib/ebook-chapter-adapter";
+import { NO_CHAPTER_SNAPSHOT } from "#/lib/ebook-chapters";
+import type {
+  EbookChapterId,
+  EbookChapterSnapshot,
+} from "#/lib/ebook-chapters";
 import { neutralizeScripts } from "#/lib/epub-sanitize";
 import { createLatestWins } from "#/lib/latest-wins";
 import { resolveTextLink } from "#/lib/text-link";
@@ -190,10 +197,11 @@ interface EpubReaderProps {
   bookId: string;
   epubUrl: string;
   onController: (controller: ReaderController | null) => void;
-  /** The open book's ebook chapters, in TOC preorder: published once their
-   * anchors are checked, after the first display; [] when the reader
-   * closes. */
-  onChapters: (chapters: ReadonlyArray<EbookChapter>) => void;
+  /** The open book's ebook chapters (TOC preorder) and the one on screen,
+   * always together: first once their anchors are checked, after the first
+   * display; then whenever the chapter on screen changes; empty when the
+   * reader closes. */
+  onChapterSnapshot: (snapshot: EbookChapterSnapshot) => void;
   onSearchState: (state: SearchState) => void;
   onError: (message: string) => void;
   /** Reverse-sync gesture (plan S4): dblclick in the reader reports the
@@ -201,7 +209,7 @@ interface EpubReaderProps {
    * entirely (e.g. when the book has no alignment to map against). */
   onWordActivate?: (point: WordActivatePoint) => void;
   /** Fired once on init (with the localStorage-derived initial theme) and
-   * again on every `ReaderController.setTheme` call — mirrors how `onChapters`
+   * again on every `ReaderController.setTheme` call — mirrors how `onChapterSnapshot`
    * reports state the toolbar needs to render (design §6 decision 5).
    * Optional: T1 wires the model, T2 wires the toolbar control that consumes
    * this. */
@@ -439,7 +447,7 @@ export function EpubReader({
   bookId,
   epubUrl,
   onController,
-  onChapters,
+  onChapterSnapshot,
   onSearchState,
   onError,
   onWordActivate,
@@ -453,7 +461,7 @@ export function EpubReader({
   const containerRef = useRef<HTMLDivElement>(null);
   const callbacksRef = useRef({
     onController,
-    onChapters,
+    onChapterSnapshot,
     onSearchState,
     onError,
     onWordActivate,
@@ -466,7 +474,7 @@ export function EpubReader({
   });
   callbacksRef.current = {
     onController,
-    onChapters,
+    onChapterSnapshot,
     onSearchState,
     onError,
     onWordActivate,
@@ -542,6 +550,22 @@ export function EpubReader({
     // The ebook chapters and where each lands, once their anchors are
     // checked; none until then.
     let chapterSet: EbookChapterSet = NO_EBOOK_CHAPTERS;
+    // What was last published, and the latest displayed page it is
+    // computed from (kept so the anchor checks finishing can recompute).
+    let chapterSnapshot: EbookChapterSnapshot = NO_CHAPTER_SNAPSHOT;
+    let latestLocation: DisplayedLocation | null = null;
+    const publishChapters = (snapshot: EbookChapterSnapshot) => {
+      chapterSnapshot = snapshot;
+      callbacksRef.current.onChapterSnapshot(snapshot);
+    };
+    // An unknown page keeps what is shown; only a change is published.
+    const updateChapterOnScreen = () => {
+      const onScreen = chapterSet.onScreen(latestLocation);
+      if (onScreen.kind === "unknown-page") return;
+      const onScreenId = onScreen.kind === "chapter" ? onScreen.id : null;
+      if (onScreenId === chapterSnapshot.onScreenId) return;
+      publishChapters({ ...chapterSnapshot, onScreenId });
+    };
     // The reflow-preservation target: set when a search result is the last
     // navigation intent, cleared once the user navigates elsewhere.
     const resumeTarget: { cfi: string | null } = { cfi: null };
@@ -896,6 +920,9 @@ export function EpubReader({
           } catch {
             /* storage full/blocked — resume just won't work */
           }
+          if (!alive()) return;
+          latestLocation = location;
+          updateChapterOnScreen();
         });
 
         // Reverse-sync gesture (plan S4, touch added T3): dblclick natively
@@ -1163,14 +1190,17 @@ export function EpubReader({
           }
         });
 
-        // Spine items exist only after the book is fully opened.
-        await book.ready;
+        // Spine items exist once the book is opened (the same promise the
+        // rendition queues its displays behind). Never `book.ready`: it also
+        // waits on epub.js's own TOC load, which the ebook chapters don't
+        // use and which a failed nav load leaves pending forever.
+        await book.opened;
         if (!alive()) return;
 
         // Nothing user-critical may await a display from here on: an epub.js
         // display() can wedge (never settle — the same failure class the
         // latest-wins scheduler exists for), and the initial display used to
-        // sit between book.ready and onController/ResizeObserver, leaving
+        // sit between opening and onController/ResizeObserver, leaving
         // the controller null forever when it wedged. Deliver those first;
         // the initial position is scheduled non-blocking below, and the
         // ebook chapters load after it.
@@ -1470,7 +1500,11 @@ export function EpubReader({
             (loaded) => {
               if (!alive()) return;
               chapterSet = loaded;
-              callbacksRef.current.onChapters(loaded.chapters);
+              const onScreen = loaded.onScreen(latestLocation);
+              publishChapters({
+                chapters: loaded.chapters,
+                onScreenId: onScreen.kind === "chapter" ? onScreen.id : null,
+              });
             },
             (error: unknown) => {
               console.warn("[reader] ebook chapters failed to load", error);
@@ -1527,7 +1561,7 @@ export function EpubReader({
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeObserver?.disconnect();
       callbacksRef.current.onController(null);
-      callbacksRef.current.onChapters([]);
+      callbacksRef.current.onChapterSnapshot(NO_CHAPTER_SNAPSHOT);
       callbacksRef.current.onSearchState(EMPTY_SEARCH);
       try {
         book?.destroy();

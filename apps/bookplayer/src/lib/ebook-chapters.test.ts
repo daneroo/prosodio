@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import {
   candidatesFor,
+  chapterOnScreen,
+  ebookChapterId,
   ebookChapters,
   epubjsReading,
   isExternalTarget,
@@ -12,6 +14,7 @@ import {
 import type {
   BookPaths,
   CandidateName,
+  ChapterOnScreen,
   FoundAnchors,
   TargetResolution,
   TocNode,
@@ -309,5 +312,97 @@ describe("ebook chapters", () => {
       ["Chapter 2", 0, true],
     ]);
     expect(new Set(chapters.map((c) => c.id)).size).toBe(chapters.length);
+  });
+});
+
+describe("chapter on screen", () => {
+  // Positions are plain numbers here, in reading order.
+  const compare = (a: number, b: number) => a - b;
+  const page = (start: number, end: number) => ({ start, end });
+  const onScreen = (
+    chapters: Array<[depth: number, start: number | null]>,
+    displayed: { start: number; end: number } | null,
+  ) =>
+    chapterOnScreen(
+      chapters.map(([depth]) => ({ depth })),
+      chapters.map(([, start]) => start),
+      displayed,
+      compare,
+    );
+  const chapter = (index: number): ChapterOnScreen => ({
+    kind: "chapter",
+    id: ebookChapterId(index),
+  });
+
+  test("a chapter starting mid-page is on screen", () => {
+    const toc: Array<[number, number]> = [
+      [0, 0],
+      [0, 15],
+      [0, 30],
+    ];
+    expect(onScreen(toc, page(10, 20))).toEqual(chapter(1));
+    expect(onScreen(toc, page(20, 29))).toEqual(chapter(1));
+    expect(onScreen(toc, page(20, 30))).toEqual(chapter(2));
+  });
+
+  test("ties go to the greatest depth, then to TOC order", () => {
+    expect(
+      onScreen(
+        [
+          [0, 5],
+          [1, 5],
+          [2, 5],
+          [1, 5],
+        ],
+        page(0, 10),
+      ),
+    ).toEqual(chapter(2));
+    expect(
+      onScreen(
+        [
+          [1, 5],
+          [1, 5],
+        ],
+        page(0, 10),
+      ),
+    ).toEqual(chapter(0));
+  });
+
+  test("reading order wins over TOC order", () => {
+    const toc: Array<[number, number]> = [
+      [0, 30],
+      [0, 10],
+    ];
+    expect(onScreen(toc, page(15, 20))).toEqual(chapter(1));
+    expect(onScreen(toc, page(35, 40))).toEqual(chapter(0));
+  });
+
+  test("the placeholder before the first resolved target", () => {
+    expect(
+      onScreen(
+        [
+          [0, null],
+          [0, 10],
+        ],
+        page(0, 5),
+      ),
+    ).toEqual({ kind: "placeholder" });
+    expect(onScreen([], page(0, 5))).toEqual({ kind: "placeholder" });
+  });
+
+  test("broken chapters are never on screen", () => {
+    expect(
+      onScreen(
+        [
+          [0, 0],
+          [1, null],
+        ],
+        page(5, 10),
+      ),
+    ).toEqual(chapter(0));
+  });
+
+  test("an unknown page says nothing", () => {
+    expect(onScreen([[0, 0]], null)).toEqual({ kind: "unknown-page" });
   });
 });

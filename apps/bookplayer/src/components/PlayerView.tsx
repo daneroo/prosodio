@@ -44,7 +44,11 @@ import {
 import { firstMatchedToken } from "#/lib/transcript-rows";
 import { seekTargetForBookPoint, usePlayerSync } from "#/lib/player-sync";
 import type { ActiveTokenInfo } from "#/lib/player-sync";
-import type { EbookChapter, EbookChapterId } from "#/lib/ebook-chapters";
+import { NO_CHAPTER_SNAPSHOT } from "#/lib/ebook-chapters";
+import type {
+  EbookChapterId,
+  EbookChapterSnapshot,
+} from "#/lib/ebook-chapters";
 import { useWakeLock } from "#/lib/wake-lock";
 import type { BookRow } from "#/server/library";
 import type {
@@ -100,7 +104,8 @@ export function PlayerView({
   // Screen stays awake on both player screens: always on, no setting.
   useWakeLock();
   const [controller, setController] = useState<ReaderController | null>(null);
-  const [chapters, setChapters] = useState<ReadonlyArray<EbookChapter>>([]);
+  const [chapterSnapshot, setChapterSnapshot] =
+    useState<EbookChapterSnapshot>(NO_CHAPTER_SNAPSHOT);
   const [searchState, setSearchState] = useState<SearchState>(EMPTY_SEARCH);
   // Reading theme/font (plan T2): fed by EpubReader's onThemeChange/
   // onFontChange (fired once on init with the localStorage-derived value,
@@ -362,7 +367,7 @@ export function PlayerView({
   );
   const pickChapter = useCallback(
     (id: EbookChapterId) => {
-      const chapter = chapters.find((c) => c.id === id);
+      const chapter = chapterSnapshot.chapters.find((c) => c.id === id);
       navigateEbook(
         "chapter-pick",
         controller && chapter && !chapter.broken
@@ -370,7 +375,7 @@ export function PlayerView({
           : null,
       );
     },
-    [chapters, controller, navigateEbook],
+    [chapterSnapshot, controller, navigateEbook],
   );
   // A link in the book's text, intercepted by the ebook panel: its display
   // target, or null when its file doesn't exist.
@@ -766,7 +771,8 @@ export function PlayerView({
                 />
               )}
               <ReaderToolbar
-                chapters={chapters}
+                chapters={chapterSnapshot.chapters}
+                onScreenId={chapterSnapshot.onScreenId}
                 panelOpen={panelOpen}
                 onOpenSearch={() => setPanelOpen(true)}
                 onCloseSearch={closeSearch}
@@ -808,7 +814,7 @@ export function PlayerView({
                         bookId={book.id}
                         epubUrl={`/api/epub/${book.id}`}
                         onController={setController}
-                        onChapters={setChapters}
+                        onChapterSnapshot={setChapterSnapshot}
                         onSearchState={setSearchState}
                         onError={setReaderError}
                         onWordActivate={canAlign ? onWordActivate : undefined}

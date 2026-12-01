@@ -418,3 +418,67 @@ export function ebookChapters(
     broken: (resolutions[i]?.kind ?? "broken") === "broken",
   }));
 }
+
+/** What the ebook panel publishes for an open book, all at once: its ebook
+ * chapters and the one on screen (null: the placeholder). */
+export interface EbookChapterSnapshot {
+  chapters: ReadonlyArray<EbookChapter>;
+  onScreenId: EbookChapterId | null;
+}
+
+/** No book open, or its ebook chapters not loaded yet. */
+export const NO_CHAPTER_SNAPSHOT: EbookChapterSnapshot = {
+  chapters: [],
+  onScreenId: null,
+};
+
+/** Orders two positions in reading order: <0, 0 or >0. */
+export type ComparePositions<TPosition> = (
+  a: TPosition,
+  b: TPosition,
+) => number;
+
+/** Everything displayed (a two-page spread included), as positions. Where
+ * a page is taken, null means its bounds are missing: the page is unknown. */
+export interface DisplayedPage<TPosition> {
+  start: TPosition;
+  end: TPosition;
+}
+
+export type ChapterOnScreen =
+  /** No page bounds: nothing can be said. */
+  | { kind: "unknown-page" }
+  /** No resolved chapter starts at or before the page's end. */
+  | { kind: "placeholder" }
+  | { kind: "chapter"; id: EbookChapterId };
+
+/**
+ * The ebook chapter on screen: the latest chapter position at or before the
+ * end of the displayed page, so a heading visible mid-page counts. Ties go
+ * to the greatest depth, then to TOC order. Positions are in reading order,
+ * whatever order the TOC lists them in.
+ *
+ * `starts` holds each entry's position, same order as `entries`; null for a
+ * broken chapter or one whose position is not known.
+ */
+export function chapterOnScreen<TPosition>(
+  entries: ReadonlyArray<Pick<TocEntry, "depth">>,
+  starts: ReadonlyArray<TPosition | null>,
+  page: DisplayedPage<TPosition> | null,
+  compare: ComparePositions<TPosition>,
+): ChapterOnScreen {
+  if (page === null) return { kind: "unknown-page" };
+  let best: { index: number; start: TPosition; depth: number } | null = null;
+  for (const [index, start] of starts.entries()) {
+    if (start === null || compare(start, page.end) > 0) continue;
+    const depth = entries[index]?.depth ?? 0;
+    if (best !== null) {
+      const order = compare(start, best.start);
+      if (order < 0 || (order === 0 && depth <= best.depth)) continue;
+    }
+    best = { index, start, depth };
+  }
+  return best === null
+    ? { kind: "placeholder" }
+    : { kind: "chapter", id: ebookChapterId(best.index) };
+}
