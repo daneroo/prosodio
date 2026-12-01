@@ -82,3 +82,61 @@ body {
 :root[data-reader-theme="dark"] .reader-surface {
   background: #0f172a;
 }
+
+/* Word highlight and search result: rounded pills drawn by epub.js in an SVG
+   overlay above the book, so they never move the text. Their shape is set in
+   EpubReader; their colours live here, one token per kind of highlight and
+   reader theme, transparency included, keyed on the class names EpubReader
+   passes. The rules override epub.js's own default attributes (yellow fill,
+   0.3 fill-opacity, multiply blend). */
+:root {
+  --color-word-highlight: rgb(14 116 144 / 0.21);
+  --color-search-highlight: color-mix(
+    in oklab,
+    var(--color-violet-600) 30%,
+    transparent
+  );
+}
+
+:root[data-reader-theme="dark"] {
+  --color-word-highlight: rgb(251 191 36 / 0.22);
+  --color-search-highlight: color-mix(
+    in oklab,
+    var(--color-violet-400) 35%,
+    transparent
+  );
+}
+
+g.bp-align-hl,
+g.bp-search-hl {
+  fill-opacity: 1;
+  /* epub.js sets multiply as an attribute; Chromium ignores it there, so
+     normal keeps every engine drawing the same. */
+  mix-blend-mode: normal;
+}
+
+g.bp-align-hl {
+  fill: var(--color-word-highlight);
+}
+
+g.bp-search-hl {
+  fill: var(--color-search-highlight);
+}
+
+/* Word trail: copies of past word highlights that EpubReader leaves in the
+   overlay. They carry epub.js's default attributes too, so they get the same
+   overrides, then fade out over the trail persistence and remove themselves
+   when the animation ends. */
+g.bp-word-trail {
+  fill: var(--color-word-highlight);
+  fill-opacity: 1;
+  mix-blend-mode: normal;
+  pointer-events: none;
+  animation: bp-word-trail-fade var(--trail-persistence) ease-out forwards;
+}
+
+@keyframes bp-word-trail-fade {
+  to {
+    opacity: 0;
+  }
+}

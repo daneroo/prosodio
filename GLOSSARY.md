@@ -33,6 +33,10 @@ _Avoid_: line, subtitle, caption
 transcript panel highlights.\
 _Avoid_: current line, current cue
 
+**Active word**: The VTT word whose time range holds the audio position. An
+active word the alignment did not match to the ebook has no ebook position.\
+_Avoid_: current word
+
 **Span**: A run of consecutive VTT words matched to a run of consecutive ebook
 words.
 
@@ -93,6 +97,18 @@ _Avoid_: top bar (for this strip)
 
 **Ebook panel**: The EPUB, with its toolbar and search.\
 _Avoid_: reader pane, reader band
+
+**Word highlight**: The mark on the active word's ebook position in the ebook
+panel, drawn over the text without moving it.\
+_Avoid_: highlight box, cursor
+
+**Word trail**: The word highlights of the words just read, fading out behind
+the active word.\
+_Avoid_: trail (unqualified), ghost, afterglow
+
+**Trail persistence**: How long a word highlight takes to fade away once its
+word is no longer active; zero means no word trail.\
+_Avoid_: fade, decay, afterglow
 
 **Transcript panel**: The panel beside the ebook panel that lists the cues and
 follows the audio position. It shows one of two views: the alignment view or the

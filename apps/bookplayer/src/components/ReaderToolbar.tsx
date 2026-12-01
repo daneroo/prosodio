@@ -7,13 +7,19 @@
  * and the search-panel open flag; the player view still owns `linked` and
  * passes down the unlink callback, and it owns the theme/font state and
  * cycling logic too (this component just renders current state and calls
- * the cycle callbacks — same "dumb" contract, design §6 decision 7).
+ * the cycle callbacks — same "dumb" contract, design §6 decision 7). The
+ * trail persistence stepper follows the same contract. Wraps onto a second
+ * row when the controls don't fit, rather than squeezing them.
  */
 import {
   BookOpenText,
   ChevronLeft,
   ChevronRight,
+  Footprints,
+  Gauge,
+  Minus,
   Moon,
+  Plus,
   Search,
   Sun,
   Type,
@@ -21,6 +27,7 @@ import {
 } from "lucide-react";
 
 import { FONT_LABELS } from "#/components/EpubReader";
+import { MAX_TRAIL_PERSISTENCE_MS } from "#/lib/trail-persistence";
 import type {
   FontName,
   ReaderController,
@@ -41,6 +48,12 @@ interface ReaderToolbarProps {
   /** Current reading font (plan T2) — Iowan -> Charter -> Georgia. */
   font: FontName;
   onCycleFont: () => void;
+  /** Trail persistence in ms; 0 means no word trail. */
+  trailPersistenceMs: number;
+  onStepTrailPersistence: (direction: 1 | -1) => void;
+  /** Whether the performance meter is on; off on every load. */
+  perfOn: boolean;
+  onTogglePerf: () => void;
 }
 
 // Icon + label per theme state (design §6 decision 7): the icon alone shows
@@ -67,10 +80,27 @@ export function ReaderToolbar({
   onCycleTheme,
   font,
   onCycleFont,
+  trailPersistenceMs,
+  onStepTrailPersistence,
+  perfOn,
+  onTogglePerf,
 }: ReaderToolbarProps) {
   const { Icon: ThemeIcon, label: themeLabel } = THEME_DISPLAY[theme];
+  const trailPersistenceText =
+    trailPersistenceMs === 0 ? "off" : `${trailPersistenceMs}ms`;
   return (
-    <div className="relative z-10 flex shrink-0 items-center justify-end gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
+    <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
+      <button
+        type="button"
+        onClick={onTogglePerf}
+        className={`p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+          perfOn ? "text-cyan-400" : "text-slate-400"
+        }`}
+        aria-label={perfOn ? "Performance meter: on" : "Performance meter: off"}
+        aria-pressed={perfOn}
+      >
+        <Gauge className="h-4 w-4" />
+      </button>
       <button
         type="button"
         onClick={onCycleTheme}
@@ -101,6 +131,38 @@ export function ReaderToolbar({
           {theme === "default" ? "Book" : FONT_LABELS[font]}
         </span>
       </button>
+      <div
+        role="group"
+        className="flex items-center text-slate-400"
+        aria-label={
+          trailPersistenceMs === 0
+            ? "Trail persistence: off"
+            : `Trail persistence: ${trailPersistenceMs} ms`
+        }
+      >
+        <Footprints className="h-4 w-4" aria-hidden />
+        <button
+          type="button"
+          onClick={() => onStepTrailPersistence(-1)}
+          disabled={trailPersistenceMs <= 0}
+          className="touch-manipulation p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
+          aria-label="Shorter trail persistence"
+        >
+          <Minus className="h-3 w-3" />
+        </button>
+        <span className="w-11 text-center text-xs tabular-nums">
+          {trailPersistenceText}
+        </span>
+        <button
+          type="button"
+          onClick={() => onStepTrailPersistence(1)}
+          disabled={trailPersistenceMs >= MAX_TRAIL_PERSISTENCE_MS}
+          className="touch-manipulation p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
+          aria-label="Longer trail persistence"
+        >
+          <Plus className="h-3 w-3" />
+        </button>
+      </div>
       {toc.length > 0 && (
         <select
           aria-label="Chapters"

@@ -3,12 +3,14 @@ import { describe, expect, test } from "bun:test";
 import {
   FOLLOW_MODE_SEEK_NOTICE,
   resolveGesture,
+  resolveLinkLocate,
   selectView,
 } from "#/lib/player-rules";
 import type {
   AlignmentStatus,
   Effect,
   GestureInput,
+  LinkLocateInput,
   TranscriptView,
 } from "#/lib/player-rules";
 
@@ -247,5 +249,53 @@ describe("selectView", () => {
     expect(
       selectView({ stored: "cues", hasEpub: true, alignment: "ready" }),
     ).toEqual({ view: "cues", toggle: true });
+  });
+});
+
+describe("resolveLinkLocate", () => {
+  const base: LinkLocateInput = {
+    linked: true,
+    pageVisible: true,
+    ready: true,
+    activeSeq: 7,
+    lastLocatedSeq: -1,
+  };
+  const locates = (input: Partial<LinkLocateInput>) =>
+    resolveLinkLocate({ ...base, ...input }).some(
+      (effect) => effect.kind === "show-in-ebook",
+    );
+
+  test("locates a new active word while linked, visible and ready", () => {
+    expect(locates({})).toBe(true);
+  });
+
+  test("holds while hidden, unlinked, not ready, unmatched, or the same word", () => {
+    expect(locates({ pageVisible: false })).toBe(false);
+    expect(locates({ linked: false })).toBe(false);
+    expect(locates({ ready: false })).toBe(false);
+    expect(locates({ activeSeq: null })).toBe(false);
+    expect(locates({ lastLocatedSeq: 7 })).toBe(false);
+  });
+
+  test("a minute hidden, back before the reader is ready: one locate, once ready", () => {
+    // PlayerView's loop: ask the rule; on a locate, remember the word.
+    let last = -1;
+    let count = 0;
+    const step = (input: Partial<LinkLocateInput>) => {
+      const seq = input.activeSeq ?? -1;
+      if (locates({ ...input, lastLocatedSeq: last })) {
+        last = seq;
+        count++;
+      }
+    };
+    step({ activeSeq: 5 }); // playing, visible: located
+    last = -1; // the page hides: the last located word is forgotten
+    for (let seq = 6; seq < 186; seq++)
+      step({ activeSeq: seq, pageVisible: false });
+    step({ activeSeq: 186, ready: false }); // back, reader not ready yet
+    step({ activeSeq: 186 }); // reader ready: the one locate on return
+    step({ activeSeq: 186 }); // no second locate of the same word
+    expect(count).toBe(2);
+    expect(last).toBe(186);
   });
 });
