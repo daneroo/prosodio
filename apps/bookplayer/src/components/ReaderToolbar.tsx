@@ -3,9 +3,9 @@
  * cycle, font cycle, Chapters select, prev/next pager, search open/close
  * toggle (plan T2 adds the first two). Colocated with the EPUB view instead
  * of the global top bar so the ebook panel is self-contained. Deliberately
- * free of alignment/sync knowledge — it only drives the `ReaderController`
- * and the search-panel open flag; the player view still owns `linked` and
- * passes down the unlink callback, and it owns the theme/font state and
+ * free of alignment/sync knowledge — its page turns and ebook chapter picks
+ * go up to the player view, which passes them through the ebook navigation
+ * gate, and it drives the search-panel open flag; the player view owns the theme/font state and
  * cycling logic too (this component just renders current state and calls
  * the cycle callbacks — same "dumb" contract, design §6 decision 7). The
  * trail persistence stepper follows the same contract. Wraps onto a second
@@ -28,20 +28,16 @@ import {
 
 import { FONT_LABELS } from "#/components/EpubReader";
 import { MAX_TRAIL_PERSISTENCE_MS } from "#/lib/trail-persistence";
-import type {
-  FontName,
-  ReaderController,
-  ThemeName,
-  TocItem,
-} from "#/components/EpubReader";
+import type { FontName, ThemeName, TocItem } from "#/components/EpubReader";
 
 interface ReaderToolbarProps {
   toc: Array<TocItem>;
-  controller: ReaderController | null;
   panelOpen: boolean;
   onOpenSearch: () => void;
   onCloseSearch: () => void;
-  onUnlink: () => void;
+  /** Ebook navigation, through the player view's gate. */
+  onPageTurn: (direction: -1 | 1) => void;
+  onChapterPick: (href: string) => void;
   /** Current reading theme (plan T2) — book default -> light -> dark. */
   theme: ThemeName;
   onCycleTheme: () => void;
@@ -71,11 +67,11 @@ const THEME_DISPLAY: Record<
 
 export function ReaderToolbar({
   toc,
-  controller,
   panelOpen,
   onOpenSearch,
   onCloseSearch,
-  onUnlink,
+  onPageTurn,
+  onChapterPick,
   theme,
   onCycleTheme,
   font,
@@ -169,10 +165,7 @@ export function ReaderToolbar({
           className="max-w-36 truncate rounded bg-slate-700 px-2 py-1 text-xs text-slate-300 outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 sm:max-w-52"
           defaultValue=""
           onChange={(e) => {
-            if (e.target.value) {
-              onUnlink();
-              controller?.goTo(e.target.value);
-            }
+            onChapterPick(e.target.value);
             e.target.value = "";
           }}
         >
@@ -192,10 +185,7 @@ export function ReaderToolbar({
       )}
       <button
         type="button"
-        onClick={() => {
-          onUnlink();
-          controller?.prev();
-        }}
+        onClick={() => onPageTurn(-1)}
         className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500"
         aria-label="Previous page"
       >
@@ -203,10 +193,7 @@ export function ReaderToolbar({
       </button>
       <button
         type="button"
-        onClick={() => {
-          onUnlink();
-          controller?.next();
-        }}
+        onClick={() => onPageTurn(1)}
         className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500"
         aria-label="Next page"
       >

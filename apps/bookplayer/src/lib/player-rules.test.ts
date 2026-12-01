@@ -1,16 +1,23 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  DEAD_LINK_NOTICE,
   FOLLOW_MODE_SEEK_NOTICE,
+  resolveEbookNavigation,
+  resolveArrowKey,
   resolveGesture,
   resolveLinkLocate,
   selectView,
 } from "#/lib/player-rules";
 import type {
   AlignmentStatus,
+  ArrowKeyAction,
+  ArrowKeyInput,
+  EbookNavigation,
   Effect,
   GestureInput,
   LinkLocateInput,
+  PlayerMode,
   TranscriptView,
 } from "#/lib/player-rules";
 
@@ -153,26 +160,6 @@ const cases: Array<[string, GestureInput, Array<Effect>]> = [
     [notice],
   ],
   [
-    "chapters / pager / search, local mode",
-    {
-      gesture: "ebook-navigate",
-      mode: "local-mode",
-      view: "alignment",
-      wordMatched: false,
-    },
-    [unlink],
-  ],
-  [
-    "chapters / pager / search, follow mode",
-    {
-      gesture: "ebook-navigate",
-      mode: "follow-mode",
-      view: "alignment",
-      wordMatched: false,
-    },
-    [unlink],
-  ],
-  [
     "link toggle, local mode",
     {
       gesture: "relink",
@@ -197,6 +184,125 @@ const cases: Array<[string, GestureInput, Array<Effect>]> = [
 describe("resolveGesture", () => {
   test.each(cases)("%s", (_name, input, effects) => {
     expect(resolveGesture(input)).toEqual(effects);
+  });
+});
+
+describe("resolveEbookNavigation", () => {
+  const navigate: Effect = { kind: "navigate-ebook" };
+  const unlinking: Array<EbookNavigation> = [
+    "page-turn",
+    "chapter-pick",
+    "search-result",
+    "text-link",
+  ];
+  const modes: Array<PlayerMode> = ["local-mode", "follow-mode"];
+  const resolve = (
+    navigation: EbookNavigation,
+    mode: PlayerMode,
+    hasDestination: boolean,
+  ) => resolveEbookNavigation({ navigation, mode, hasDestination });
+
+  test.each(
+    modes.flatMap((mode) =>
+      unlinking.map((navigation): [EbookNavigation, PlayerMode] => [
+        navigation,
+        mode,
+      ]),
+    ),
+  )("%s, %s: unlinks, then navigates", (navigation, mode) => {
+    expect(resolve(navigation, mode, true)).toEqual([unlink, navigate]);
+  });
+
+  test.each(modes)("search mini-pager step, %s: keeps the link", (mode) => {
+    expect(resolve("search-step", mode, true)).toEqual([navigate]);
+  });
+
+  test("never seeks", () => {
+    for (const mode of modes) {
+      for (const navigation of [...unlinking, "search-step" as const]) {
+        for (const hasDestination of [true, false]) {
+          expect(resolve(navigation, mode, hasDestination)).not.toContainEqual(
+            seek,
+          );
+        }
+      }
+    }
+  });
+
+  test.each(
+    modes.flatMap((mode) =>
+      ([...unlinking, "search-step"] as Array<EbookNavigation>)
+        .filter((navigation) => navigation !== "text-link")
+        .map((navigation): [EbookNavigation, PlayerMode] => [navigation, mode]),
+    ),
+  )("%s without a destination, %s: does nothing", (navigation, mode) => {
+    expect(resolve(navigation, mode, false)).toEqual([nothing]);
+  });
+
+  test.each(modes)(
+    "a dead link in the text, %s: a notice, no unlink, no move",
+    (mode) => {
+      expect(resolve("text-link", mode, false)).toEqual([
+        { kind: "notice", message: DEAD_LINK_NOTICE },
+      ]);
+    },
+  );
+});
+
+describe("resolveArrowKey", () => {
+  const base: ArrowKeyInput = {
+    key: "ArrowRight",
+    shift: false,
+    otherModifier: false,
+    inField: false,
+    ebookHasKeys: false,
+  };
+  const keys: Array<[string, Partial<ArrowKeyInput>, ArrowKeyAction]> = [
+    ["audio, →", {}, { kind: "audio-skip", seconds: 15 }],
+    ["audio, ←", { key: "ArrowLeft" }, { kind: "audio-skip", seconds: -15 }],
+    ["audio, Shift+→", { shift: true }, { kind: "audio-skip", seconds: 60 }],
+    [
+      "audio, Shift+←",
+      { key: "ArrowLeft", shift: true },
+      { kind: "audio-skip", seconds: -60 },
+    ],
+    ["ebook, →", { ebookHasKeys: true }, { kind: "page-turn", direction: 1 }],
+    [
+      "ebook, ←",
+      { key: "ArrowLeft", ebookHasKeys: true },
+      { kind: "page-turn", direction: -1 },
+    ],
+    [
+      "ebook, Shift+→",
+      { ebookHasKeys: true, shift: true },
+      { kind: "nothing" },
+    ],
+    [
+      "ebook, Shift+←",
+      { key: "ArrowLeft", ebookHasKeys: true, shift: true },
+      { kind: "nothing" },
+    ],
+    ["audio, in a field", { inField: true }, { kind: "nothing" }],
+    [
+      "ebook, in a field",
+      { inField: true, ebookHasKeys: true },
+      { kind: "nothing" },
+    ],
+    ["audio, Alt/Ctrl/Meta", { otherModifier: true }, { kind: "nothing" }],
+    [
+      "ebook, Alt/Ctrl/Meta",
+      { otherModifier: true, ebookHasKeys: true },
+      { kind: "nothing" },
+    ],
+    ["another key", { key: "ArrowUp" }, { kind: "nothing" }],
+    [
+      "another key, ebook",
+      { key: " ", ebookHasKeys: true },
+      { kind: "nothing" },
+    ],
+  ];
+  test.each(keys)("%s", (_name, input, action) => {
+    expect(resolveArrowKey({ ...base, ...input })).toEqual(action);
   });
 });
 

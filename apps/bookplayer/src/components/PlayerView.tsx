@@ -25,11 +25,17 @@ import { SearchPanel } from "#/components/SearchPanel";
 import { TranscriptPanel } from "#/components/TranscriptPanel";
 import {
   playerModeFor,
+  resolveArrowKey,
+  resolveEbookNavigation,
   resolveGesture,
   resolveLinkLocate,
   selectView,
 } from "#/lib/player-rules";
-import type { Effect, TranscriptView } from "#/lib/player-rules";
+import type {
+  EbookNavigation,
+  Effect,
+  TranscriptView,
+} from "#/lib/player-rules";
 import { tokenInfoAt } from "#/lib/token-info";
 import {
   DEFAULT_TRAIL_PERSISTENCE_MS,
@@ -75,6 +81,9 @@ interface PlayerViewProps {
    *  in follow mode: audiobookshelf owns playback. Its presence is what makes
    *  this local mode. */
   onSeek?: (sec: number) => void;
+  /** Skips the audio by seconds, for the arrow keys while the audio has
+   *  them. Absent in follow mode. */
+  onSkip?: (seconds: number) => void;
   /** Bottom bar content, owned by the player that renders this view. */
   bottomBar: ReactNode;
 }
@@ -85,6 +94,7 @@ export function PlayerView({
   book,
   audioPosition,
   onSeek,
+  onSkip,
   bottomBar,
 }: PlayerViewProps) {
   // Screen stays awake on both player screens: always on, no setting.
@@ -286,11 +296,16 @@ export function PlayerView({
   const mode = playerModeFor(onSeek !== undefined);
 
   // Carries out the effects the player rules resolve for a gesture. `target`
-  // is what the gesture points at: a seek time and/or a token to show.
+  // is what the gesture points at: a seek time and/or a token to show, or the
+  // ebook navigation's own move.
   const carryOut = useCallback(
     (
       effects: ReadonlyArray<Effect>,
-      target: { seekSec?: number; token?: ActiveTokenInfo | null },
+      target: {
+        seekSec?: number;
+        token?: ActiveTokenInfo | null;
+        navigate?: () => void;
+      },
     ) => {
       for (const effect of effects) {
         switch (effect.kind) {
@@ -306,6 +321,9 @@ export function PlayerView({
           case "unlink":
             setLinked(false);
             break;
+          case "navigate-ebook":
+            target.navigate?.();
+            break;
           case "notice":
             showNotice(effect.message);
             break;
@@ -317,20 +335,115 @@ export function PlayerView({
     [onSeek, showInBook, showNotice],
   );
 
-  // Ebook navigation by hand (chapters, pager, search result) goes through
-  // the same rules.
-  const ebookNavigated = useCallback(
-    () =>
+  // The one gate for ebook navigation: every control, key and link in the
+  // text hands over its move (null when it leads nowhere), and the rules
+  // decide whether it unlinks and whether it happens at all.
+  const navigateEbook = useCallback(
+    (navigation: EbookNavigation, move: (() => void) | null) =>
       carryOut(
-        resolveGesture({
-          gesture: "ebook-navigate",
+        resolveEbookNavigation({
+          navigation,
           mode,
-          view: "alignment",
-          wordMatched: false,
+          hasDestination: move !== null,
         }),
-        {},
+        { navigate: move ?? undefined },
       ),
     [carryOut, mode],
+  );
+  const turnPage = useCallback(
+    (direction: -1 | 1) =>
+      navigateEbook(
+        "page-turn",
+        controller
+          ? () => (direction < 0 ? controller.prev() : controller.next())
+          : null,
+      ),
+    [controller, navigateEbook],
+  );
+  const pickChapter = useCallback(
+    (href: string) =>
+      navigateEbook(
+        "chapter-pick",
+        controller && href ? () => controller.goTo(href) : null,
+      ),
+    [controller, navigateEbook],
+  );
+  // A link in the book's text, intercepted by the ebook panel: its display
+  // target, or null when its file doesn't exist.
+  const followTextLink = useCallback(
+    (target: string | null) =>
+      navigateEbook(
+        "text-link",
+        controller && target !== null ? () => controller.goTo(target) : null,
+      ),
+    [controller, navigateEbook],
+  );
+  // Who has the arrow keys. The ebook panel gets them from a click, tap or
+  // focus inside it (its text, toolbar, search) and gives them back to the
+  // audio on one anywhere else in the page; nothing yet means the audio.
+  // Kept as state, not read from document.activeElement: epub.js replaces
+  // its frame on every section change, which drops the focus to the body
+  // without any event.
+  const ebookPanelRef = useRef<HTMLDivElement>(null);
+  const [ebookHasKeys, setEbookHasKeys] = useState(false);
+  const ebookHasKeysRef = useRef(false);
+  const giveKeysToEbook = useCallback((has: boolean) => {
+    ebookHasKeysRef.current = has;
+    setEbookHasKeys(has);
+  }, []);
+  useEffect(() => {
+    const onHostFocus = (event: Event) =>
+      giveKeysToEbook(
+        event.target instanceof Node &&
+          ebookPanelRef.current?.contains(event.target) === true,
+      );
+    document.addEventListener("pointerdown", onHostFocus, true);
+    document.addEventListener("focusin", onHostFocus, true);
+    return () => {
+      document.removeEventListener("pointerdown", onHostFocus, true);
+      document.removeEventListener("focusin", onHostFocus, true);
+    };
+  }, [giveKeysToEbook]);
+  // A press in the page or inside the EPUB's frame: it reaches exactly one
+  // of the two documents, and this one dispatcher acts on it once, as a page
+  // turn or as an audio skip.
+  const dispatchArrowKey = useCallback(
+    (event: KeyboardEvent, fromFrame: boolean) => {
+      const target = event.target as Partial<HTMLElement> | null;
+      const action = resolveArrowKey({
+        key: event.key,
+        shift: event.shiftKey,
+        otherModifier: event.altKey || event.ctrlKey || event.metaKey,
+        inField:
+          target?.closest?.("input, textarea, select") != null ||
+          target?.isContentEditable === true,
+        ebookHasKeys: fromFrame || ebookHasKeysRef.current,
+      });
+      if (action.kind === "page-turn") {
+        event.preventDefault();
+        turnPage(action.direction);
+      } else if (action.kind === "audio-skip" && onSkip) {
+        event.preventDefault();
+        onSkip(action.seconds);
+      }
+    },
+    [turnPage, onSkip],
+  );
+  useEffect(() => {
+    const onHostKey = (event: KeyboardEvent) => dispatchArrowKey(event, false);
+    window.addEventListener("keydown", onHostKey);
+    return () => window.removeEventListener("keydown", onHostKey);
+  }, [dispatchArrowKey]);
+  const onFrameKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      giveKeysToEbook(true);
+      dispatchArrowKey(event, true);
+    },
+    [dispatchArrowKey, giveKeysToEbook],
+  );
+  const onFramePointerDown = useCallback(
+    () => giveKeysToEbook(true),
+    [giveKeysToEbook],
   );
 
   const tokenInfo = useCallback(
@@ -432,15 +545,18 @@ export function PlayerView({
   );
 
   // Jumping to a specific result index is shared by the full result list
-  // (a fresh pick unlinks, matching Chapters/pager) and the collapsed
+  // (a fresh pick unlinks, like any ebook navigation) and the collapsed
   // mini-pager (prev/next within an already-chosen result leaves the link
   // as-is — it's just paging the same match, not a new navigation).
   const gotoResult = useCallback(
-    (index: number, opts?: { unlink?: boolean }) => {
-      if (opts?.unlink) ebookNavigated();
-      controller?.gotoResult(index);
-    },
-    [controller, ebookNavigated],
+    (index: number, opts?: { unlink?: boolean }) =>
+      navigateEbook(
+        opts?.unlink ? "search-result" : "search-step",
+        controller && searchState.results[index]
+          ? () => controller.gotoResult(index)
+          : null,
+      ),
+    [controller, navigateEbook, searchState.results],
   );
 
   // Whether the page is visible. Hiding forgets the last located word, so
@@ -512,7 +628,9 @@ export function PlayerView({
   // Header toggles: one string serves as both the accessible name and the
   // hover tooltip, and names the action a click performs.
   const LinkIcon = linked ? Link2 : Link2Off;
-  const linkLabel = linked ? "Unlink ebook from audio" : "Link ebook to audio";
+  const linkLabel = linked
+    ? "Unlink ebook from audio"
+    : "Move ebook to audio position";
   const transcriptPanel = (
     <TranscriptPanel
       bookId={book.id}
@@ -631,14 +749,25 @@ export function PlayerView({
           // toolbar (plan player-sync-core T2.4) so it belongs visually to
           // the reader instead of the whole page.
           <div className="flex h-full min-h-0 flex-col sm:flex-row">
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div
+              ref={ebookPanelRef}
+              className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+            >
+              {/* The ebook panel has the arrow keys: a quiet outline, drawn
+                  over everything so the frame and toolbar can't cover it. */}
+              {ebookHasKeys && (
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 z-30 border border-cyan-500/40"
+                />
+              )}
               <ReaderToolbar
                 toc={toc}
-                controller={controller}
                 panelOpen={panelOpen}
                 onOpenSearch={() => setPanelOpen(true)}
                 onCloseSearch={closeSearch}
-                onUnlink={ebookNavigated}
+                onPageTurn={turnPage}
+                onChapterPick={pickChapter}
                 theme={theme}
                 onCycleTheme={cycleTheme}
                 font={font}
@@ -679,6 +808,9 @@ export function PlayerView({
                         onSearchState={setSearchState}
                         onError={setReaderError}
                         onWordActivate={canAlign ? onWordActivate : undefined}
+                        onTextLink={followTextLink}
+                        onFrameKeyDown={onFrameKeyDown}
+                        onFramePointerDown={onFramePointerDown}
                         onThemeChange={setTheme}
                         onFontChange={setFont}
                         onTrailPersistenceChange={setTrailPersistenceMs}

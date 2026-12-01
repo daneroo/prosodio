@@ -26,6 +26,7 @@ import type { Book, Contents, NavItem, Rendition } from "epubjs";
 
 import { neutralizeScripts } from "#/lib/epub-sanitize";
 import { createLatestWins } from "#/lib/latest-wins";
+import { resolveTextLink } from "#/lib/text-link";
 import { markHighlight, setWordTrailCopyCount } from "#/lib/perf-meter-runtime";
 import { READER_THEME_ATTR, READER_THEME_KEY } from "#/lib/reader-theme";
 import {
@@ -200,6 +201,17 @@ interface EpubReaderProps {
   onFontChange?: (name: FontName) => void;
   /** Same shape again, for the trail persistence in ms. */
   onTrailPersistenceChange?: (ms: number) => void;
+  /** A link in the book's text was clicked. epub.js no longer displays it:
+   * the reader reports its display target (for `ReaderController.goTo`), or
+   * null when its file doesn't exist, and the player view decides. Links
+   * leaving the book (web, mail) stay with the browser. */
+  onTextLink?: (target: string | null) => void;
+  /** A key pressed while focus is inside the EPUB's frame, whose events
+   * never reach the host page's own listeners. */
+  onFrameKeyDown?: (event: KeyboardEvent) => void;
+  /** A mouse press or touch inside the EPUB's frame, which the host page's
+   * own listeners never see. */
+  onFramePointerDown?: () => void;
 }
 
 /**
@@ -424,6 +436,9 @@ export function EpubReader({
   onThemeChange,
   onFontChange,
   onTrailPersistenceChange,
+  onTextLink,
+  onFrameKeyDown,
+  onFramePointerDown,
 }: EpubReaderProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const callbacksRef = useRef({
@@ -435,6 +450,9 @@ export function EpubReader({
     onThemeChange,
     onFontChange,
     onTrailPersistenceChange,
+    onTextLink,
+    onFrameKeyDown,
+    onFramePointerDown,
   });
   callbacksRef.current = {
     onController,
@@ -445,6 +463,9 @@ export function EpubReader({
     onThemeChange,
     onFontChange,
     onTrailPersistenceChange,
+    onTextLink,
+    onFrameKeyDown,
+    onFramePointerDown,
   };
   const bookIdRef = useRef(bookId);
   bookIdRef.current = bookId;
@@ -845,6 +866,17 @@ export function EpubReader({
 
         rendition.on("resized", clearWordTrail);
 
+        // epub.js forwards the frame's keydowns, mouse presses and touches
+        // to the rendition (passEvents); they never reach the host page, so
+        // each is seen once.
+        rendition.on("keydown", (event: KeyboardEvent) => {
+          callbacksRef.current.onFrameKeyDown?.(event);
+        });
+        const framePointerDown = () =>
+          callbacksRef.current.onFramePointerDown?.();
+        rendition.on("mousedown", framePointerDown);
+        rendition.on("touchstart", framePointerDown);
+
         rendition.on("relocated", (location: { start: { cfi: string } }) => {
           try {
             localStorage.setItem(cfiKey(bookIdRef.current), location.start.cfi);
@@ -974,6 +1006,31 @@ export function EpubReader({
           };
           contents.document.addEventListener("dblclick", handleDblClick);
 
+          // Links in the text: epub.js's own handler (an onclick per link)
+          // displays the target directly and fails silently on a miss. A
+          // capture listener on the document runs first and stops the click
+          // there, so the link goes through the player view's ebook
+          // navigation gate instead. Links leaving the book are left alone.
+          const handleLinkClick = (event: MouseEvent) => {
+            const anchor = (event.target as Partial<Element> | null)?.closest?.(
+              "a[href]",
+            );
+            const href = anchor?.getAttribute("href");
+            if (href == null || !book) return;
+            const link = resolveTextLink(
+              href,
+              contents.document.baseURI,
+              spineItems(book),
+            );
+            if (link.kind === "external") return;
+            event.preventDefault();
+            event.stopPropagation();
+            callbacksRef.current.onTextLink?.(
+              link.kind === "in-book" ? link.target : null,
+            );
+          };
+          contents.document.addEventListener("click", handleLinkClick, true);
+
           // Touch double-tap (plan T3): touch delivers no `dblclick`, so
           // detect the gesture by hand from raw touch events and feed the
           // resolved tap point through the SAME `resolveDblClickPoint` ->
@@ -1049,6 +1106,11 @@ export function EpubReader({
 
           wordActivateCleanup.set(contents.document, () => {
             contents.document.removeEventListener("dblclick", handleDblClick);
+            contents.document.removeEventListener(
+              "click",
+              handleLinkClick,
+              true,
+            );
             contents.document.removeEventListener(
               "touchstart",
               handleTouchStart,
