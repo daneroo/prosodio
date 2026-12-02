@@ -34,6 +34,7 @@ const C = {
   yellow: "#e0af68",
   red: "#f7768e",
   bar: "#1f2335",
+  raised: "#292e42",
   sel: "#2d3f76",
 };
 const BOLD = TextAttributes.BOLD;
@@ -364,21 +365,48 @@ function App({ library }: { library: Book[] }) {
         ? s(" ◼ STOPPING ", C.bar, true, C.yellow)
         : s(" ■ STOPPED ", C.text, true, C.faint);
 
-  const tabs = (views: View[]) =>
-    views.flatMap((v) => {
-      const n =
-        v === "untranscribed"
-          ? shown.length
-          : v === "queue"
-            ? waiting.length
-            : failed.length;
-      const label = `${VIEWS.indexOf(v) + 1} ${v === "untranscribed" ? "Untranscribed" : v === "queue" ? "Queue" : "Failed"} ${n}`;
+  const tabLabel = (v: View) => {
+    const n =
+      v === "untranscribed"
+        ? shown.length
+        : v === "queue"
+          ? waiting.length
+          : failed.length;
+    const name =
+      v === "untranscribed"
+        ? "Untranscribed"
+        : v === "queue"
+          ? "Queue"
+          : "Failed";
+    return { key: String(VIEWS.indexOf(v) + 1), name, n: String(n) };
+  };
+  // Two rows: labels, then a rule with the active tab underlined in heavy accent.
+  const tabRows = (views: View[], w: number, rule: boolean) => {
+    const labels: Seg[] = [s(" ")];
+    const under: Seg[] = [s("─", C.faint)];
+    for (const v of views) {
+      const { key, name, n } = tabLabel(v);
       const on = v === view;
-      return [
-        s(` ${label} `, on ? C.text : C.dim, on, on ? C.sel : undefined),
-        s(" "),
+      const bg = on ? C.raised : undefined;
+      const cell = [
+        s(` ${key} `, C.key, true, bg),
+        s(name, on ? C.text : C.dim, on, bg),
+        s(` ${n} `, on ? C.accent : C.faint, on, bg),
       ];
-    });
+      labels.push(...cell, s("  "));
+      under.push(
+        s((on ? "━" : "─").repeat(segLen(cell)), on ? C.accent : C.faint),
+        s("──", C.faint),
+      );
+    }
+    under.push(s("─".repeat(Math.max(0, w - segLen(under))), C.faint));
+    return (
+      <>
+        <Line width={w} segs={labels} />
+        {rule ? <Line width={w} segs={under} /> : null}
+      </>
+    );
+  };
 
   const storageSegs = [
     s("cache ", C.dim),
@@ -387,8 +415,34 @@ function App({ library }: { library: Book[] }) {
     s(`${storage.work.count} runs ${gib(storage.work.bytes)}`),
     s("  auto-clean ", C.dim),
     s(autoClean ? "on" : "off", autoClean ? C.green : C.yellow, true),
-    s(`  done ${done}`, C.dim),
+    s(`  done `, C.dim),
+    s(String(done)),
   ];
+
+  const titleLine = (w: number) => {
+    const title = [
+      s(" ◉ ", C.accent, true),
+      s("Prosodio Transcribe", C.text, true),
+    ];
+    // Full summary, else sizes only, else nothing.
+    const compact = [
+      s("cache ", C.dim),
+      s(gib(storage.cache.bytes)),
+      s(" work ", C.dim),
+      s(gib(storage.work.bytes)),
+      s(" ", C.dim),
+    ];
+    let info = [...storageSegs, s(" ")];
+    if (w - segLen(title) - segLen(info) < 2) info = compact;
+    const gap = w - segLen(title) - segLen(info);
+    return (
+      <Line
+        width={w}
+        bg={C.bar}
+        segs={gap >= 2 ? [...title, s(" ".repeat(gap)), ...info] : title}
+      />
+    );
+  };
 
   const filterSegs = () => [
     s(" / ", C.key, true),
@@ -430,20 +484,21 @@ function App({ library }: { library: Book[] }) {
       const what =
         status === "stopped"
           ? waiting.length
-            ? `queue stopped · ${waiting.length} waiting · S to start`
-            : "idle · queue empty"
+            ? `${waiting.length} waiting · S to start`
+            : "queue empty · add books with ⏎ or A"
           : "starting…";
-      return [s(" ■ ", C.dim), s(what, C.dim)];
+      return [statusSeg, s(" "), s(what, C.dim)];
     }
     const step = active.step === "to-wav" ? "to-wav 1/1" : "transcribe 1/1";
     const tail = ` ${right(String(active.percent), 3)}% ${hms(elapsed)}${left !== null ? ` ~${hms(left)}` : ""} `;
-    const barW = Math.max(8, Math.min(30, Math.floor(w * 0.25)));
+    const barW = Math.max(8, Math.min(30, Math.floor(w * 0.18)));
     const nameW = Math.max(
       10,
-      w - 3 - step.length - 3 - barW - tail.length - 1,
+      w - segLen([statusSeg]) - 1 - step.length - 2 - barW - tail.length - 1,
     );
     return [
-      s(" ▶ ", C.green, true),
+      statusSeg,
+      s(" "),
       s(fit(shortenName(active.book.name, nameW), nameW), C.text, true),
       s(` ${step} `, C.dim),
       ...bar(barW, active.percent),
@@ -632,21 +687,13 @@ function App({ library }: { library: Book[] }) {
   if (variant === "B" && width >= 100) {
     const sideW = Math.min(46, Math.floor(width * 0.38));
     const leftW = width - sideW;
-    const bodyH = height - 4;
+    const bodyH = height - 6;
     const listView: View = view === "queue" ? "untranscribed" : view;
     const qRows = Math.max(0, bodyH - 9);
     return (
       <box flexDirection="column" width={width} height={height}>
-        <Line
-          width={width}
-          bg={C.bar}
-          segs={[
-            s(" ◉ Transcribe ", C.accent, true),
-            ...tabs(["untranscribed", "failed"]),
-            s("  "),
-            statusSeg,
-          ]}
-        />
+        {titleLine(width)}
+        {tabRows(["untranscribed", "failed"], width, true)}
         <box flexDirection="row" height={bodyH}>
           <box
             flexDirection="column"
@@ -738,7 +785,7 @@ function App({ library }: { library: Book[] }) {
         <Line
           width={width}
           bg={C.bar}
-          segs={[s(" layout B · split (≥100 cols) · ", C.dim), ...storageSegs]}
+          segs={[statusSeg, s("  layout B · split (≥100 cols)", C.dim)]}
         />
       </box>
     );
@@ -746,7 +793,7 @@ function App({ library }: { library: Book[] }) {
 
   if (variant === "C" && height >= 16) {
     const panelH = 5;
-    const listH = height - panelH - 1 - (view === "untranscribed" ? 1 : 0) - 3;
+    const listH = height - panelH - 2 - (view === "untranscribed" ? 1 : 0) - 3;
     const barW = width - 12;
     return (
       <box flexDirection="column" width={width} height={height}>
@@ -756,7 +803,7 @@ function App({ library }: { library: Book[] }) {
           border
           borderStyle="rounded"
           borderColor={active ? C.green : C.faint}
-          title={` ◉ Transcribe · ${status} `}
+          title={` ◉ Prosodio Transcribe · ${status} `}
           titleColor={C.accent}
         >
           {active ? (
@@ -805,7 +852,7 @@ function App({ library }: { library: Book[] }) {
             </>
           )}
         </box>
-        <Line width={width} segs={[s(" "), ...tabs(VIEWS)]} />
+        {tabRows(VIEWS, width, true)}
         {view === "untranscribed" ? <Line segs={filterSegs()} /> : null}
         <box flexDirection="column" height={listH}>
           {listRows(width, listH)}
@@ -822,25 +869,13 @@ function App({ library }: { library: Book[] }) {
   }
 
   // A: tabs (also the fallback when B or C do not fit)
-  const showStorage = height >= 16;
+  const rule = height >= 18;
   const filterH = view === "untranscribed" ? 1 : 0;
-  const listH = height - 1 - (showStorage ? 1 : 0) - filterH - 3;
+  const listH = height - 1 - (rule ? 2 : 1) - filterH - 3;
   return (
     <box flexDirection="column" width={width} height={height}>
-      <Line
-        width={width}
-        bg={C.bar}
-        segs={[
-          s(" ◉ Transcribe ", C.accent, true),
-          ...tabs(VIEWS),
-          s(" "),
-          statusSeg,
-          s(variant !== "A" ? `  (${variant} needs more room)` : "", C.dim),
-        ]}
-      />
-      {showStorage ? (
-        <Line width={width} segs={[s(" "), ...storageSegs]} />
-      ) : null}
+      {titleLine(width)}
+      {tabRows(VIEWS, width, rule)}
       {filterH ? <Line width={width} segs={filterSegs()} /> : null}
       <box flexDirection="column" height={listH}>
         {listRows(width, listH)}
