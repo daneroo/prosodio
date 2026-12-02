@@ -2,13 +2,22 @@
   "name": "@prosodio/transcribe",
   "version": "0.1.0",
   "type": "module",
+  "scripts": {
+    "prototype": "bun prototype/tui.tsx"
+  },
   "bin": {
     "transcribe": "./transcribe.ts"
   },
   "dependencies": {
+    "@opentui/core": "^0.9.12",
+    "@opentui/react": "^0.9.12",
     "@prosodio/vtt": "workspace:*",
     "@types/yargs": "^17.0.35",
+    "react": "^19.3.1",
     "yargs": "^18.2.0",
     "zod": "catalog:runtime"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3"
   }
 }
