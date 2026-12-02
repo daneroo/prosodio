@@ -99,11 +99,8 @@ interface Failed {
   work: string | null;
 }
 
-// Wave candidates after the pilcrow; which ones render depends on the font.
-const MARKS = [")))", "∿∿", "≋", "~~", "⌇", "))"];
 // "rust on midnight" logo color: oklch(0.67 0.13 52) in packages/logo/colors.ts.
 const LOGO_RUST = "#d37c43";
-const WAVE = [LOGO_RUST, LOGO_RUST, LOGO_RUST];
 const VIEWS: View[] = ["untranscribed", "queue", "failed"];
 const SORTS: Sort[] = ["newest", "oldest", "a-z", "z-a"];
 const FAKE_WAV_SEC = 3;
@@ -112,7 +109,6 @@ const FAKE_TRANSCRIBE_SEC = 18;
 function App({ library }: { library: Book[] }) {
   const renderer = useRenderer();
   const { width, height } = useTerminalDimensions();
-  const [mark, setMark] = useState(0);
   const [variant, setVariant] = useState<"A" | "B" | "C">("A");
   const [view, setView] = useState<View>("untranscribed");
   const [books, setBooks] = useState(library);
@@ -291,15 +287,12 @@ function App({ library }: { library: Book[] }) {
       setSel((x) => ({ ...x, untranscribed: 0 }));
       return;
     }
-    if (ch === "m") return setMark((x) => (x + 1) % MARKS.length);
     if (ch === "v")
       return setVariant((v) => (v === "A" ? "B" : v === "B" ? "C" : "A"));
     if (key.name === "tab")
       return setView(
         (v) => VIEWS[(VIEWS.indexOf(v) + (key.shift ? 2 : 1)) % 3]!,
       );
-    if (ch === "1" || ch === "2" || ch === "3")
-      return setView(VIEWS[Number(ch) - 1]!);
     if (key.name === "up") return setCur(cur - 1);
     if (key.name === "down") return setCur(cur + 1);
     if (key.name === "pageup") return setCur(cur - 10);
@@ -385,19 +378,18 @@ function App({ library }: { library: Book[] }) {
         : v === "queue"
           ? "Queue"
           : "Failed";
-    return { key: String(VIEWS.indexOf(v) + 1), name, n: String(n) };
+    return { name, n: String(n) };
   };
   // Two rows: labels, then a rule with the active tab underlined in heavy accent.
   const tabRows = (views: View[], w: number, rule: boolean) => {
     const labels: Seg[] = [s(" ")];
     const under: Seg[] = [s("─", C.faint)];
     for (const v of views) {
-      const { key, name, n } = tabLabel(v);
+      const { name, n } = tabLabel(v);
       const on = v === view;
       const bg = on ? C.raised : undefined;
       const cell = [
-        s(` ${key} `, C.key, true, bg),
-        s(name, on ? C.text : C.dim, on, bg),
+        s(` ${name}`, on ? C.text : C.dim, on, bg),
         s(` ${n} `, on ? C.accent : C.faint, on, bg),
       ];
       labels.push(...cell, s("  "));
@@ -428,9 +420,8 @@ function App({ library }: { library: Book[] }) {
 
   const titleLine = (w: number) => {
     const title = [
-      // The logo: a pilcrow with sound waves fading out. `m` cycles candidates.
-      s(" ¶", LOGO_RUST, true),
-      ...[...MARKS[mark]!].map((ch, i) => s(ch, WAVE[i] ?? C.faint, true)),
+      // The logo: a pilcrow and a sound wave.
+      s(" ¶)", LOGO_RUST, true),
       s(" "),
       s("Prosodio Transcribe", C.text, true),
     ];
@@ -813,7 +804,7 @@ function App({ library }: { library: Book[] }) {
           border
           borderStyle="rounded"
           borderColor={active ? C.green : C.faint}
-          title={` ¶${MARKS[mark]} Prosodio Transcribe · ${status} `}
+          title={` ¶) Prosodio Transcribe · ${status} `}
           titleColor={C.accent}
         >
           {active ? (
