@@ -25,7 +25,11 @@ export async function runTui(): Promise<void> {
     (root) => root.name === "private",
   );
   if (!roots) throw new Error("Private audiobook root is not configured");
-  const storage = createStorage(config);
+  const storage = createStorage({
+    cacheDir: config.cacheDir,
+    workDir: config.workDir,
+    protectedRoots: [roots.corporaDir, roots.transcriptionsDir],
+  });
   const queue = createQueueController(readCatalog(roots), {
     preflight: () => checkBookRunner(roots.transcriptionsDir),
     runBook: createBookRunner(),
@@ -50,12 +54,23 @@ export async function runTui(): Promise<void> {
   let storageTask: Promise<void> | undefined;
   let cleanupScopes: StorageScopes | undefined;
   let hadActiveJobs = false;
-  const visibleBooks = (catalog: Catalog) =>
-    libraryView === "untranscribed"
-      ? untranscribedBooks(catalog, { search, requireEbook, sort })
-      : catalog.books.filter((book) =>
-          libraryView === "processed" ? book.processed : book.outputConflict,
-        );
+  let cachedCatalog: Catalog | undefined;
+  let cachedViewKey = "";
+  let cachedBooks: Catalog["books"] = [];
+  const visibleBooks = (catalog: Catalog) => {
+    const viewKey = JSON.stringify([libraryView, search, requireEbook, sort]);
+    if (catalog === cachedCatalog && viewKey === cachedViewKey)
+      return cachedBooks;
+    cachedBooks =
+      libraryView === "untranscribed"
+        ? untranscribedBooks(catalog, { search, requireEbook, sort })
+        : catalog.books.filter((book) =>
+            libraryView === "processed" ? book.processed : book.outputConflict,
+          );
+    cachedCatalog = catalog;
+    cachedViewKey = viewKey;
+    return cachedBooks;
+  };
 
   async function readStorage() {
     try {

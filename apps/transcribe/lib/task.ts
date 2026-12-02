@@ -173,22 +173,6 @@ export async function executeTask(
   }
 }
 
-// A cancellable copy can stop partway through a multi-GB WAV.
-async function copyArtifact(
-  source: string,
-  destination: string,
-  signal?: AbortSignal,
-) {
-  if (signal) {
-    signal.throwIfAborted();
-    await pipeline(createReadStream(source), createWriteStream(destination), {
-      signal,
-    });
-  } else {
-    await Bun.write(destination, Bun.file(source));
-  }
-}
-
 async function executeToWav(
   task: ToWavTask,
   reporter: ProgressReporter,
@@ -235,15 +219,7 @@ async function executeToWav(
     monitor,
   };
 
-  const result = await runTask(config, signal);
-  if (result.code !== 0) {
-    throw Object.assign(
-      new Error(`ffmpeg failed with exit code ${result.code}`),
-      {
-        logPath: config.stderrLogPath,
-      },
-    );
-  }
+  await runTask(config, signal);
 
   // Cache the result (if enabled)
   if (task.cache) {
@@ -313,15 +289,7 @@ async function executeTranscribe(
     monitor,
   };
 
-  const result = await runTask(config, signal);
-  if (result.code !== 0) {
-    throw Object.assign(
-      new Error(`whisper-cli failed with exit code ${result.code}`),
-      {
-        logPath: config.stderrLogPath,
-      },
-    );
-  }
+  await runTask(config, signal);
 
   // Read raw whisper output and rewrite as typed VttTranscription
   const elapsedMs = Date.now() - start;
@@ -361,6 +329,22 @@ async function executeTranscribe(
   // Returned TranscribeTask, as well as vtt file (and cache), will
   // unconditionally have the durationSec field.
   return { ...task, elapsedMs, durationSec };
+}
+
+// A cancellable copy can stop partway through a multi-GB WAV.
+async function copyArtifact(
+  source: string,
+  destination: string,
+  signal?: AbortSignal,
+) {
+  if (signal) {
+    signal.throwIfAborted();
+    await pipeline(createReadStream(source), createWriteStream(destination), {
+      signal,
+    });
+  } else {
+    await Bun.write(destination, Bun.file(source));
+  }
 }
 
 // ============================================================================
@@ -413,7 +397,7 @@ export async function runTask(
       monitor.onEvent({ type: "error", error });
       stdoutLog.end();
       stderrLog.end();
-      reject(error);
+      reject(Object.assign(error, { logPath: config.stderrLogPath }));
     });
 
     proc.on("close", (code, killedBy) => {
@@ -439,8 +423,14 @@ export async function runTask(
       const finish = () => {
         pending--;
         if (pending === 0) {
-          if (signal?.aborted || closeError) {
-            reject(signal?.aborted ? signal.reason : closeError);
+          if (signal?.aborted) {
+            reject(signal.reason);
+            return;
+          }
+          if (closeError) {
+            reject(
+              Object.assign(closeError, { logPath: config.stderrLogPath }),
+            );
             return;
           }
           resolve(result);

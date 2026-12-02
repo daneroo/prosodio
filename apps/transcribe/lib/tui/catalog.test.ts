@@ -63,6 +63,11 @@ test("catalog discovers coverless M4Bs and lists ebook matches newest first", ()
     expect(untranscribedBooks(catalog, { search: "SERIES missing" })).toEqual(
       [],
     );
+    expect(
+      untranscribedBooks(catalog, { search: "series /[Ff]irst[.]m4b$" }).map(
+        (book) => book.basename,
+      ),
+    ).toEqual(["First"]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

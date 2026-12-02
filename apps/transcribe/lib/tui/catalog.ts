@@ -1,7 +1,7 @@
 import type { RootSet } from "@prosodio/config";
 import { normalizeBasename } from "@prosodio/corpus";
 import { parseVttProvenance } from "@prosodio/vtt";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { basename, extname, join, relative, resolve } from "node:path";
 
 export interface CatalogBook {
@@ -101,7 +101,7 @@ export function readTranscriptDetails(
     const stats = statSync(path, { throwIfNoEntry: false });
     if (!stats?.isFile()) return undefined;
     details = { sizeBytes: stats.size };
-    const provenance = parseVttProvenance(readFileSync(path, "utf8"));
+    const provenance = parseVttProvenance(readVttHeader(path));
     if (!provenance) return details;
     const { durationSec, generated, elapsedMs } = provenance;
     if (
@@ -144,12 +144,19 @@ export function untranscribedBooks(
   catalog: Catalog,
   { search = "", requireEbook = true, sort = "newest" }: CatalogFilter = {},
 ): CatalogBook[] {
-  const terms = search.toLowerCase().split(/\s+/u).filter(Boolean);
-  const books = catalog.books.filter((book) => {
-    if (!isEligible(book, requireEbook)) return false;
-    const path = book.audioPath.toLowerCase();
-    return terms.every((term) => path.includes(term));
-  });
+  let books = catalog.books.filter((book) => isEligible(book, requireEbook));
+  for (const term of search.split(/\s+/u).filter(Boolean)) {
+    if (!books.length) break;
+    // The series script uses case-insensitive basic regular expressions.
+    const result = Bun.spawnSync(["grep", "-iz", "-e", term], {
+      stdin: Buffer.from(books.map((book) => book.audioPath).join("\0") + "\0"),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (result.exitCode !== 0) return [];
+    const matches = new Set(result.stdout.toString().split("\0"));
+    books = books.filter((book) => matches.has(book.audioPath));
+  }
   if (sort === "filename") {
     books.sort(
       (a, b) =>
@@ -163,4 +170,22 @@ export function untranscribedBooks(
 // Treat case and canonical Unicode variants as collisions on all volumes.
 function outputKey(name: string): string {
   return name.normalize("NFC").toLowerCase();
+}
+
+function readVttHeader(path: string): string {
+  const fd = openSync(path, "r");
+  const chunk = Buffer.alloc(4096);
+  const decoder = new TextDecoder();
+  let header = "";
+  try {
+    for (;;) {
+      const count = readSync(fd, chunk, 0, chunk.length, null);
+      if (!count) return header + decoder.decode();
+      header += decoder.decode(chunk.subarray(0, count), { stream: true });
+      // The file-level provenance is the second VTT block.
+      if (header.split(/\n\s*\n/u, 3).length === 3) return header;
+    }
+  } finally {
+    closeSync(fd);
+  }
 }
