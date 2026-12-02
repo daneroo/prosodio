@@ -24,6 +24,7 @@ import {
 } from "./data.ts";
 
 // ── palette ──────────────────────────────────────────────────────────────
+const C_ACCENT = "#7aa2f7";
 const C = {
   text: "#c0caf5",
   dim: "#6b7089",
@@ -99,6 +100,9 @@ interface Failed {
   work: string | null;
 }
 
+// Wave candidates after the pilcrow; which ones render depends on the font.
+const MARKS = [")))", "∿∿", "≋", "~~", "⌇", "))"];
+const WAVE = [C_ACCENT, "#5a73b8", "#3d4b78"];
 const VIEWS: View[] = ["untranscribed", "queue", "failed"];
 const SORTS: Sort[] = ["newest", "oldest", "a-z", "z-a"];
 const FAKE_WAV_SEC = 3;
@@ -107,6 +111,7 @@ const FAKE_TRANSCRIBE_SEC = 18;
 function App({ library }: { library: Book[] }) {
   const renderer = useRenderer();
   const { width, height } = useTerminalDimensions();
+  const [mark, setMark] = useState(0);
   const [variant, setVariant] = useState<"A" | "B" | "C">("A");
   const [view, setView] = useState<View>("untranscribed");
   const [books, setBooks] = useState(library);
@@ -285,6 +290,7 @@ function App({ library }: { library: Book[] }) {
       setSel((x) => ({ ...x, untranscribed: 0 }));
       return;
     }
+    if (ch === "m") return setMark((x) => (x + 1) % MARKS.length);
     if (ch === "v")
       return setVariant((v) => (v === "A" ? "B" : v === "B" ? "C" : "A"));
     if (key.name === "tab")
@@ -421,11 +427,9 @@ function App({ library }: { library: Book[] }) {
 
   const titleLine = (w: number) => {
     const title = [
-      // The logo: a pilcrow with sound waves fading out.
+      // The logo: a pilcrow with sound waves fading out. `m` cycles candidates.
       s(" ¶", C.accent, true),
-      s(")", C.accent, true),
-      s(")", "#5a73b8", true),
-      s(")", "#3d4b78", true),
+      ...[...MARKS[mark]!].map((ch, i) => s(ch, WAVE[i] ?? C.faint, true)),
       s(" "),
       s("Prosodio Transcribe", C.text, true),
     ];
@@ -808,7 +812,7 @@ function App({ library }: { library: Book[] }) {
           border
           borderStyle="rounded"
           borderColor={active ? C.green : C.faint}
-          title={` ¶))) Prosodio Transcribe · ${status} `}
+          title={` ¶${MARKS[mark]} Prosodio Transcribe · ${status} `}
           titleColor={C.accent}
         >
           {active ? (
