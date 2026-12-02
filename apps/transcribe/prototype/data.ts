@@ -16,12 +16,37 @@ export interface Book {
   hasEbook: boolean;
 }
 
-export function loadUntranscribed(): Book[] {
+export interface LibraryCounts {
+  m4b: number;
+  epub: number;
+  vtt: number;
+}
+
+export function loadLibrary(): { books: Book[]; counts: LibraryCounts } {
   const root = resolveRoots(REPO_ROOT, process.env).find(
     (r) => r.name === "private",
   )!;
-  return scanRoot(root)
-    .books.filter((b) => !b.hasVtt)
+  const all = scanRoot(root).books;
+  const counts = {
+    m4b: all.length,
+    epub: all.filter((b) => b.epubMatch === "exact" || b.epubMatch === "near")
+      .length,
+    vtt: all.filter((b) => b.hasVtt).length,
+  };
+  return { books: toBooks(all, root.corporaDir), counts };
+}
+
+export function loadUntranscribed(): Book[] {
+  return loadLibrary().books;
+}
+
+function toBooks(
+  all: ReturnType<typeof scanRoot>["books"],
+  corporaDir: string,
+): Book[] {
+  const root = { corporaDir };
+  return all
+    .filter((b) => !b.hasVtt)
     .map((b) => ({
       name: b.basename,
       path: join(root.corporaDir, b.m4bRelPath),

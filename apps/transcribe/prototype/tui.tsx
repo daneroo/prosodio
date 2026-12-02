@@ -13,11 +13,12 @@ import {
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   type Book,
+  type LibraryCounts,
+  loadLibrary,
   gib,
   hm,
   hms,
   isoDate,
-  loadUntranscribed,
   probeDuration,
   readStorage,
   shortenName,
@@ -153,7 +154,13 @@ const FAKE_WAV_SEC = 3;
 const FAKE_TRANSCRIBE_SEC = 18;
 const FAKE_FAIL_PROBABILITY = 0.5;
 
-function App({ library }: { library: Book[] }) {
+function App({
+  library,
+  counts = { m4b: 0, epub: 0, vtt: 0 },
+}: {
+  library: Book[];
+  counts?: LibraryCounts;
+}) {
   const renderer = useRenderer();
   const { width, height } = useTerminalDimensions();
   const [variant, setVariant] = useState<"A" | "B" | "C">("A");
@@ -928,7 +935,7 @@ function App({ library }: { library: Book[] }) {
   const inner = width - 2;
   const runRows = height >= 18 ? 2 : 1;
   const filterH = view === "untranscribed" ? 1 : 0;
-  const listH = height - 3 - 2 - filterH - 1 - (2 + runRows) - 1;
+  const listH = height - 4 - 2 - filterH - 1 - (2 + runRows) - 1;
   const runColor =
     status === "running" ? C.green : status === "stopping" ? C.yellow : C.faint;
   const logo = [
@@ -936,23 +943,39 @@ function App({ library }: { library: Book[] }) {
     s("Prosodio Transcribe ", C.text, true),
   ];
   const k = (key: string) => s(key, C.key, true);
-  const settings: Seg[] = [
-    s(" cache ", C.dim),
+  const label = (t: string) => s(` ${t.padEnd(6)}`, C.dim, true);
+  const n = (v: number) => s(v.toLocaleString("en-US"), C.text, true);
+  const booksLine: Seg[] = [
+    label("Books"),
+    s("m4b ", C.dim),
+    n(counts.m4b),
+    s("  ·  epub ", C.dim),
+    n(counts.epub),
+    s("  ·  vtt ", C.dim),
+    n(counts.vtt + done),
+    s("  ·  untranscribed with ebook ", C.dim),
+    n(books.filter((b) => b.hasEbook).length),
+  ];
+  const booksShort: Seg[] = booksLine.slice(0, 6);
+  const cleanLine: Seg[] = [
+    label("Clean"),
+    s("cache ", C.dim),
     s(`${storage.cache.count} files ${gib(storage.cache.bytes)}`),
-    s("  work ", C.dim),
+    s("  ·  work ", C.dim),
     s(`${storage.work.count} runs ${gib(storage.work.bytes)}`),
-    s("  "),
+    s("   "),
     k("X"),
-    s(" clean", C.dim),
-    s("     "),
+    s(" clean now", C.dim),
+    s("   "),
     k("T"),
     s(" auto-clean ", C.dim),
     s(autoClean ? "on" : "off", autoClean ? C.green : C.yellow, true),
   ];
-  const settingsShort: Seg[] = [
-    s(` ${gib(storage.cache.bytes)} · ${gib(storage.work.bytes)} `),
+  const cleanShort: Seg[] = [
+    label("Clean"),
+    s(`${gib(storage.cache.bytes)} · ${gib(storage.work.bytes)}  `),
     k("X"),
-    s(" clean ", C.dim),
+    s(" clean  ", C.dim),
     k("T"),
     s(" auto ", C.dim),
     s(autoClean ? "on" : "off", autoClean ? C.green : C.yellow, true),
@@ -1010,7 +1033,11 @@ function App({ library }: { library: Book[] }) {
       <Panel width={width} color={C.faint} title={logo}>
         <Line
           width={inner}
-          segs={segLen(settings) <= inner ? settings : settingsShort}
+          segs={segLen(booksLine) <= inner ? booksLine : booksShort}
+        />
+        <Line
+          width={inner}
+          segs={segLen(cleanLine) <= inner ? cleanLine : cleanShort}
         />
       </Panel>
       <Panel
@@ -1043,10 +1070,10 @@ function App({ library }: { library: Book[] }) {
 export { App };
 
 if (import.meta.main) {
-  const library = loadUntranscribed();
+  const { books: library, counts } = loadLibrary();
   const renderer = await createCliRenderer({
     exitOnCtrlC: false,
     screenMode: "alternate-screen",
   });
-  createRoot(renderer).render(<App library={library} />);
+  createRoot(renderer).render(<App library={library} counts={counts} />);
 }
