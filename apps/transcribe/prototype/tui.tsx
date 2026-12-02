@@ -24,7 +24,6 @@ import {
 } from "./data.ts";
 
 // ── palette ──────────────────────────────────────────────────────────────
-const C_ACCENT = "#7aa2f7";
 const C = {
   text: "#c0caf5",
   dim: "#6b7089",
@@ -102,7 +101,9 @@ interface Failed {
 
 // Wave candidates after the pilcrow; which ones render depends on the font.
 const MARKS = [")))", "∿∿", "≋", "~~", "⌇", "))"];
-const WAVE = [C_ACCENT, "#5a73b8", "#3d4b78"];
+// "rust on midnight" logo color: oklch(0.67 0.13 52) in packages/logo/colors.ts.
+const LOGO_RUST = "#d37c43";
+const WAVE = [LOGO_RUST, LOGO_RUST, LOGO_RUST];
 const VIEWS: View[] = ["untranscribed", "queue", "failed"];
 const SORTS: Sort[] = ["newest", "oldest", "a-z", "z-a"];
 const FAKE_WAV_SEC = 3;
@@ -428,7 +429,7 @@ function App({ library }: { library: Book[] }) {
   const titleLine = (w: number) => {
     const title = [
       // The logo: a pilcrow with sound waves fading out. `m` cycles candidates.
-      s(" ¶", C.accent, true),
+      s(" ¶", LOGO_RUST, true),
       ...[...MARKS[mark]!].map((ch, i) => s(ch, WAVE[i] ?? C.faint, true)),
       s(" "),
       s("Prosodio Transcribe", C.text, true),
