@@ -1,11 +1,18 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProgressSink } from "../progress.ts";
 import { untranscribedBooks, type CatalogBook } from "./catalog.ts";
 import { renderView } from "./view.ts";
 import { createQueueController } from "./queue-controller.ts";
+import { createStorage } from "./storage.ts";
 
 function book(name: string, overrides: Partial<CatalogBook> = {}): CatalogBook {
   return {
@@ -514,4 +521,181 @@ test("force exit interrupts every active job and waits for them to finish", asyn
     waiting: [books[2]],
     catalog: { books: books.map(() => ({ processed: false })) },
   });
+});
+
+for (const outcome of ["success", "failure"]) {
+  test(`dispatch waits for confirmed cleanup to settle on ${outcome}`, async () => {
+    const ready = book("Ready");
+    const cleaning = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const queue = createQueueController(
+      { books: [ready] },
+      {
+        runBook: async () => started.resolve(),
+        storage: {
+          clean: () => cleaning.promise,
+          cleanRun: async () => {},
+        },
+      },
+    );
+
+    const cleanup = queue.cleanStorage({ cache: true, work: true });
+    queue.enqueue(ready.audioPath);
+    queue.start();
+    expect(queue.snapshot()).toMatchObject({
+      cleaning: true,
+      active: [],
+      waiting: [ready],
+    });
+    if (outcome === "success") cleaning.resolve();
+    else cleaning.reject(new Error("Permission denied"));
+    expect(await cleanup).toBe(outcome === "success");
+    expect(queue.snapshot().cleaning).toBe(false);
+    queue.start();
+    await started.promise;
+  });
+}
+
+test("active jobs prevent cleanup and failed log removal preserves failure history", async () => {
+  const root = mkdtempSync(join(tmpdir(), "prosodio-failed-work-"));
+  try {
+    const workDir = join(root, "work");
+    const runDir = join(workDir, "failed");
+    mkdirSync(runDir, { recursive: true });
+    const logPath = join(runDir, "stderr.log");
+    writeFileSync(logPath, "bad audio");
+    const damaged = book("Damaged");
+    const attempt = Promise.withResolvers<void>();
+    const queue = createQueueController(
+      { books: [damaged] },
+      {
+        runBook: () => attempt.promise,
+        storage: createStorage({ workDir, cacheDir: join(root, "cache") }),
+      },
+    );
+    queue.enqueue(damaged.audioPath);
+    queue.start();
+    expect(await queue.cleanStorage({ cache: true, work: true })).toBe(false);
+    attempt.reject(Object.assign(new Error("Invalid audio"), { logPath }));
+    await attempt.promise.catch(() => {});
+    expect(existsSync(logPath)).toBe(true);
+
+    await queue.cleanStorage({ cache: true, work: false });
+    expect(queue.snapshot().failures[0]?.logRemoved).toBeFalsy();
+    expect(await queue.cleanStorage({ cache: false, work: true })).toBe(true);
+    expect(existsSync(logPath)).toBe(false);
+    expect(queue.snapshot().failures).toMatchObject([
+      { error: "Invalid audio", logPath, logRemoved: true },
+    ]);
+    expect(queue.canRetry(0)).toBe(true);
+    const screen = renderView({
+      books: [],
+      conflictCount: 0,
+      libraryView: "untranscribed",
+      showFailures: true,
+      canRetry: true,
+      selected: 0,
+      waitingSelected: 0,
+      focus: "library",
+      search: "",
+      requireEbook: true,
+      sort: "newest",
+      eligibleCount: 0,
+      queue: queue.snapshot(),
+      message: "",
+      rows: 24,
+      columns: 80,
+    });
+    expect(screen).toContain("Log removed");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("Home offers cleanup and confirmation shows the selected scope and usage", () => {
+  const queue = createQueueController(
+    { books: [] },
+    { runBook: async () => {} },
+  );
+  const view = {
+    books: [],
+    conflictCount: 0,
+    libraryView: "untranscribed",
+    showFailures: false,
+    canRetry: false,
+    selected: 0,
+    waitingSelected: 0,
+    focus: "library",
+    search: "",
+    requireEbook: true,
+    sort: "newest",
+    eligibleCount: 0,
+    queue: queue.snapshot(),
+    message: "",
+    rows: 24,
+    columns: 80,
+    storage: { cache: { count: 2, bytes: 80 }, work: { count: 1, bytes: 172 } },
+  } as const;
+  const home = renderView(view);
+  expect(home).toContain("X Clean all");
+  expect(home).toContain("Cache  2 files · 80 B");
+  expect(home).toContain("Work  1 run · 172 B");
+  expect(home).toContain("Auto-clean [On]");
+  const confirmation = renderView({
+    ...view,
+    cleanupScopes: { cache: true, work: false },
+  });
+  expect(confirmation).toContain("[x] C Cache  2 files · 80 B");
+  expect(confirmation).toContain("[ ] W Work  1 run · 172 B");
+  expect(confirmation).toContain("Enter Clean selected");
+});
+
+test("successful Work is cleaned by default, can be kept, and cleanup errors preserve Processed", async () => {
+  const root = mkdtempSync(join(tmpdir(), "prosodio-successful-work-"));
+  try {
+    const workDir = join(root, "work");
+    mkdirSync(workDir);
+    const books = ["Cleaned", "Kept", "CleanupError"].map((name) =>
+      book(name, { transcriptPath: join(root, name + ".vtt") }),
+    );
+    const queue = createQueueController(
+      { books },
+      {
+        storage: createStorage({ workDir, cacheDir: join(root, "cache") }),
+        async runBook(book) {
+          const runWorkDir = join(workDir, book.basename);
+          if (book.basename === "CleanupError") writeFileSync(runWorkDir, "");
+          else {
+            mkdirSync(runWorkDir);
+            writeFileSync(join(runWorkDir, "stdout.log"), "complete");
+          }
+          writeFileSync(book.transcriptPath, "WEBVTT\n");
+          return { runWorkDir };
+        },
+      },
+    );
+    async function runNext(name: string) {
+      queue.enqueue(join("/books", name + ".m4b"));
+      queue.start();
+      await Bun.sleep(0);
+      while (queue.snapshot().active.length) await Bun.sleep(1);
+      expect(
+        queue.snapshot().catalog.books.find((book) => book.basename === name)
+          ?.processed,
+      ).toBe(true);
+    }
+
+    expect(queue.snapshot().autoClean).toBe(true);
+    await runNext("Cleaned");
+    expect(existsSync(join(workDir, "Cleaned"))).toBe(false);
+    queue.toggleAutoClean();
+    await runNext("Kept");
+    expect(existsSync(join(workDir, "Kept", "stdout.log"))).toBe(true);
+    queue.toggleAutoClean();
+    await runNext("CleanupError");
+    expect(queue.snapshot().cleanupError).toContain("CleanupError");
+    expect(queue.snapshot().failures).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

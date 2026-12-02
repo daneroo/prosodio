@@ -80,6 +80,7 @@ export function createRunWorkDir({
 export interface RunResult {
   tasks: Task[];
   outputPath: string;
+  runWorkDir?: string;
   vttResult?: ParseResult<VttComposition>;
 }
 
@@ -115,6 +116,7 @@ export async function runWhisper(
     ? createNullProgressReporter()
     : createReporter(runConfig);
   const result = await runWhisperPipeline(runConfig, reporter, deps);
+  if (!runConfig.dryRun) result.runWorkDir = runConfig.runWorkDir;
 
   if (existsSync(result.outputPath)) {
     const content = await Bun.file(result.outputPath).text();

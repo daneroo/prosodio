@@ -33,7 +33,7 @@ export function createBookRunner(
     onProgress: ProgressSink,
     signal?: AbortSignal,
   ) => {
-    await run(
+    return run(
       {
         ...transcriptionDefaults,
         input: book.audioPath,

@@ -1,6 +1,7 @@
 import { secondsToVttTime } from "@prosodio/vtt";
 import type { CatalogBook } from "./catalog.ts";
 import type { QueueSnapshot } from "./queue-controller.ts";
+import type { StoragePreview, StorageScopes } from "./storage.ts";
 
 interface ViewSnapshot {
   books: readonly CatalogBook[];
@@ -19,6 +20,9 @@ interface ViewSnapshot {
   message: string;
   rows: number;
   columns: number;
+  storage?: StoragePreview;
+  storageBusy?: boolean;
+  cleanupScopes?: StorageScopes;
 }
 
 const graphemes = new Intl.Segmenter();
@@ -34,6 +38,42 @@ export function renderView(view: ViewSnapshot): string {
     showFailures,
   } = view;
   const showConflicts = libraryView === "conflicts";
+  const storage = view.storage;
+  const cache = storage
+    ? `Cache  ${storage.cache.count} ${storage.cache.count === 1 ? "file" : "files"} · ${sizeLabel(storage.cache.bytes)}`
+    : "Cache  —";
+  const work = storage
+    ? `Work  ${storage.work.count} ${storage.work.count === 1 ? "run" : "runs"} · ${sizeLabel(storage.work.bytes)}`
+    : "Work  —";
+  const screen = (lines: string[]) =>
+    lines.map((line) => fit(line, view.columns)).join("\r\n");
+  if (view.cleanupScopes) {
+    const { cache: cleanCache, work: cleanWork } = view.cleanupScopes;
+    return screen(
+      [
+        "Clean all · Select storage",
+        `[${cleanCache ? "x" : " "}] C ${cache}`,
+        `[${cleanWork ? "x" : " "}] W ${work}`,
+        view.message,
+        view.storageBusy
+          ? "Reading storage… · Esc Cancel"
+          : storage && (cleanCache || cleanWork)
+            ? "Enter Clean selected · Esc Cancel"
+            : "Esc Cancel",
+      ].slice(0, view.rows),
+    );
+  }
+  const storageLines =
+    storage || view.storageBusy !== undefined
+      ? [
+          `${cache}  ·  ${work}  ·  T Auto-clean [${queue.autoClean ? "On" : "Off"}]`,
+        ]
+      : [];
+  const title = queue.cleaning
+    ? "Prosodio Transcribe  ·  Cleaning storage…"
+    : storageLines.length && !queue.active.length && focus !== "search"
+      ? "Prosodio Transcribe  ·  X Clean all"
+      : "Prosodio Transcribe";
   const showProcessed = libraryView === "processed";
   const failedLabel = `Failed (${queue.failures.length})`;
   const status = {
@@ -44,7 +84,7 @@ export function renderView(view: ViewSnapshot): string {
   const control =
     queue.status === "running"
       ? "S Stop queue"
-      : queue.status === "stopped" && queue.waiting.length
+      : queue.status === "stopped" && queue.waiting.length && !queue.cleaning
         ? "S Start queue"
         : "";
   const queueHeader = [
@@ -105,36 +145,42 @@ export function renderView(view: ViewSnapshot): string {
   };
   const footer = [
     ...keys[focus],
-    !activeLines.length && focus !== "search" ? "Q Quit" : "",
+    !activeLines.length && !queue.cleaning && focus !== "search"
+      ? "Q Quit"
+      : "",
   ]
     .filter(Boolean)
     .join("  ·  ");
 
-  if (view.rows < 8 + activeLines.length) {
-    return [
-      "Prosodio Transcribe",
-      "Enlarge the terminal to browse",
-      queueHeader,
-      ...activeLines,
-      ...(view.message ? [view.message] : []),
-      ...(activeLines.length ? [] : ["Q Quit"]),
-    ]
-      .slice(-view.rows)
-      .map((line) => fit(line, view.columns))
-      .join("\r\n");
+  const fixedRows = 6 + storageLines.length;
+  if (view.rows < fixedRows + 2 + activeLines.length) {
+    return screen(
+      [
+        title,
+        ...storageLines,
+        "Enlarge the terminal to browse",
+        queueHeader,
+        ...activeLines,
+        ...(view.message ? [view.message] : []),
+        ...(activeLines.length || queue.cleaning ? [] : ["Q Quit"]),
+      ].slice(-view.rows),
+    );
   }
 
   // Keep the selected library row visible even with two active jobs.
   const queueRows = Math.min(
     4,
     Math.floor(view.rows / 5),
-    view.rows - activeLines.length - 7,
+    view.rows - activeLines.length - fixedRows - 1,
   );
-  const libraryRows = view.rows - queueRows - activeLines.length - 6;
+  const libraryRows = view.rows - queueRows - activeLines.length - fixedRows;
   const failure = showFailures ? queue.failures[selected] : undefined;
-  const logLines = failure?.logPath
-    ? wrap(`Log  ${failure.logPath}`, view.columns, libraryRows - 1)
-    : [];
+  const log = failure?.logRemoved
+    ? "Log removed"
+    : failure?.logPath
+      ? `Log  ${failure.logPath}`
+      : "";
+  const logLines = wrap(log, view.columns, libraryRows - 1);
   const listRows = libraryRows - logLines.length;
   const start = Math.max(0, selected - listRows + 1);
   const labels = showFailures
@@ -184,8 +230,9 @@ export function renderView(view: ViewSnapshot): string {
   const pad = (lines: string[], count: number) =>
     Array.from({ length: count }, (_, index) => lines[index] ?? "");
 
-  return [
-    "Prosodio Transcribe",
+  return screen([
+    title,
+    ...storageLines,
     libraryHeader,
     filters,
     ...pad(libraryLines, listRows),
@@ -195,9 +242,18 @@ export function renderView(view: ViewSnapshot): string {
     ...pad(waitingLines, queueRows),
     view.message,
     footer,
-  ]
-    .map((line) => fit(line, view.columns))
-    .join("\r\n");
+  ]);
+}
+
+function sizeLabel(bytes: number): string {
+  for (const [label, unit] of [
+    ["GiB", 2 ** 30],
+    ["MiB", 2 ** 20],
+    ["KiB", 2 ** 10],
+  ] as const) {
+    if (bytes >= unit) return `${(bytes / unit).toFixed(1)} ${label}`;
+  }
+  return `${bytes} B`;
 }
 
 function processedLabel(book: CatalogBook, columns: number): string {

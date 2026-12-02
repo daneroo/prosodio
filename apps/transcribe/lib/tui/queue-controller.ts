@@ -1,4 +1,6 @@
+import { existsSync } from "node:fs";
 import type { BookProgress, ProgressSink } from "../progress.ts";
+import type { createStorage, StorageScopes } from "./storage.ts";
 import {
   isEligible,
   readTranscriptDetails,
@@ -15,6 +17,7 @@ interface BookFailure {
   book: CatalogBook;
   error: string;
   logPath?: string;
+  logRemoved?: boolean;
 }
 
 export interface QueueSnapshot {
@@ -24,6 +27,9 @@ export interface QueueSnapshot {
   active: readonly ActiveBook[];
   failures: readonly BookFailure[];
   error?: string;
+  cleaning: boolean;
+  autoClean: boolean;
+  cleanupError?: string;
 }
 
 interface QueueOptions {
@@ -33,7 +39,8 @@ interface QueueOptions {
     book: CatalogBook,
     report: ProgressSink,
     signal: AbortSignal,
-  ): Promise<void>;
+  ): Promise<void | { runWorkDir?: string }>;
+  storage?: Pick<ReturnType<typeof createStorage>, "clean" | "cleanRun">;
   onChange?(): void;
 }
 
@@ -46,6 +53,13 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
   const failures: BookFailure[] = [];
   let status: QueueSnapshot["status"] = "stopped";
   let error: string | undefined;
+  let cleaning = false;
+  let autoClean = true;
+  let cleanupError: string | undefined;
+
+  function describe(cause: unknown) {
+    return cause instanceof Error ? cause.message : String(cause);
+  }
 
   let batch:
     | {
@@ -56,7 +70,7 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
 
   async function run(book: CatalogBook, signal: AbortSignal) {
     try {
-      await options.runBook(
+      const result = await options.runBook(
         book,
         (progress) => {
           active.set(book.audioPath, { book, progress });
@@ -71,11 +85,18 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
         transcript: readTranscriptDetails(book.transcriptPath),
       });
       catalog = { books: [...booksByPath.values()] };
+      if (autoClean && result?.runWorkDir && options.storage) {
+        try {
+          await options.storage.cleanRun(result.runWorkDir);
+        } catch (cause) {
+          cleanupError = `Could not clean Work for ${book.basename}: ${describe(cause)}`;
+        }
+      }
     } catch (cause) {
       if (signal.aborted) return;
       failures.push({
         book,
-        error: cause instanceof Error ? cause.message : String(cause),
+        error: describe(cause),
         logPath:
           cause instanceof Error &&
           "logPath" in cause &&
@@ -92,6 +113,7 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
   function dispatch() {
     while (
       batch &&
+      !cleaning &&
       status === "running" &&
       active.size < (options.slots ?? 1)
     ) {
@@ -158,6 +180,9 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
         active: [...active.values()],
         failures: [...failures],
         error,
+        cleaning,
+        autoClean,
+        cleanupError,
       };
     },
     enqueue,
@@ -197,7 +222,7 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
       if (waiting.delete(audioPath)) options.onChange?.();
     },
     start() {
-      if (status !== "stopped" || !waiting.size) return;
+      if (cleaning || status !== "stopped" || !waiting.size) return;
       error = undefined;
       batch = {
         abort: new AbortController(),
@@ -205,6 +230,44 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
       };
       status = "running";
       dispatch();
+    },
+    toggleAutoClean() {
+      autoClean = !autoClean;
+      options.onChange?.();
+    },
+    async cleanStorage(scopes: StorageScopes) {
+      if (
+        !options.storage ||
+        active.size ||
+        cleaning ||
+        !(scopes.cache || scopes.work)
+      ) {
+        return false;
+      }
+      cleaning = true;
+      cleanupError = undefined;
+      const logs = scopes.work
+        ? failures.flatMap(({ logPath }) =>
+            logPath && existsSync(logPath) ? [logPath] : [],
+          )
+        : [];
+      options.onChange?.();
+      try {
+        await options.storage.clean(scopes);
+        return true;
+      } catch (cause) {
+        cleanupError = `Storage cleanup failed: ${describe(cause)}`;
+        return false;
+      } finally {
+        const removed = new Set(logs.filter((path) => !existsSync(path)));
+        for (const [index, failure] of failures.entries()) {
+          if (failure.logPath && removed.has(failure.logPath)) {
+            failures[index] = { ...failure, logRemoved: true };
+          }
+        }
+        cleaning = false;
+        options.onChange?.();
+      }
     },
     stop,
     async cancelActive() {

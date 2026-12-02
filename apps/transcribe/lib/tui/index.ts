@@ -1,11 +1,16 @@
 import { resolveRoots } from "@prosodio/config";
 import { env, stdin, stdout } from "node:process";
 import { emitKeypressEvents, type Key } from "node:readline";
-import { REPO_ROOT } from "../config.ts";
+import { config, REPO_ROOT } from "../config.ts";
 import { readCatalog, untranscribedBooks, type Catalog } from "./catalog.ts";
 import { createQueueController } from "./queue-controller.ts";
 import { checkBookRunner, createBookRunner } from "./book-runner.ts";
 import { renderView } from "./view.ts";
+import {
+  createStorage,
+  type StoragePreview,
+  type StorageScopes,
+} from "./storage.ts";
 
 const enterScreen = "\x1b[?1049h\x1b[?25l";
 const leaveScreen = "\x1b[?25h\x1b[?1049l";
@@ -20,10 +25,12 @@ export async function runTui(): Promise<void> {
     (root) => root.name === "private",
   );
   if (!roots) throw new Error("Private audiobook root is not configured");
+  const storage = createStorage(config);
   const queue = createQueueController(readCatalog(roots), {
     preflight: () => checkBookRunner(roots.transcriptionsDir),
     runBook: createBookRunner(),
-    onChange: draw,
+    storage,
+    onChange: onQueueChange,
   });
 
   let libraryView: "untranscribed" | "processed" | "conflicts" =
@@ -38,12 +45,51 @@ export async function runTui(): Promise<void> {
   let message = "";
   let interruptArmed = false;
   let exiting = false;
+  let storagePreview: StoragePreview | undefined;
+  let storageError: string | undefined;
+  let storageTask: Promise<void> | undefined;
+  let cleanupScopes: StorageScopes | undefined;
+  let hadActiveJobs = false;
   const visibleBooks = (catalog: Catalog) =>
     libraryView === "untranscribed"
       ? untranscribedBooks(catalog, { search, requireEbook, sort })
       : catalog.books.filter((book) =>
           libraryView === "processed" ? book.processed : book.outputConflict,
         );
+
+  async function readStorage() {
+    try {
+      storagePreview = await storage.preview();
+      storageError = undefined;
+    } catch (cause) {
+      storagePreview = undefined;
+      storageError = `Could not read storage usage: ${cause instanceof Error ? cause.message : String(cause)}`;
+    }
+  }
+
+  function trackStorage(task: Promise<void>) {
+    storageTask = task.finally(() => {
+      storageTask = undefined;
+      if (!exiting) draw();
+    });
+  }
+
+  function onQueueChange() {
+    const active = queue.snapshot().active.length > 0;
+    if (hadActiveJobs && !active && !storageTask && !exiting) {
+      trackStorage(readStorage());
+    }
+    hadActiveJobs = active;
+    if (!exiting) draw();
+  }
+
+  await readStorage();
+  if (
+    storagePreview &&
+    (storagePreview.cache.count || storagePreview.work.count)
+  ) {
+    message = "Temporary storage is available to clean";
+  }
 
   function draw() {
     const snapshot = queue.snapshot();
@@ -81,9 +127,14 @@ export async function runTui(): Promise<void> {
           queue: snapshot,
           message: interruptArmed
             ? "Press Ctrl+C again to interrupt and exit"
-            : (snapshot.error ?? message),
+            : [snapshot.cleanupError, snapshot.error, storageError, message]
+                .filter(Boolean)
+                .join(" · "),
           rows: stdout.rows || 24,
           columns: stdout.columns || 80,
+          storage: storagePreview,
+          storageBusy: !!storageTask,
+          cleanupScopes,
         }),
     );
   }
@@ -101,6 +152,7 @@ export async function runTui(): Promise<void> {
       try {
         message = "";
         const snapshot = queue.snapshot();
+        if (snapshot.cleaning) return;
         if (
           (key.ctrl && key.name === "c") ||
           (focus !== "search" && key.name === "q")
@@ -117,6 +169,28 @@ export async function runTui(): Promise<void> {
           }
           return;
         }
+        if (cleanupScopes) {
+          if (key.name === "escape") cleanupScopes = undefined;
+          else if (key.name === "c") cleanupScopes.cache = !cleanupScopes.cache;
+          else if (key.name === "w") cleanupScopes.work = !cleanupScopes.work;
+          else if (
+            key.name === "return" &&
+            !storageTask &&
+            storagePreview &&
+            (cleanupScopes.cache || cleanupScopes.work)
+          ) {
+            const scopes = cleanupScopes;
+            cleanupScopes = undefined;
+            trackStorage(
+              queue.cleanStorage(scopes).then(async (cleaned) => {
+                if (cleaned) message = "Selected storage cleaned";
+                await readStorage();
+              }),
+            );
+          }
+          draw();
+          return;
+        }
         if (focus === "search") {
           if (key.name === "return" || key.name === "escape") {
             focus = "library";
@@ -127,6 +201,20 @@ export async function runTui(): Promise<void> {
           }
           selected = 0;
           draw();
+          return;
+        }
+        if (key.name === "x") {
+          if (snapshot.active.length) {
+            message = "Clean all when active jobs finish";
+          } else {
+            cleanupScopes = { cache: true, work: true };
+            if (!storageTask) trackStorage(readStorage());
+          }
+          draw();
+          return;
+        }
+        if (key.name === "t") {
+          queue.toggleAutoClean();
           return;
         }
         if (key.name === "tab") {
@@ -258,8 +346,10 @@ export async function runTui(): Promise<void> {
     draw();
     stdin.resume();
   }).finally(async () => {
+    exiting = true;
     try {
       await queue.cancelActive();
+      await storageTask;
     } finally {
       runCleanup?.();
     }
