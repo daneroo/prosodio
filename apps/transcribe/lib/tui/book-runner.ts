@@ -31,6 +31,7 @@ export function createBookRunner(
   return async (
     book: Pick<CatalogBook, "audioPath" | "transcriptPath">,
     onProgress: ProgressSink,
+    signal?: AbortSignal,
   ) => {
     await run(
       {
@@ -45,7 +46,7 @@ export function createBookRunner(
         dryRun: false,
         quiet: true,
       },
-      { onProgress },
+      { onProgress, signal },
     );
   };
 }

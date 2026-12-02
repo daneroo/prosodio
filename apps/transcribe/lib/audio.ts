@@ -10,6 +10,7 @@
 export async function getAudioFileDuration(
   audioFile: string,
   stderrLogPath?: string,
+  signal?: AbortSignal,
 ): Promise<number> {
   // ffprobe command parameters:
   // -v error           : Only show errors, no other output
@@ -19,6 +20,7 @@ export async function getAudioFileDuration(
   // default=          : Default format settings
   // noprint_wrappers=1: Don't print section headers
   // nokey=1           : Don't print key names
+  signal?.throwIfAborted();
   const proc = Bun.spawn(
     [
       "ffprobe",
@@ -37,8 +39,13 @@ export async function getAudioFileDuration(
     },
   );
 
+  const interrupt = () => proc.kill("SIGKILL");
+  signal?.addEventListener("abort", interrupt, { once: true });
   try {
     const exitCode = await proc.exited;
+    signal?.throwIfAborted();
+    if (proc.signalCode)
+      throw new Error(`ffprobe interrupted by ${proc.signalCode}`);
     if (exitCode !== 0) {
       throw Object.assign(new Error(`Could not get duration of ${audioFile}`), {
         logPath: stderrLogPath,
@@ -47,8 +54,10 @@ export async function getAudioFileDuration(
     const output = await new Response(proc.stdout).text();
     return parseFloat(output.trim());
   } catch (error) {
-    if (stderrLogPath) throw error;
+    if (stderrLogPath || signal?.aborted || proc.signalCode) throw error;
     console.warn(`Could not get duration of ${audioFile}`);
     return -1;
+  } finally {
+    signal?.removeEventListener("abort", interrupt);
   }
 }

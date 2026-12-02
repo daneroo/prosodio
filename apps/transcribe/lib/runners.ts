@@ -85,6 +85,7 @@ export interface RunResult {
 
 /** Dependencies that can be injected for testing */
 export interface RunDeps {
+  signal?: AbortSignal;
   /** The caller owns the terminal. Send structured updates and isolate child I/O. */
   onProgress?: ProgressSink;
   getAudioDurationSec?: (path: string) => Promise<number>;
@@ -97,6 +98,7 @@ export async function runWhisper(
   config: RunConfig,
   deps?: RunDeps,
 ): Promise<RunResult> {
+  deps?.signal?.throwIfAborted();
   let runConfig = config;
   if (!config.dryRun) {
     const runWorkDir = await createUniqueRunWorkDir(config.runWorkDir);
@@ -173,6 +175,8 @@ async function runWhisperPipeline(
 ): Promise<RunResult> {
   // injected audio duration getter for mocking : else real audio file duration
   const report = deps?.onProgress;
+  const signal = deps?.signal;
+  signal?.throwIfAborted();
   report?.({ phase: "Probing" });
   const getAudioDurationSec =
     deps?.getAudioDurationSec ??
@@ -180,9 +184,11 @@ async function runWhisperPipeline(
       getAudioFileDuration(
         path,
         report ? `${config.runWorkDir}/ffprobe.stderr.log` : undefined,
+        signal,
       ));
   // audio duration of the input
   const audioDurationSec = await getAudioDurationSec(config.input);
+  signal?.throwIfAborted();
   // Transcription duration: explicit limit if set, else full audio.
   const transcriptionDurationSec =
     config.durationSec > 0 ? config.durationSec : audioDurationSec;
@@ -275,6 +281,7 @@ async function runWhisperPipeline(
         segment: segmentIndex + 1,
         segments: wavSegs.length,
       } as const;
+      signal?.throwIfAborted();
       report?.(progress);
       result.tasks[i] = await executeTask(
         task,
@@ -285,15 +292,18 @@ async function runWhisperPipeline(
               onPercent: (percent) => report({ ...progress, percent }),
             }
           : undefined,
+        signal,
       );
     }
   }
 
   // Stitch VTTs: read each segment, call @prosodio/vtt stitcher, write output
   if (!config.dryRun) {
+    signal?.throwIfAborted();
     report?.({ phase: "Publishing" });
     const transcriptions: VttTranscription[] = [];
     for (let i = 0; i < wavSegs.length; i++) {
+      signal?.throwIfAborted();
       const vttPath = `${config.runWorkDir}/${nameForSeg(i)}.vtt`;
       const content = await Bun.file(vttPath).text();
       const { value } = parseTranscription(content);
@@ -317,7 +327,7 @@ async function runWhisperPipeline(
         plannedSegmentDurationSec: segDurationSec,
       },
     );
-    await writeVttComposition(result.outputPath, composition);
+    await writeVttComposition(result.outputPath, composition, signal);
   }
 
   return result;

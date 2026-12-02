@@ -130,3 +130,110 @@ test("the runner reports segment progress from split child output and keeps the 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+for (const stage of ["probe", "convert", "whisper", "probe-wav"]) {
+  test(`interrupting ${stage} reaps its child, keeps Work and holds later stages`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "prosodio-interrupt-"));
+    let pid: number | undefined;
+    let runner: ReturnType<typeof startRunner> | undefined;
+    function startRunner() {
+      return Bun.spawn(
+        [
+          process.execPath,
+          "-e",
+          `
+        import { createBookRunner } from "./book-runner.ts";
+        import { runWhisper } from "../runners.ts";
+        const root = process.argv[1];
+        const abort = new AbortController();
+        process.stdin.once("data", () => {
+          abort.abort(new Error("interrupted"));
+          process.stdin.pause();
+        });
+        const run = createBookRunner(root + "/work", (config, deps) =>
+          runWhisper({ ...config, cache: false }, deps));
+        await run({ audioPath: root + "/Book.m4b", transcriptPath: root + "/Book.vtt" }, () => {}, abort.signal);
+      `,
+          root,
+        ],
+        {
+          cwd: import.meta.dir,
+          env: { ...process.env, PATH: root + ":" + process.env.PATH },
+          stdin: "pipe",
+          stderr: "pipe",
+        },
+      );
+    }
+    try {
+      const scripts = {
+        ffprobe:
+          'for input do :; done\ncase "$input" in *.wav) stage=probe-wav;; *) stage=probe;; esac',
+        ffmpeg: "stage=convert",
+        "whisper-cli": "stage=whisper",
+      };
+      for (const [tool, setup] of Object.entries(scripts)) {
+        await writeFile(
+          join(root, tool),
+          `#!/bin/sh
+${setup}
+dir=$(dirname "$0")
+echo "$stage" >> "$dir/stages"
+if [ "$stage" = "${stage}" ]; then
+  echo $$ > "$dir/pid.tmp"
+  mv "$dir/pid.tmp" "$dir/pid"
+  exec sleep 30
+fi
+case "$stage" in
+  probe*) echo 10;;
+  convert) for output do :; done; touch "$output";;
+  whisper) while [ "$1" != "--output-file" ]; do shift; done; echo WEBVTT > "$2.vtt";;
+esac
+`,
+          { mode: 0o755 },
+        );
+      }
+      const transcriptPath = join(root, "Book.vtt");
+      await writeFile(transcriptPath, "previous transcript");
+      runner = startRunner();
+      const pidFile = Bun.file(join(root, "pid"));
+      for (let i = 0; i < 200 && !(await pidFile.exists()); i++)
+        await Bun.sleep(10);
+      pid = Number(await readFile(join(root, "pid"), "utf8"));
+      expect(pid).toBeGreaterThan(0);
+      process.kill(pid, 0);
+      runner.stdin.write("abort");
+      runner.stdin.end();
+      // If cancellation regresses, fail promptly and reap the fixture in finally.
+      expect(
+        await Promise.race([
+          runner.exited,
+          Bun.sleep(1500).then(() => "still running"),
+        ]),
+      ).toBe(1);
+      expect(await new Response(runner.stderr).text()).toContain(
+        "error: interrupted",
+      );
+      expect(() => process.kill(pid!, 0)).toThrow();
+      pid = undefined;
+      const stages = ["probe", "convert", "whisper", "probe-wav"];
+      expect(
+        (await readFile(join(root, "stages"), "utf8")).trim().split("\n"),
+      ).toEqual(stages.slice(0, stages.indexOf(stage) + 1));
+      expect(await readFile(transcriptPath, "utf8")).toBe(
+        "previous transcript",
+      );
+      expect(await readdir(join(root, "work"))).toHaveLength(1);
+    } finally {
+      if (pid) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          /* already exited */
+        }
+      }
+      runner?.kill();
+      await runner?.exited;
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+}

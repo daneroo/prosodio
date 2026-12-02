@@ -24,7 +24,11 @@ export interface QueueSnapshot {
 interface QueueOptions {
   slots?: 1 | 2;
   preflight?(): string | undefined;
-  runBook(book: CatalogBook, report: ProgressSink): Promise<void>;
+  runBook(
+    book: CatalogBook,
+    report: ProgressSink,
+    signal: AbortSignal,
+  ): Promise<void>;
   onChange?(): void;
 }
 
@@ -38,16 +42,28 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
   let status: QueueSnapshot["status"] = "stopped";
   let error: string | undefined;
 
-  async function run(book: CatalogBook) {
+  let batch:
+    | {
+        abort: AbortController;
+        drained: ReturnType<typeof Promise.withResolvers<void>>;
+      }
+    | undefined;
+
+  async function run(book: CatalogBook, signal: AbortSignal) {
     try {
-      await options.runBook(book, (progress) => {
-        active.set(book.audioPath, { book, progress });
-        options.onChange?.();
-      });
+      await options.runBook(
+        book,
+        (progress) => {
+          active.set(book.audioPath, { book, progress });
+          options.onChange?.();
+        },
+        signal,
+      );
       // The runner resolves only after publishing the final VTT.
       booksByPath.set(book.audioPath, { ...book, processed: true });
       catalog = { books: [...booksByPath.values()] };
     } catch (cause) {
+      if (signal.aborted) return;
       failures.push({
         book,
         error: cause instanceof Error ? cause.message : String(cause),
@@ -65,7 +81,11 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
   }
 
   function dispatch() {
-    while (status === "running" && active.size < (options.slots ?? 1)) {
+    while (
+      batch &&
+      status === "running" &&
+      active.size < (options.slots ?? 1)
+    ) {
       const book = waiting.values().next().value;
       if (!book) break;
       const reason = options.preflight?.();
@@ -76,9 +96,13 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
       }
       waiting.delete(book.audioPath);
       active.set(book.audioPath, { book, progress: { phase: "Probing" } });
-      void run(book);
+      void run(book, batch.abort.signal);
     }
-    if (!active.size) status = "stopped";
+    if (!active.size) {
+      status = "stopped";
+      batch?.drained.resolve();
+      batch = undefined;
+    }
     options.onChange?.();
   }
 
@@ -166,9 +190,19 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
     start() {
       if (status !== "stopped" || !waiting.size) return;
       error = undefined;
+      batch = {
+        abort: new AbortController(),
+        drained: Promise.withResolvers<void>(),
+      };
       status = "running";
       dispatch();
     },
     stop,
+    async cancelActive() {
+      stop();
+      const current = batch;
+      current?.abort.abort(new Error("Transcription interrupted"));
+      await current?.drained.promise;
+    },
   };
 }

@@ -31,7 +31,9 @@
  */
 
 import { spawn } from "node:child_process";
-import { createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
+import { publishFile } from "./publication.ts";
 import { basename } from "node:path";
 import { createInterface } from "node:readline";
 import { type ProgressReporter } from "./progress.ts";
@@ -160,12 +162,30 @@ export async function executeTask(
   task: Task,
   reporter: ProgressReporter,
   progress?: TaskProgress,
+  signal?: AbortSignal,
 ): Promise<Task> {
+  signal?.throwIfAborted();
   switch (task.kind) {
     case "to-wav":
-      return executeToWav(task, reporter, progress);
+      return executeToWav(task, reporter, progress, signal);
     case "transcribe":
-      return executeTranscribe(task, reporter, progress);
+      return executeTranscribe(task, reporter, progress, signal);
+  }
+}
+
+// A cancellable copy can stop partway through a multi-GB WAV.
+async function copyArtifact(
+  source: string,
+  destination: string,
+  signal?: AbortSignal,
+) {
+  if (signal) {
+    signal.throwIfAborted();
+    await pipeline(createReadStream(source), createWriteStream(destination), {
+      signal,
+    });
+  } else {
+    await Bun.write(destination, Bun.file(source));
   }
 }
 
@@ -173,6 +193,7 @@ async function executeToWav(
   task: ToWavTask,
   reporter: ProgressReporter,
   progress?: TaskProgress,
+  signal?: AbortSignal,
 ): Promise<ToWavTask> {
   const start = Date.now();
 
@@ -180,7 +201,7 @@ async function executeToWav(
   if (task.cache) {
     const cacheFile = Bun.file(task.cachePath);
     if (await cacheFile.exists()) {
-      await Bun.write(task.outputPath, cacheFile);
+      await copyArtifact(task.cachePath, task.outputPath, signal);
       return { ...task, elapsedMs: Date.now() - start };
     }
   }
@@ -214,7 +235,7 @@ async function executeToWav(
     monitor,
   };
 
-  const result = await runTask(config);
+  const result = await runTask(config, signal);
   if (result.code !== 0) {
     throw Object.assign(
       new Error(`ffmpeg failed with exit code ${result.code}`),
@@ -226,7 +247,11 @@ async function executeToWav(
 
   // Cache the result (if enabled)
   if (task.cache) {
-    await Bun.write(task.cachePath, Bun.file(task.outputPath));
+    await publishFile(
+      task.cachePath,
+      (temporary) => copyArtifact(task.outputPath, temporary, signal),
+      signal,
+    );
   }
 
   return { ...task, elapsedMs: Date.now() - start };
@@ -236,6 +261,7 @@ async function executeTranscribe(
   task: TranscribeTask,
   reporter: ProgressReporter,
   progress?: TaskProgress,
+  signal?: AbortSignal,
 ): Promise<TranscribeTask> {
   const start = Date.now();
 
@@ -287,7 +313,7 @@ async function executeTranscribe(
     monitor,
   };
 
-  const result = await runTask(config);
+  const result = await runTask(config, signal);
   if (result.code !== 0) {
     throw Object.assign(
       new Error(`whisper-cli failed with exit code ${result.code}`),
@@ -310,6 +336,7 @@ async function executeTranscribe(
       : await getAudioFileDuration(
           task.wavPath,
           progress ? `${task.outputPrefix}-ffprobe.stderr.log` : undefined,
+          signal,
         );
   const provenance: ProvenanceTranscription = {
     input: basename(task.wavPath),
@@ -324,7 +351,11 @@ async function executeTranscribe(
 
   // Cache the result (if enabled) — provenance is now baked in
   if (task.cache) {
-    await Bun.write(task.cachePath, Bun.file(task.vttPath));
+    await publishFile(
+      task.cachePath,
+      (temporary) => copyArtifact(task.vttPath, temporary, signal),
+      signal,
+    );
   }
 
   // Returned TranscribeTask, as well as vtt file (and cache), will
@@ -342,7 +373,11 @@ async function executeTranscribe(
  * All lines from both stdout and stderr are emitted as "line" events.
  * The monitor decides which lines to act on based on event.stream and its own regex.
  */
-export function runTask(config: TaskConfig): Promise<RunTaskResult> {
+export async function runTask(
+  config: TaskConfig,
+  signal?: AbortSignal,
+): Promise<RunTaskResult> {
+  signal?.throwIfAborted();
   const start = Date.now();
   const monitor = config.monitor;
 
@@ -357,6 +392,9 @@ export function runTask(config: TaskConfig): Promise<RunTaskResult> {
     const proc = spawn(config.command, config.args, {
       stdio: [config.stdin ?? "inherit", "pipe", "pipe"],
     });
+
+    const interrupt = () => proc.kill("SIGKILL");
+    signal?.addEventListener("abort", interrupt, { once: true });
 
     // readline handles CR progress, split UTF-8 chunks and the final unterminated line.
     for (const stream of ["stdout", "stderr"] as const) {
@@ -378,12 +416,13 @@ export function runTask(config: TaskConfig): Promise<RunTaskResult> {
       reject(error);
     });
 
-    proc.on("close", (code: number | null) => {
+    proc.on("close", (code, killedBy) => {
+      signal?.removeEventListener("abort", interrupt);
       const elapsedMs = Date.now() - start;
-      const result: RunTaskResult = { code: code ?? 0, elapsedMs };
-      monitor.onEvent({ type: "done", result });
-      const closeError =
-        code === 0 || code === null
+      const result: RunTaskResult = { code: code ?? -1, elapsedMs };
+      const closeError = killedBy
+        ? new Error(`${config.command} interrupted by ${killedBy}`)
+        : code === 0
           ? undefined
           : new Error(
               `Task "${config.label}" failed with exit code ${code}: ${config.command} ${config.args.join(
@@ -391,13 +430,17 @@ export function runTask(config: TaskConfig): Promise<RunTaskResult> {
               )}`,
             );
 
+      if (killedBy && closeError)
+        monitor.onEvent({ type: "error", error: closeError });
+      else monitor.onEvent({ type: "done", result });
+
       // Wait for write streams to finish
       let pending = 2;
       const finish = () => {
         pending--;
         if (pending === 0) {
-          if (closeError) {
-            reject(closeError);
+          if (signal?.aborted || closeError) {
+            reject(signal?.aborted ? signal.reason : closeError);
             return;
           }
           resolve(result);

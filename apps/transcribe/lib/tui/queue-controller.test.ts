@@ -441,3 +441,42 @@ test("the Failed view shows the selected book, error, log, and Retry availabilit
   queue.retry(0);
   expect(screen()).not.toContain("Enter Retry");
 });
+
+test("force exit interrupts every active job and waits for them to finish", async () => {
+  const books = [book("First"), book("Second"), book("Waiting")];
+  const signals: AbortSignal[] = [];
+  const children = books.slice(0, 2).map(() => Promise.withResolvers<void>());
+  const queue = createQueueController(
+    { books },
+    {
+      slots: 2,
+      async runBook(_, __, signal) {
+        const child = children[signals.length]!;
+        signals.push(signal);
+        await child.promise;
+        signal.throwIfAborted();
+      },
+    },
+  );
+  queue.enqueueAll(books.map((item) => item.audioPath));
+  queue.start();
+  queue.stop();
+  expect(signals.map((signal) => signal.aborted)).toEqual([false, false]);
+
+  let exited = false;
+  const exit = queue.cancelActive().then(() => {
+    exited = true;
+  });
+  expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
+  children[0]!.resolve();
+  await children[0]!.promise;
+  expect(exited).toBe(false);
+  children[1]!.resolve();
+  await exit;
+  expect(queue.snapshot()).toMatchObject({
+    status: "stopped",
+    active: [],
+    waiting: [books[2]],
+    catalog: { books: books.map(() => ({ processed: false })) },
+  });
+});

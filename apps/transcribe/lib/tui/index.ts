@@ -35,6 +35,8 @@ export async function runTui(): Promise<void> {
   let requireEbook = true;
   let sort: "newest" | "filename" = "newest";
   let message = "";
+  let interruptArmed = false;
+  let exiting = false;
   const visibleBooks = (catalog: Catalog) =>
     showConflicts
       ? catalog.books.filter((book) => book.outputConflict)
@@ -42,6 +44,7 @@ export async function runTui(): Promise<void> {
 
   function draw() {
     const snapshot = queue.snapshot();
+    if (!snapshot.active.length) interruptArmed = false;
     const books = visibleBooks(snapshot.catalog);
     const count = showFailures ? snapshot.failures.length : books.length;
     selected = Math.min(selected, Math.max(0, count - 1));
@@ -72,7 +75,9 @@ export async function runTui(): Promise<void> {
                 requireEbook,
               ),
           queue: snapshot,
-          message: snapshot.error ?? message,
+          message: interruptArmed
+            ? "Press Ctrl+C again to interrupt and exit"
+            : (snapshot.error ?? message),
           rows: stdout.rows || 24,
           columns: stdout.columns || 80,
         }),
@@ -82,7 +87,13 @@ export async function runTui(): Promise<void> {
   const wasRaw = stdin.isRaw;
   let runCleanup: (() => void) | undefined;
   await new Promise<void>((resolve, reject) => {
+    function exit() {
+      exiting = true;
+      resolve();
+    }
+
     function onKey(text: string | undefined, key: Key) {
+      if (exiting) return;
       try {
         message = "";
         const snapshot = queue.snapshot();
@@ -90,9 +101,13 @@ export async function runTui(): Promise<void> {
           (key.ctrl && key.name === "c") ||
           (focus !== "search" && key.name === "q")
         ) {
-          if (!snapshot.active.length) resolve();
-          else {
-            if (key.ctrl) queue.stop();
+          if (!snapshot.active.length || (key.ctrl && interruptArmed)) {
+            exit();
+          } else if (key.ctrl) {
+            interruptArmed = true;
+            queue.stop();
+            draw();
+          } else {
             message = "Quit when active work finishes";
             draw();
           }
@@ -207,7 +222,7 @@ export async function runTui(): Promise<void> {
     function cleanup() {
       stdout.off("resize", onResize);
       stdin.off("keypress", onKey);
-      stdin.off("end", resolve);
+      stdin.off("end", exit);
       stdin.pause();
       stdin.setRawMode(wasRaw);
       stdout.write(leaveScreen);
@@ -218,10 +233,16 @@ export async function runTui(): Promise<void> {
     emitKeypressEvents(stdin);
     stdin.setRawMode(true);
     stdin.on("keypress", onKey);
-    stdin.once("end", resolve);
+    stdin.once("end", exit);
     stdout.on("resize", onResize);
     stdout.write(enterScreen);
     draw();
     stdin.resume();
-  }).finally(() => runCleanup?.());
+  }).finally(async () => {
+    try {
+      await queue.cancelActive();
+    } finally {
+      runCleanup?.();
+    }
+  });
 }
