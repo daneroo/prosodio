@@ -106,6 +106,27 @@ test("runTask - non-zero exit fails fast", async () => {
   expect(doneEvents[0]!.result?.code).toBe(7);
 });
 
+test("runTask - children cannot read the terminal", async () => {
+  const lines: string[] = [];
+  const config: TaskConfig = {
+    label: "stdin",
+    command: "sh",
+    args: ["-c", 'if read x; then echo "read:$x"; else echo eof; fi'],
+    stdoutLogPath: join(WORK_DIR, "stdin_test.stdout.log"),
+    stderrLogPath: join(WORK_DIR, "stdin_test.stderr.log"),
+    monitor: {
+      onEvent(event: TaskEvent) {
+        if (event.type === "line" && event.stream === "stdout")
+          lines.push(event.line!);
+      },
+    },
+  };
+
+  await runTask(config);
+
+  expect(lines).toEqual(["eof"]);
+}, 2000);
+
 // Cleanup artifacts
 afterAll(() => {
   if (existsSync(WORK_DIR)) {
