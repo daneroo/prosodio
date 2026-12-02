@@ -184,6 +184,8 @@ async function executeToWav(
     command: "ffmpeg",
     args: [
       "-y",
+      // ffmpeg reads keys like q from stdin and exits 0 with partial output.
+      "-nostdin",
       "-hide_banner",
       "-loglevel",
       "info",
@@ -331,7 +333,8 @@ export function runTask(config: TaskConfig): Promise<RunTaskResult> {
 
   return new Promise((resolve, reject) => {
     const proc = spawn(config.command, config.args, {
-      stdio: ["inherit", "pipe", "pipe"],
+      // Children must never read the terminal; output is captured below.
+      stdio: ["ignore", "pipe", "pipe"],
     }) as ChildProcess;
 
     // Emit all non-empty lines as events
