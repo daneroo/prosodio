@@ -421,7 +421,12 @@ function App({ library }: { library: Book[] }) {
 
   const titleLine = (w: number) => {
     const title = [
-      s(" ¶ ", C.accent, true),
+      // The logo: a pilcrow with sound waves fading out.
+      s(" ¶", C.accent, true),
+      s(")", C.accent, true),
+      s(")", "#5a73b8", true),
+      s(")", "#3d4b78", true),
+      s(" "),
       s("Prosodio Transcribe", C.text, true),
     ];
     // Full summary, else sizes only, else nothing.
@@ -803,7 +808,7 @@ function App({ library }: { library: Book[] }) {
           border
           borderStyle="rounded"
           borderColor={active ? C.green : C.faint}
-          title={` ¶ Prosodio Transcribe · ${status} `}
+          title={` ¶))) Prosodio Transcribe · ${status} `}
           titleColor={C.accent}
         >
           {active ? (
