@@ -1,8 +1,8 @@
 /**
- * Local player (local mode): Bookplayer's own audio. Owns the audio element, keyboard
- * control (via useAudioTransport) and the bottom bar (the audio control panel,
- * PlayerDock), and feeds the audio position into the shared PlayerView, which
- * owns the transcript panel.
+ * Local player (local mode): Bookplayer's own audio. Owns the audio element,
+ * Space play/pause (via useAudioTransport) and the bottom bar (the audio
+ * control panel, PlayerDock), and feeds the audio position and skip into the
+ * shared PlayerView, which owns the transcript panel and the arrow keys.
  */
 import { PlayerDock } from "#/components/PlayerDock";
 import { PlayerView } from "#/components/PlayerView";
@@ -17,6 +17,7 @@ export function LocalPlayer({ book }: { book: BookRow }) {
       book={book}
       audioPosition={audio.currentTime}
       onSeek={audio.seek}
+      onSkip={audio.skip}
       bottomBar={
         <>
           <audio

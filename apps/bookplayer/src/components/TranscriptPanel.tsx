@@ -310,6 +310,14 @@ function AlignmentView({
   onWordClick: (tokenSeq: number) => void;
 }) {
   const rows = useMemo(() => buildAlignmentRows(prepared), [prepared]);
+  // Rows and words are interactive only when the player rules give a click
+  // something to do (follow mode: nothing).
+  const clickable = !resolveGesture({
+    gesture: "word-click",
+    mode: playerModeFor(canSeek),
+    view: "alignment",
+    wordMatched: true,
+  }).every((effect) => effect.kind === "nothing");
   const anchorRow = useMemo(
     () => anchorRowIndex(rows, anchorCueIndex(cues, activeCue, audioPosition)),
     [rows, cues, activeCue, audioPosition],
@@ -328,8 +336,8 @@ function AlignmentView({
             isActive={row.cueIndex === activeCue}
             activeTokenSeq={activeTokenSeq}
             canSeek={canSeek}
-            onCueClick={onCueClick}
-            onWordClick={onWordClick}
+            onCueClick={clickable ? onCueClick : undefined}
+            onWordClick={clickable ? onWordClick : undefined}
           />
         )
       }
@@ -460,8 +468,9 @@ function CueRow({
   isActive: boolean;
   activeTokenSeq: number;
   canSeek: boolean;
-  onCueClick: (cueIndex: number) => void;
-  onWordClick: (tokenSeq: number) => void;
+  /** Absent: clicks do nothing, so the row and its words are static text. */
+  onCueClick: ((cueIndex: number) => void) | undefined;
+  onWordClick: ((tokenSeq: number) => void) | undefined;
 }) {
   const startSec = prepared.artifact.vtt.cues.startSec[cueIndex] ?? 0;
   const segments = useMemo(
@@ -470,14 +479,8 @@ function CueRow({
   );
   const hasTokens = (prepared.cueTokenCount[cueIndex] ?? 0) > 0;
 
-  return (
-    <button
-      type="button"
-      onClick={() => onCueClick(cueIndex)}
-      className={`block w-full rounded px-2 py-0.5 text-left text-xs transition-colors ${
-        isActive ? "bg-cue-active-bg" : "hover:bg-row-hover-bg"
-      }`}
-    >
+  const content = (
+    <>
       <span className="mr-1.5 text-[10px] tabular-nums text-cue-time">
         {formatDuration(startSec)}
       </span>
@@ -495,6 +498,20 @@ function CueRow({
         const seq = segment.tokenSeq;
         const matched = (prepared.epubSeq[seq] ?? -1) >= 0;
         const isActiveToken = isActive && seq === activeTokenSeq;
+        const colour = isActiveToken
+          ? "rounded-sm bg-word-active-bg text-word-active-text"
+          : matched
+            ? isActive
+              ? "text-cue-active-text"
+              : "text-cue-text"
+            : "text-word-unmatched";
+        if (!onWordClick) {
+          return (
+            <span key={segment.key} className={colour}>
+              {segment.text}
+            </span>
+          );
+        }
         return (
           // One gesture per word (symmetric with the reader's dblclick
           // reverse-sync); what it does per player mode is decided by the
@@ -504,15 +521,7 @@ function CueRow({
           // interactive semantics.
           <span
             key={segment.key}
-            className={`cursor-pointer ${
-              isActiveToken
-                ? "rounded-sm bg-word-active-bg text-word-active-text"
-                : matched
-                  ? isActive
-                    ? "text-cue-active-text"
-                    : "text-cue-text"
-                  : "text-word-unmatched"
-            }`}
+            className={`cursor-pointer ${colour}`}
             onClick={(event) => {
               event.stopPropagation();
               onWordClick(seq);
@@ -529,6 +538,28 @@ function CueRow({
           </span>
         );
       })}
+    </>
+  );
+  if (!onCueClick) {
+    return (
+      <div
+        className={`block w-full rounded px-2 py-0.5 text-left text-xs ${
+          isActive ? "bg-cue-active-bg" : ""
+        }`}
+      >
+        {content}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onCueClick(cueIndex)}
+      className={`block w-full rounded px-2 py-0.5 text-left text-xs transition-colors ${
+        isActive ? "bg-cue-active-bg" : "hover:bg-row-hover-bg"
+      }`}
+    >
+      {content}
     </button>
   );
 }

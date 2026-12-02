@@ -22,21 +22,43 @@ import {
   diagnoseRangeFromDomPath,
   normalizeText,
 } from "@prosodio/align/browser";
-import type { Book, Contents, NavItem, Rendition } from "epubjs";
+import type { Book, Contents, Rendition } from "epubjs";
 
+import {
+  NO_EBOOK_CHAPTERS,
+  detachedSectionLoader,
+  displayTarget,
+  loadEbookChapters,
+  targetExists,
+} from "#/lib/ebook-chapter-adapter";
+import type {
+  DisplayedLocation,
+  EbookChapterSet,
+  RenderedPage,
+} from "#/lib/ebook-chapter-adapter";
+import { NO_CHAPTER_SNAPSHOT } from "#/lib/ebook-chapters";
+import type {
+  EbookChapterId,
+  EbookChapterSnapshot,
+} from "#/lib/ebook-chapters";
 import { neutralizeScripts } from "#/lib/epub-sanitize";
 import { createLatestWins } from "#/lib/latest-wins";
+import {
+  NO_TAP,
+  NO_WHEEL_STREAM,
+  isPinchZoomed,
+  resolveTouchEnd,
+  stepWheelSwipe,
+  wheelPixels,
+} from "#/lib/page-swipe";
+import type { PageDirection } from "#/lib/page-swipe";
+import { resolveTextLink } from "#/lib/text-link";
 import { markHighlight, setWordTrailCopyCount } from "#/lib/perf-meter-runtime";
 import { READER_THEME_ATTR, READER_THEME_KEY } from "#/lib/reader-theme";
 import {
   TRAIL_PERSISTENCE_KEY,
   parseStoredTrailPersistence,
 } from "#/lib/trail-persistence";
-
-export interface TocItem {
-  label: string;
-  href: string;
-}
 
 /** Three-state reading surface (plan T1, design §6 decision 1): `default` is
  * the book's own CSS with nothing injected; `light`/`dark` layer proven
@@ -95,10 +117,32 @@ export type LocateResult =
       details?: unknown;
     };
 
+/** Whether `‹` (back) and `›` (forward) have a page to turn to. */
+export interface PageTurns {
+  back: boolean;
+  forward: boolean;
+}
+
+export const NO_PAGE_TURNS: PageTurns = { back: false, forward: false };
+
 export interface ReaderController {
+  /** Whether a page turn that way has a page to go to, from the displayed
+   * page; false when the page is unknown. Asked at the press, before the
+   * turn is accepted. */
+  canTurnPage: (direction: -1 | 1) => boolean;
   prev: () => void;
   next: () => void;
+  /** Display a target as epub.js takes it (a link in the text). */
   goTo: (href: string) => void;
+  /** Land on an ebook chapter; nothing when it is broken or unknown. */
+  goToChapter: (id: EbookChapterId) => void;
+  /** Whether `«` (-1) or `»` (+1) has a destination from the displayed
+   * page: false when the page is unknown or a step is still landing. Asked
+   * at the press, before the step is accepted. */
+  canStepChapter: (direction: -1 | 1) => boolean;
+  /** `«` (-1) or `»` (+1) from the displayed page; nothing when
+   * `canStepChapter` says no. */
+  stepChapter: (direction: -1 | 1) => void;
   search: (query: string) => Promise<void>;
   gotoResult: (index: number) => void;
   clearSearch: () => void;
@@ -182,7 +226,14 @@ interface EpubReaderProps {
   bookId: string;
   epubUrl: string;
   onController: (controller: ReaderController | null) => void;
-  onToc: (items: Array<TocItem>) => void;
+  /** The open book's ebook chapters (TOC preorder) and the one on screen,
+   * always together: first once their anchors are checked, after the first
+   * display; then whenever the chapter on screen changes; empty when the
+   * reader closes. */
+  onChapterSnapshot: (snapshot: EbookChapterSnapshot) => void;
+  /** Whether `‹` and `›` have a page to go to: on every relocation, none
+   * while the page is unknown, none when the reader closes. */
+  onPageTurns?: (turns: PageTurns) => void;
   onSearchState: (state: SearchState) => void;
   onError: (message: string) => void;
   /** Reverse-sync gesture (plan S4): dblclick in the reader reports the
@@ -190,7 +241,7 @@ interface EpubReaderProps {
    * entirely (e.g. when the book has no alignment to map against). */
   onWordActivate?: (point: WordActivatePoint) => void;
   /** Fired once on init (with the localStorage-derived initial theme) and
-   * again on every `ReaderController.setTheme` call — mirrors how `onToc`
+   * again on every `ReaderController.setTheme` call — mirrors how `onChapterSnapshot`
    * reports state the toolbar needs to render (design §6 decision 5).
    * Optional: T1 wires the model, T2 wires the toolbar control that consumes
    * this. */
@@ -200,6 +251,20 @@ interface EpubReaderProps {
   onFontChange?: (name: FontName) => void;
   /** Same shape again, for the trail persistence in ms. */
   onTrailPersistenceChange?: (ms: number) => void;
+  /** A link in the book's text was clicked. epub.js no longer displays it:
+   * the reader reports its display target (for `ReaderController.goTo`), or
+   * null when its file or its anchor doesn't exist, and the player view
+   * decides. Links leaving the book (web, mail) stay with the browser. */
+  onTextLink?: (target: string | null) => void;
+  /** A key pressed while focus is inside the EPUB's frame, whose events
+   * never reach the host page's own listeners. */
+  onFrameKeyDown?: (event: KeyboardEvent) => void;
+  /** A mouse press or touch inside the EPUB's frame, which the host page's
+   * own listeners never see. */
+  onFramePointerDown?: () => void;
+  /** A sideways swipe over the ebook panel (one finger on a touchscreen, two
+   * on a trackpad) asks for one page turn; the player view decides. */
+  onSwipe?: (direction: PageDirection) => void;
 }
 
 /**
@@ -246,21 +311,11 @@ function resolveDblClickPoint(
   return null;
 }
 
-// Double-tap thresholds (plan T3): a second `touchend` within this window
-// and this close to the first counts as a double-tap. 350ms sits between
-// the ~300ms legacy tap-delay browsers used to use to disambiguate
-// double-tap-to-zoom (so genuine double-taps aren't missed) and long enough
-// to be a deliberate gesture, not two touches during a drag. 30px tolerates
-// a finger not landing on the exact same pixel twice, while still failing a
-// swipe/page-turn (epub.js paginated flow) or scroll, which move far more.
-const DOUBLE_TAP_MS = 350;
-const TAP_MOVE_PX = 30;
-
-function tapDistance(ax: number, ay: number, bx: number, by: number): number {
-  return Math.hypot(ax - bx, ay - by);
-}
-
 const MAX_RESULTS = 100;
+
+/** Longest a chapter step waits for epub.js to report its landing page
+ * once its display settled (epub.js reports a frame later). */
+const STEP_LANDING_MS = 1000;
 
 function cfiKey(bookId: string): string {
   return `bookplayer:${bookId}:cfi`;
@@ -417,34 +472,49 @@ export function EpubReader({
   bookId,
   epubUrl,
   onController,
-  onToc,
+  onChapterSnapshot,
+  onPageTurns,
   onSearchState,
   onError,
   onWordActivate,
   onThemeChange,
   onFontChange,
   onTrailPersistenceChange,
+  onTextLink,
+  onFrameKeyDown,
+  onFramePointerDown,
+  onSwipe,
 }: EpubReaderProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const callbacksRef = useRef({
     onController,
-    onToc,
+    onChapterSnapshot,
+    onPageTurns,
     onSearchState,
     onError,
     onWordActivate,
     onThemeChange,
     onFontChange,
     onTrailPersistenceChange,
+    onTextLink,
+    onFrameKeyDown,
+    onFramePointerDown,
+    onSwipe,
   });
   callbacksRef.current = {
     onController,
-    onToc,
+    onChapterSnapshot,
+    onPageTurns,
     onSearchState,
     onError,
     onWordActivate,
     onThemeChange,
     onFontChange,
     onTrailPersistenceChange,
+    onTextLink,
+    onFrameKeyDown,
+    onFramePointerDown,
+    onSwipe,
   };
   const bookIdRef = useRef(bookId);
   bookIdRef.current = bookId;
@@ -490,11 +560,57 @@ export function EpubReader({
     setWordTrailCopyCount(
       () => container.querySelectorAll(`g.${WORD_TRAIL_CLASS}`).length,
     );
-    // Highlight pills: re-shape whatever rects marks-pane (re)draws.
-    const pillObserver = new MutationObserver(() => padHighlights(container));
+    // Listeners each frame's document carries, keyed by that document, with
+    // the frame they hang on. epub.js's default manager clears its views
+    // without firing `hooks.unloaded`, so a frame is disposed once it leaves
+    // the container (seen by the observer below) and all are on close.
+    const frameListeners = new Map<
+      Document,
+      { frame: Element | null; dispose: () => void }
+    >();
+    const disposeFrame = (document: Document) => {
+      frameListeners.get(document)?.dispose();
+      frameListeners.delete(document);
+    };
+    const disposeDetachedFrames = () => {
+      for (const [document, { frame }] of frameListeners) {
+        if (!frame || !container.contains(frame)) disposeFrame(document);
+      }
+    };
+    // Highlight pills: re-shape whatever rects marks-pane (re)draws. The
+    // same mutations show a frame leaving.
+    const pillObserver = new MutationObserver(() => {
+      padHighlights(container);
+      disposeDetachedFrames();
+    });
     pillObserver.observe(container, { childList: true, subtree: true });
     // Accessor keeps control-flow narrowing honest across awaits/closures.
     const alive = () => !destroyed;
+    // Trackpad swipes: one wheel stream, whether it lands on the panel's
+    // margins (this container) or on the text (a frame document, whose
+    // events never reach this container), turns one page. Times come from
+    // this window's clock: a frame's event timeStamps count from its own
+    // load. Non-passive, since cancelling is the point: Chrome and Safari
+    // treat document-level wheel listeners as passive unless told otherwise.
+    let wheelStream = NO_WHEEL_STREAM;
+    const handleWheel = (event: WheelEvent) => {
+      const pagePx = container.clientWidth;
+      const step = stepWheelSwipe(wheelStream, {
+        timeMs: performance.now(),
+        dx: wheelPixels(event.deltaX, event.deltaMode, pagePx),
+        dy: wheelPixels(event.deltaY, event.deltaMode, pagePx),
+        ctrlKey: event.ctrlKey,
+      });
+      wheelStream = step.state;
+      if (step.cancel && event.cancelable) event.preventDefault();
+      if (step.turn !== null) callbacksRef.current.onSwipe?.(step.turn);
+    };
+    container.addEventListener("wheel", handleWheel, { passive: false });
+    // The viewport's scale at rest is not always 1 (iPad Safari reports
+    // 1.25), so pinch-zoom is judged against the smallest scale seen in this
+    // reader, whichever frame saw it: a frame replaced while zoomed in must
+    // not take the zoomed scale for rest.
+    let restingScale = Number.POSITIVE_INFINITY;
     let book: Book | null = null;
     let rendition: Rendition | null = null;
     let resizeObserver: ResizeObserver | null = null;
@@ -508,6 +624,132 @@ export function EpubReader({
     // later request owns the screen (e.g. a follow-mode transcript click
     // that then unlinks must not be pulled back by an older link locate).
     let latestLocate = 0;
+    // Order of link clicks in the text, numbered at the click. A click
+    // whose anchor check finishes after a newer click or a newer ebook
+    // navigation is dropped: the newer one owns the screen.
+    let latestNavigation = 0;
+    // Every ebook navigation command supersedes what is still pending: a
+    // locate (it must not pull the page back) and a link click's check.
+    const supersedePending = () => {
+      latestLocate++;
+      latestNavigation++;
+    };
+    // The ebook chapters and where each lands, once their anchors are
+    // checked; none until then.
+    let chapterSet: EbookChapterSet = NO_EBOOK_CHAPTERS;
+    // What was last published, and the latest displayed page it is
+    // computed from (kept so the anchor checks finishing can recompute).
+    let chapterSnapshot: EbookChapterSnapshot = NO_CHAPTER_SNAPSHOT;
+    let latestLocation: DisplayedLocation | null = null;
+    const publishChapters = (snapshot: EbookChapterSnapshot) => {
+      chapterSnapshot = snapshot;
+      callbacksRef.current.onChapterSnapshot(snapshot);
+    };
+    // What is displayed now: each spine item's document, and the panel's
+    // visible rectangle (where chapter starts render decides whether they
+    // show on the page).
+    const renderedPage: RenderedPage = {
+      document: (spine) => {
+        try {
+          const contents = (
+            rendition as unknown as {
+              getContents: () => Array<{
+                sectionIndex?: number;
+                document?: Document;
+              }>;
+            } | null
+          )?.getContents();
+          return (
+            contents?.find((c) => c.sectionIndex === spine)?.document ?? null
+          );
+        } catch {
+          return null;
+        }
+      },
+      viewport: () => container.getBoundingClientRect(),
+    };
+    // A chapter step is landing: until the page it lands on is reported,
+    // the displayed page is stale, so a second press would pick the same
+    // destination; it is not accepted.
+    let stepLanding = false;
+    let latestStep = 0;
+    const stepDestination = (direction: -1 | 1) => {
+      if (stepLanding) return null;
+      const step = chapterSet.step(direction, latestLocation, renderedPage);
+      return step.kind === "chapter" ? step.id : null;
+    };
+    // The chapter on screen and where « and » lead, from the latest page;
+    // an unknown page keeps the chapter shown, with nowhere to step.
+    const chapterPlace = () => {
+      const onScreen = chapterSet.onScreen(latestLocation, renderedPage);
+      return {
+        onScreenId:
+          onScreen.kind === "unknown-page"
+            ? chapterSnapshot.onScreenId
+            : onScreen.kind === "chapter"
+              ? onScreen.id
+              : null,
+        canStep: {
+          back: stepDestination(-1) !== null,
+          forward: stepDestination(1) !== null,
+        },
+      };
+    };
+    // Only a change is published.
+    const updateChapterOnScreen = () => {
+      const place = chapterPlace();
+      const shown = chapterSnapshot;
+      if (
+        place.onScreenId === shown.onScreenId &&
+        place.canStep.back === shown.canStep.back &&
+        place.canStep.forward === shown.canStep.forward
+      ) {
+        return;
+      }
+      publishChapters({ ...shown, ...place });
+    };
+    // ‹ and ›, from the latest page: epub.js marks the book's first and last
+    // pages; an unknown page turns nowhere.
+    const pageTurnsFrom = (
+      location:
+        | (DisplayedLocation & {
+            atStart?: boolean;
+            atEnd?: boolean;
+          })
+        | null,
+    ): PageTurns =>
+      location?.start?.cfi && location.end?.cfi
+        ? { back: location.atStart !== true, forward: location.atEnd !== true }
+        : NO_PAGE_TURNS;
+    let pageTurns = NO_PAGE_TURNS;
+    const publishPageTurns = (turns: PageTurns) => {
+      if (
+        turns.back === pageTurns.back &&
+        turns.forward === pageTurns.forward
+      ) {
+        return;
+      }
+      pageTurns = turns;
+      callbacksRef.current.onPageTurns?.(turns);
+    };
+    // Ebook navigation that displays a target goes through the same
+    // latest-wins scheduler as locate (declared below), so no two displays
+    // overlap and the newest wins.
+    const navigateTo = (target: string) => {
+      supersedePending();
+      resumeTarget.cfi = null;
+      return displayScheduler(target);
+    };
+    const displayChapter = (id: EbookChapterId) => {
+      const target = chapterSet.displayTarget(id);
+      if (!target) return Promise.resolve();
+      return navigateTo(target).then(
+        () => undefined,
+        () => {
+          /* a display that fails leaves the page where it was */
+        },
+      );
+    };
     // The reflow-preservation target: set when a search result is the last
     // navigation intent, cleared once the user navigates elsewhere.
     const resumeTarget: { cfi: string | null } = { cfi: null };
@@ -520,12 +762,6 @@ export function EpubReader({
     // document itself: computed once per href, evicted together with its
     // sectionCache entry so a re-loaded section always gets a fresh check.
     const parityCache = new Map<string, SectionParityResult>();
-    // Word-activate listeners (dblclick + touch double-tap, plan S4/T3) are
-    // per-content-document: registered via rendition.hooks.content on every
-    // section load, torn down via rendition.hooks.unloaded on that same
-    // view's removal, keyed by document so a section can be
-    // loaded/unloaded/reloaded repeatedly without leaking listeners.
-    const wordActivateCleanup = new Map<Document, () => void>();
     // All link/locate-driven displays go through ONE latest-wins scheduler:
     // overlapping rendition.display() calls wedge epub.js's internal queue
     // (observed: locate promises that never settle while the link fires 2-3
@@ -685,9 +921,10 @@ export function EpubReader({
       const result = searchState.current.results[index];
       if (!rendition || !result) return;
       removeHighlight();
+      supersedePending();
       resumeTarget.cfi = result.cfi;
-      void rendition.display(result.cfi).then(() => {
-        if (!alive() || !rendition) return;
+      void displayScheduler(result.cfi).then((outcome) => {
+        if (outcome === "superseded" || !alive() || !rendition) return;
         try {
           rendition.annotations.highlight(
             result.cfi,
@@ -845,12 +1082,27 @@ export function EpubReader({
 
         rendition.on("resized", clearWordTrail);
 
+        // epub.js forwards the frame's mouse presses and touches to the
+        // rendition (passEvents); they never reach the host page, so each is
+        // seen once. Keys get their own listener per frame (below): epub.js
+        // forwards them from a passive listener, where preventDefault does
+        // nothing.
+        const framePointerDown = () =>
+          callbacksRef.current.onFramePointerDown?.();
+        rendition.on("mousedown", framePointerDown);
+        rendition.on("touchstart", framePointerDown);
+
         rendition.on("relocated", (location: { start: { cfi: string } }) => {
           try {
             localStorage.setItem(cfiKey(bookIdRef.current), location.start.cfi);
           } catch {
             /* storage full/blocked — resume just won't work */
           }
+          if (!alive()) return;
+          latestLocation = location;
+          stepLanding = false;
+          publishPageTurns(pageTurnsFrom(location));
+          updateChapterOnScreen();
         });
 
         // Reverse-sync gesture (plan S4, touch added T3): dblclick natively
@@ -858,11 +1110,11 @@ export function EpubReader({
         // no `dblclick` at all (CONFIRMED dead on iPad, Daniel 2026-08-18 —
         // double-tap did nothing), so a same-shape double-tap detector runs
         // alongside it below. `hooks.content` fires once per section content
-        // load with the Contents instance for that section; `hooks.unloaded`
-        // fires once per view removal — used here only to remove the
-        // listeners this content hook added, keyed by document so repeated
-        // load/unload of the same section never leaks.
+        // load with the Contents instance for that section; every listener
+        // it adds is disposed with its frame (`frameListeners`).
         rendition.hooks.content.register((contents: Contents) => {
+          // A frame that loads after the reader closed gets nothing.
+          if (!alive()) return;
           // Hazard 2 (plan T3): Safari's double-tap-to-zoom competes for
           // this exact gesture. `touch-action: manipulation` on the content
           // document's root disables JUST the double-tap-to-zoom heuristic
@@ -974,68 +1226,138 @@ export function EpubReader({
           };
           contents.document.addEventListener("dblclick", handleDblClick);
 
+          // A key pressed in the frame never reaches the host page's own
+          // listeners: handed over once, from a listener that may cancel it.
+          const handleKeyDown = (event: KeyboardEvent) => {
+            callbacksRef.current.onFrameKeyDown?.(event);
+          };
+          contents.document.addEventListener("keydown", handleKeyDown);
+
+          // Links in the text: epub.js's own handler (an onclick per link)
+          // displays the target directly and fails silently on a miss. A
+          // capture listener on the document runs first and stops the click
+          // there, so the link goes through the player view's ebook
+          // navigation gate instead. A link whose file doesn't load, or
+          // whose anchor exists nowhere in it, leads nowhere too (epub.js
+          // would land silently at the file's start): checked on a detached
+          // load, like the ebook chapters' targets.
+          const handleLinkClick = (event: MouseEvent) => {
+            const anchor = (event.target as Partial<Element> | null)?.closest?.(
+              "a[href]",
+            );
+            const href = anchor?.getAttribute("href");
+            const linkBook = book;
+            if (href == null || !anchor || !linkBook) return;
+            const link = resolveTextLink(
+              href,
+              contents.document.baseURI,
+              spineItems(linkBook),
+            );
+            // Links leaving the book stay with the browser, out of epub.js's
+            // reach: it would strip a protocol-relative link (`//host/…`)
+            // down to its path and display a spine item by that name. Such
+            // a link opens a new window, as epub.js's own absolute links do,
+            // so the book's frame never navigates away.
+            event.stopPropagation();
+            if (link.kind === "external") {
+              if (href.trim().startsWith("//")) {
+                anchor.setAttribute("target", "_blank");
+              }
+              return;
+            }
+            event.preventDefault();
+            const click = ++latestNavigation;
+            const report = (target: string | null) => {
+              if (alive() && click === latestNavigation) {
+                callbacksRef.current.onTextLink?.(target);
+              }
+            };
+            if (link.kind === "dead") {
+              report(null);
+              return;
+            }
+            targetExists(
+              link.spineHref,
+              link.anchor,
+              detachedSectionLoader(linkBook),
+            ).then(
+              (exists) =>
+                report(
+                  exists ? displayTarget(link.spineHref, link.anchor) : null,
+                ),
+              () => report(null),
+            );
+          };
+          contents.document.addEventListener("click", handleLinkClick, true);
+
           // Touch double-tap (plan T3): touch delivers no `dblclick`, so
           // detect the gesture by hand from raw touch events and feed the
           // resolved tap point through the SAME `resolveDblClickPoint` ->
           // `activatePoint` path `dblclick` uses above — no parallel
           // coordinate-resolution or CFI-bridging logic.
-          let touchStart: { x: number; y: number } | null = null;
-          let lastTap: { time: number; x: number; y: number } | null = null;
+          // The same touch may instead be a one-finger swipe: a page turn
+          // (page-swipe.ts tells them apart).
+          let touchStart: { x: number; y: number; selection: string } | null =
+            null;
+          let taps = NO_TAP;
+          const selectionText = () =>
+            contents.window.getSelection()?.toString() ?? "";
           const handleTouchStart = (event: TouchEvent) => {
-            // Only a single, stationary touch counts toward a tap — a
-            // second simultaneous touch is a pinch, not part of a double-
-            // tap sequence.
+            restingScale = Math.min(
+              restingScale,
+              window.visualViewport?.scale ?? 1,
+            );
+            // Only a single touch counts toward a tap or a swipe — a second
+            // simultaneous touch is a pinch, and forgets the pending tap.
             const touch = event.touches.item(0);
-            touchStart =
-              event.touches.length === 1 && touch
-                ? { x: touch.clientX, y: touch.clientY }
-                : null;
+            if (event.touches.length === 1 && touch) {
+              touchStart = {
+                x: touch.clientX,
+                y: touch.clientY,
+                selection: selectionText(),
+              };
+            } else {
+              touchStart = null;
+              taps = NO_TAP;
+            }
+          };
+          const handleTouchCancel = () => {
+            touchStart = null;
+            taps = NO_TAP;
           };
           const handleTouchEnd = (event: TouchEvent) => {
             const start = touchStart;
             touchStart = null;
             const end = event.changedTouches.item(0);
-            if (event.changedTouches.length !== 1 || !end) {
-              lastTap = null;
+            if (!end) {
+              taps = NO_TAP;
               return;
             }
-            // A tap that MOVED is a swipe/page-turn or a scroll (epub.js
-            // paginated flow uses swipes), never a word activation — reset
-            // rather than let it count as either tap of a double-tap.
-            const moved = start
-              ? tapDistance(start.x, start.y, end.clientX, end.clientY)
-              : null;
-            if (!start || (moved !== null && moved > TAP_MOVE_PX)) {
-              lastTap = null;
-              return;
-            }
-            const now = Date.now();
-            const prev = lastTap;
-            const gapMs = prev ? now - prev.time : null;
-            const gapPx = prev
-              ? tapDistance(prev.x, prev.y, end.clientX, end.clientY)
-              : null;
-            const isDoubleTap =
-              prev !== null &&
-              gapMs !== null &&
-              gapMs <= DOUBLE_TAP_MS &&
-              gapPx !== null &&
-              gapPx <= TAP_MOVE_PX;
-            if (isDoubleTap) {
-              lastTap = null;
+            const step = resolveTouchEnd(taps, {
+              timeMs: Date.now(),
+              start,
+              end: { x: end.clientX, y: end.clientY },
+              oneFinger:
+                event.changedTouches.length === 1 && event.touches.length === 0,
+              selectionChanged:
+                start !== null && selectionText() !== start.selection,
+              zoomed: isPinchZoomed(
+                window.visualViewport?.scale ?? 1,
+                restingScale,
+              ),
+            });
+            taps = step.state;
+            if (step.gesture.kind === "swipe") {
+              callbacksRef.current.onSwipe?.(step.gesture.direction);
+            } else if (step.gesture.kind === "double-tap") {
               // preventDefault on the second tap's touchend is the primary
               // cancel for Safari's pending double-tap-to-zoom (hazard 2)
               // on any element the `touch-action` rule above didn't reach.
               event.preventDefault();
               armDblClickSuppression();
-              const point = resolveDblClickPoint(
-                contents.window,
-                end.clientX,
-                end.clientY,
+              activatePoint(
+                resolveDblClickPoint(contents.window, end.clientX, end.clientY),
               );
-              activatePoint(point);
-            } else {
-              lastTap = { time: now, x: end.clientX, y: end.clientY };
             }
           };
           // touchend must be non-passive: the double-tap branch above calls
@@ -1046,46 +1368,53 @@ export function EpubReader({
           contents.document.addEventListener("touchend", handleTouchEnd, {
             passive: false,
           });
+          contents.document.addEventListener("touchcancel", handleTouchCancel);
+          contents.document.addEventListener("wheel", handleWheel, {
+            passive: false,
+          });
 
-          wordActivateCleanup.set(contents.document, () => {
-            contents.document.removeEventListener("dblclick", handleDblClick);
-            contents.document.removeEventListener(
-              "touchstart",
-              handleTouchStart,
-            );
-            contents.document.removeEventListener("touchend", handleTouchEnd);
-            if (suppressTimer) clearTimeout(suppressTimer);
+          const frameDocument = contents.document;
+          frameListeners.set(frameDocument, {
+            frame: contents.window.frameElement,
+            dispose: () => {
+              frameDocument.removeEventListener("dblclick", handleDblClick);
+              frameDocument.removeEventListener("click", handleLinkClick, true);
+              frameDocument.removeEventListener("keydown", handleKeyDown);
+              frameDocument.removeEventListener("touchstart", handleTouchStart);
+              frameDocument.removeEventListener("touchend", handleTouchEnd);
+              frameDocument.removeEventListener(
+                "touchcancel",
+                handleTouchCancel,
+              );
+              frameDocument.removeEventListener("wheel", handleWheel);
+              if (suppressTimer) clearTimeout(suppressTimer);
+            },
           });
         });
-        rendition.hooks.unloaded.register((view: { contents?: Contents }) => {
-          const doc = view.contents?.document;
-          if (!doc) return;
-          const cleanup = wordActivateCleanup.get(doc);
-          if (cleanup) {
-            cleanup();
-            wordActivateCleanup.delete(doc);
-          }
-        });
 
-        // Spine items exist only after the book is fully opened.
-        await book.ready;
+        // Spine items exist once the book is opened (the same promise the
+        // rendition queues its displays behind). Never `book.ready`: it also
+        // waits on epub.js's own TOC load, which the ebook chapters don't
+        // use and which a failed nav load leaves pending forever.
+        await book.opened;
         if (!alive()) return;
+        // epub.js reads `book.pageList` on every relocation, but sets it only
+        // once its TOC loads: never, when that load fails, and every
+        // relocation would then throw before reporting the page. An empty
+        // page list stands in; epub.js replaces it if its TOC loads.
+        if (!(book as { pageList?: unknown }).pageList) {
+          const { default: PageList } = await import("epubjs/src/pagelist");
+          if (!alive()) return;
+          book.pageList = new PageList();
+        }
 
         // Nothing user-critical may await a display from here on: an epub.js
         // display() can wedge (never settle — the same failure class the
         // latest-wins scheduler exists for), and the initial display used to
-        // sit between book.ready and onToc/onController/ResizeObserver,
-        // leaving the controller null forever when it wedged. Deliver all of
-        // those first; the initial position is scheduled non-blocking below.
-        // NB: book.ready's Promise.all already includes loaded.navigation,
-        // so this await is an already-settled promise, not a real wait.
-        const nav = await book.loaded.navigation;
-        callbacksRef.current.onToc(
-          nav.toc.map((item: NavItem) => ({
-            label: item.label.trim(),
-            href: item.href,
-          })),
-        );
+        // sit between opening and onController/ResizeObserver, leaving
+        // the controller null forever when it wedged. Deliver those first;
+        // the initial position is scheduled non-blocking below, and the
+        // ebook chapters load after it.
 
         // Re-display the search target after container resizes settle, so a
         // reflow cannot lose the match the user just navigated to. Routed
@@ -1114,17 +1443,37 @@ export function EpubReader({
         resizeObserver.observe(container);
 
         callbacksRef.current.onController({
+          canTurnPage: (direction) =>
+            direction < 0 ? pageTurns.back : pageTurns.forward,
           prev: () => {
+            supersedePending();
             resumeTarget.cfi = null;
             void rendition?.prev();
           },
           next: () => {
+            supersedePending();
             resumeTarget.cfi = null;
             void rendition?.next();
           },
           goTo: (href) => {
-            resumeTarget.cfi = null;
-            void rendition?.display(href);
+            void navigateTo(href).catch(() => {
+              /* a display that fails leaves the page where it was */
+            });
+          },
+          goToChapter: (id) => void displayChapter(id),
+          canStepChapter: (direction) => stepDestination(direction) !== null,
+          stepChapter: (direction) => {
+            const id = stepDestination(direction);
+            if (id === null) return;
+            // Cleared by the relocation that reports the landing page; this
+            // timer only covers a display that reports no relocation.
+            stepLanding = true;
+            const step = ++latestStep;
+            void displayChapter(id).then(() => {
+              setTimeout(() => {
+                if (step === latestStep) stepLanding = false;
+              }, STEP_LANDING_MS);
+            });
           },
           clearSearch: () => {
             removeHighlight();
@@ -1366,10 +1715,32 @@ export function EpubReader({
         // deadlock. First open: saved location, else the first readable
         // (non-cover) spine item so text, not cover art, is the default
         // surface.
+        // The ebook chapters: their anchor checks read every file a chapter
+        // targets, so they start only once the first display has settled
+        // (or timed out), never delaying opening or the resume.
+        const openedBook = book;
+        const loadChapters = () => {
+          if (!alive()) return;
+          loadEbookChapters(openedBook).then(
+            (loaded) => {
+              if (!alive()) return;
+              chapterSet = loaded;
+              publishChapters({
+                ...NO_CHAPTER_SNAPSHOT,
+                chapters: loaded.chapters,
+                ...chapterPlace(),
+              });
+            },
+            (error: unknown) => {
+              console.warn("[reader] ebook chapters failed to load", error);
+            },
+          );
+        };
         const savedCfi = localStorage.getItem(cfiKey(bookIdRef.current));
         const initialTarget = savedCfi ?? firstReadableHref(book);
         if (initialTarget) {
           void displayScheduler(initialTarget)
+            .finally(loadChapters)
             .then((outcome) => {
               // "superseded": an early link locate already took the
               // screen — it owns the position; no cover-advance either.
@@ -1395,7 +1766,7 @@ export function EpubReader({
         } else {
           // No saved position and no readable spine href to aim at: let
           // epub.js pick its default start (still non-blocking).
-          void rendition.display();
+          void rendition.display().finally(loadChapters);
         }
       } catch (error) {
         if (alive()) {
@@ -1410,11 +1781,17 @@ export function EpubReader({
 
     return () => {
       destroyed = true;
+      container.removeEventListener("wheel", handleWheel);
+      for (const document of [...frameListeners.keys()]) {
+        disposeFrame(document);
+      }
       setWordTrailCopyCount(() => 0);
       pillObserver.disconnect();
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeObserver?.disconnect();
       callbacksRef.current.onController(null);
+      callbacksRef.current.onChapterSnapshot(NO_CHAPTER_SNAPSHOT);
+      callbacksRef.current.onPageTurns?.(NO_PAGE_TURNS);
       callbacksRef.current.onSearchState(EMPTY_SEARCH);
       try {
         book?.destroy();

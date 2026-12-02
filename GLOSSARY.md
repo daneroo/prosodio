@@ -53,6 +53,28 @@ _Avoid_: coverage (unqualified), narration %
 measured from the ebook side: how much of what is written is heard.\
 _Avoid_: coverage (unqualified), book %
 
+## Chapters
+
+**Ebook chapter**: One entry in the EPUB's table of contents: a label and a
+chapter target. Entries nested under another entry are ebook chapters too.\
+_Avoid_: chapter (unqualified), TOC entry, section, part
+
+**Audio chapter**: A chapter mark in the audiobook file (M4B). Nothing maps
+audio chapters to ebook chapters, even when their labels agree.\
+_Avoid_: chapter (unqualified)
+
+**Chapter target**: Where a chapter starts: a place in the EPUB for an ebook
+chapter, an audio position for an audio chapter.\
+_Avoid_: chapter link, href, link (that is the Link)
+
+**Target repair**: Finding an ebook chapter's place in the EPUB as the book
+opens, without changing the EPUB, when the chapter target as written leads
+nowhere.\
+_Avoid_: link repair, fix-up
+
+**Broken chapter**: An ebook chapter whose target still leads nowhere after
+target repair.
+
 ## Follow mode
 
 **Local mode**: The player mode in which Bookplayer plays the audio itself, in
@@ -97,6 +119,15 @@ _Avoid_: top bar (for this strip)
 
 **Ebook panel**: The EPUB, with its toolbar and search.\
 _Avoid_: reader pane, reader band
+
+**Ebook chapter selector**: The ebook panel's list of ebook chapters. It shows
+the ebook chapter on screen.\
+_Avoid_: chapter selector (unqualified), chapters menu, TOC dropdown
+
+**Ebook navigation**: Any move of the ebook position that the user makes, such
+as a page turn, an ebook chapter pick or a search jump. Moves that the link
+makes are not ebook navigation.\
+_Avoid_: manual navigation, moving by hand
 
 **Word highlight**: The mark on the active word's ebook position in the ebook
 panel, drawn over the text without moving it.\

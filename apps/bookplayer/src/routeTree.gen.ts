@@ -19,6 +19,8 @@ import { Route as LabAlignmentBookIdRouteImport } from './routes/lab.alignment.$
 import { Route as LabAudiobooksIndexRouteImport } from './routes/lab.audiobooks.index'
 import { Route as LabCorporaIndexRouteImport } from './routes/lab.corpora.index'
 import { Route as LabEpubIndexRouteImport } from './routes/lab.epub.index'
+import { Route as LabEpubtocIndexRouteImport } from './routes/lab.epubtoc.index'
+import { Route as LabEpubtocBookIdRouteImport } from './routes/lab.epubtoc.$bookId'
 import { Route as LabLocateIndexRouteImport } from './routes/lab.locate.index'
 import { Route as LabLocateBookIdRouteImport } from './routes/lab.locate.$bookId'
 import { Route as LabLogoIndexRouteImport } from './routes/lab.logo.index'
@@ -74,6 +76,16 @@ const LabEpubIndexRoute = LabEpubIndexRouteImport.update({
   path: '/epub/',
   getParentRoute: () => LabRoute,
 } as any)
+const LabEpubtocIndexRoute = LabEpubtocIndexRouteImport.update({
+  id: '/epubtoc/',
+  path: '/epubtoc/',
+  getParentRoute: () => LabRoute,
+} as any)
+const LabEpubtocBookIdRoute = LabEpubtocBookIdRouteImport.update({
+  id: '/epubtoc/$bookId',
+  path: '/epubtoc/$bookId',
+  getParentRoute: () => LabRoute,
+} as any)
 const LabLocateIndexRoute = LabLocateIndexRouteImport.update({
   id: '/locate/',
   path: '/locate/',
@@ -102,11 +114,13 @@ export interface FileRoutesByFullPath {
   '/player/follow': typeof PlayerFollowRoute
   '/lab/': typeof LabIndexRoute
   '/lab/alignment/$bookId': typeof LabAlignmentBookIdRoute
+  '/lab/epubtoc/$bookId': typeof LabEpubtocBookIdRoute
   '/lab/locate/$bookId': typeof LabLocateBookIdRoute
   '/lab/alignment/': typeof LabAlignmentIndexRoute
   '/lab/audiobooks/': typeof LabAudiobooksIndexRoute
   '/lab/corpora/': typeof LabCorporaIndexRoute
   '/lab/epub/': typeof LabEpubIndexRoute
+  '/lab/epubtoc/': typeof LabEpubtocIndexRoute
   '/lab/locate/': typeof LabLocateIndexRoute
   '/lab/logo/': typeof LabLogoIndexRoute
   '/lab/vtt/': typeof LabVttIndexRoute
@@ -117,11 +131,13 @@ export interface FileRoutesByTo {
   '/player/follow': typeof PlayerFollowRoute
   '/lab': typeof LabIndexRoute
   '/lab/alignment/$bookId': typeof LabAlignmentBookIdRoute
+  '/lab/epubtoc/$bookId': typeof LabEpubtocBookIdRoute
   '/lab/locate/$bookId': typeof LabLocateBookIdRoute
   '/lab/alignment': typeof LabAlignmentIndexRoute
   '/lab/audiobooks': typeof LabAudiobooksIndexRoute
   '/lab/corpora': typeof LabCorporaIndexRoute
   '/lab/epub': typeof LabEpubIndexRoute
+  '/lab/epubtoc': typeof LabEpubtocIndexRoute
   '/lab/locate': typeof LabLocateIndexRoute
   '/lab/logo': typeof LabLogoIndexRoute
   '/lab/vtt': typeof LabVttIndexRoute
@@ -134,11 +150,13 @@ export interface FileRoutesById {
   '/player/follow': typeof PlayerFollowRoute
   '/lab/': typeof LabIndexRoute
   '/lab/alignment/$bookId': typeof LabAlignmentBookIdRoute
+  '/lab/epubtoc/$bookId': typeof LabEpubtocBookIdRoute
   '/lab/locate/$bookId': typeof LabLocateBookIdRoute
   '/lab/alignment/': typeof LabAlignmentIndexRoute
   '/lab/audiobooks/': typeof LabAudiobooksIndexRoute
   '/lab/corpora/': typeof LabCorporaIndexRoute
   '/lab/epub/': typeof LabEpubIndexRoute
+  '/lab/epubtoc/': typeof LabEpubtocIndexRoute
   '/lab/locate/': typeof LabLocateIndexRoute
   '/lab/logo/': typeof LabLogoIndexRoute
   '/lab/vtt/': typeof LabVttIndexRoute
@@ -152,11 +170,13 @@ export interface FileRouteTypes {
     | '/player/follow'
     | '/lab/'
     | '/lab/alignment/$bookId'
+    | '/lab/epubtoc/$bookId'
     | '/lab/locate/$bookId'
     | '/lab/alignment/'
     | '/lab/audiobooks/'
     | '/lab/corpora/'
     | '/lab/epub/'
+    | '/lab/epubtoc/'
     | '/lab/locate/'
     | '/lab/logo/'
     | '/lab/vtt/'
@@ -167,11 +187,13 @@ export interface FileRouteTypes {
     | '/player/follow'
     | '/lab'
     | '/lab/alignment/$bookId'
+    | '/lab/epubtoc/$bookId'
     | '/lab/locate/$bookId'
     | '/lab/alignment'
     | '/lab/audiobooks'
     | '/lab/corpora'
     | '/lab/epub'
+    | '/lab/epubtoc'
     | '/lab/locate'
     | '/lab/logo'
     | '/lab/vtt'
@@ -183,11 +205,13 @@ export interface FileRouteTypes {
     | '/player/follow'
     | '/lab/'
     | '/lab/alignment/$bookId'
+    | '/lab/epubtoc/$bookId'
     | '/lab/locate/$bookId'
     | '/lab/alignment/'
     | '/lab/audiobooks/'
     | '/lab/corpora/'
     | '/lab/epub/'
+    | '/lab/epubtoc/'
     | '/lab/locate/'
     | '/lab/logo/'
     | '/lab/vtt/'
@@ -272,6 +296,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabEpubIndexRouteImport
       parentRoute: typeof LabRoute
     }
+    '/lab/epubtoc/': {
+      id: '/lab/epubtoc/'
+      path: '/epubtoc'
+      fullPath: '/lab/epubtoc/'
+      preLoaderRoute: typeof LabEpubtocIndexRouteImport
+      parentRoute: typeof LabRoute
+    }
+    '/lab/epubtoc/$bookId': {
+      id: '/lab/epubtoc/$bookId'
+      path: '/epubtoc/$bookId'
+      fullPath: '/lab/epubtoc/$bookId'
+      preLoaderRoute: typeof LabEpubtocBookIdRouteImport
+      parentRoute: typeof LabRoute
+    }
     '/lab/locate/': {
       id: '/lab/locate/'
       path: '/locate'
@@ -306,11 +344,13 @@ declare module '@tanstack/react-router' {
 interface LabRouteChildren {
   LabIndexRoute: typeof LabIndexRoute
   LabAlignmentBookIdRoute: typeof LabAlignmentBookIdRoute
+  LabEpubtocBookIdRoute: typeof LabEpubtocBookIdRoute
   LabLocateBookIdRoute: typeof LabLocateBookIdRoute
   LabAlignmentIndexRoute: typeof LabAlignmentIndexRoute
   LabAudiobooksIndexRoute: typeof LabAudiobooksIndexRoute
   LabCorporaIndexRoute: typeof LabCorporaIndexRoute
   LabEpubIndexRoute: typeof LabEpubIndexRoute
+  LabEpubtocIndexRoute: typeof LabEpubtocIndexRoute
   LabLocateIndexRoute: typeof LabLocateIndexRoute
   LabLogoIndexRoute: typeof LabLogoIndexRoute
   LabVttIndexRoute: typeof LabVttIndexRoute
@@ -319,11 +359,13 @@ interface LabRouteChildren {
 const LabRouteChildren: LabRouteChildren = {
   LabIndexRoute: LabIndexRoute,
   LabAlignmentBookIdRoute: LabAlignmentBookIdRoute,
+  LabEpubtocBookIdRoute: LabEpubtocBookIdRoute,
   LabLocateBookIdRoute: LabLocateBookIdRoute,
   LabAlignmentIndexRoute: LabAlignmentIndexRoute,
   LabAudiobooksIndexRoute: LabAudiobooksIndexRoute,
   LabCorporaIndexRoute: LabCorporaIndexRoute,
   LabEpubIndexRoute: LabEpubIndexRoute,
+  LabEpubtocIndexRoute: LabEpubtocIndexRoute,
   LabLocateIndexRoute: LabLocateIndexRoute,
   LabLogoIndexRoute: LabLogoIndexRoute,
   LabVttIndexRoute: LabVttIndexRoute,

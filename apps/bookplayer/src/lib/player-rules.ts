@@ -3,14 +3,31 @@
  * One table, resolved here, carried out by PlayerView. Pure: no React, no
  * DOM, no epub.js, no imports at all.
  *
- * | Gesture                   | Local mode               | Follow mode                |
- * | ------------------------- | ------------------------ | -------------------------- |
- * | Row, alignment view       | seek                     | show first matched, unlink |
- * | Word, alignment view      | seek + show, link stays  | show, unlink               |
- * | Row/word, cues view       | seek                     | nothing                    |
- * | Double-click in the ebook | seek, link stays         | notice                     |
- * | Chapters/pager/search     | unlink                   | unlink                     |
- * | Link toggle on            | link + show current word | same                       |
+ * | Gesture                   | Local mode                  | Follow mode            |
+ * | ------------------------- | --------------------------- | ---------------------- |
+ * | Row, alignment view       | seek                        | nothing                |
+ * | Word, alignment view      | seek + show, link stays     | nothing                |
+ * | Row/word, cues view       | seek                        | nothing                |
+ * | Double-click in the ebook | seek, link stays            | notice                 |
+ * | Ebook navigation          | unlink + navigate           | nothing (disabled)     |
+ * | Search mini-pager step    | navigate, link stays        | nothing (disabled)     |
+ * | Link in the book's text   | unlink + navigate           | notice                 |
+ * | Ebook navigation, nowhere | nothing (dead link: notice) | nothing (link: notice) |
+ * | Link toggle on            | link + show current word    | nothing (hidden)       |
+ *
+ * Follow mode keeps the ebook on what the other client plays: nothing the
+ * listener does moves the ebook or unlinks it. Its navigation controls show
+ * disabled (`ebookNavigationEnabled`), search included; the link toggle is
+ * hidden (`showsLinkToggle`). A link in the text can't look disabled, so it
+ * says why it does nothing.
+ *
+ * Ebook navigation (page turn by button, key or swipe, ebook chapter pick,
+ * chapter step by button or key, search result jump, link in the book's text) passes
+ * one gate, `resolveEbookNavigation`: it never seeks, and an action that is
+ * disabled or leads nowhere is rejected before anything unlinks or moves.
+ *
+ * Arrow keys go to whichever side has the keys (`resolveArrowKey`): the ebook
+ * panel turns the page or, with Shift, steps chapters; the audio skips.
  *
  * The link while the page is hidden (another tab, another workspace, a locked
  * screen), the same in both modes: an active word change locates only while
@@ -59,17 +76,16 @@ export function selectView({
 }
 
 export type Gesture =
-  | "row-click"
-  | "word-click"
-  | "ebook-double-click"
-  | "ebook-navigate"
-  | "relink";
+  "row-click" | "word-click" | "ebook-double-click" | "relink";
 
 export type Effect =
   | { kind: "seek" }
   | { kind: "show-in-ebook" }
   | { kind: "link" }
   | { kind: "unlink" }
+  /** Carry out the ebook navigation itself: turn the page, display the
+   *  chapter, the search result or the link's destination. */
+  | { kind: "navigate-ebook" }
   | { kind: "notice"; message: string }
   | { kind: "nothing" };
 
@@ -107,18 +123,126 @@ export function resolveGesture({
           ? [seek, { kind: "show-in-ebook" }]
           : [seek];
       }
-      return view === "alignment" && wordMatched
-        ? [{ kind: "show-in-ebook" }, { kind: "unlink" }]
-        : NOTHING;
+      return NOTHING;
     case "ebook-double-click":
       return inLocalMode
         ? [{ kind: "seek" }]
         : [{ kind: "notice", message: FOLLOW_MODE_SEEK_NOTICE }];
-    case "ebook-navigate":
-      return [{ kind: "unlink" }];
     case "relink":
-      return [{ kind: "link" }, { kind: "show-in-ebook" }];
+      return showsLinkToggle(mode)
+        ? [{ kind: "link" }, { kind: "show-in-ebook" }]
+        : NOTHING;
   }
+}
+
+/** Whether the link toggle shows: follow mode hides it, so there is no
+ *  unlinked state to get stuck in. */
+export function showsLinkToggle(mode: PlayerMode): boolean {
+  return mode === "local-mode";
+}
+
+/** Whether the ebook navigation controls (the ebook chapter selector,
+ *  `«` `‹` `›` `»`, search) are enabled; follow mode shows them disabled. */
+export function ebookNavigationEnabled(mode: PlayerMode): boolean {
+  return mode === "local-mode";
+}
+
+/** The ebook navigations, each a move of the ebook position by the user. */
+export type EbookNavigation =
+  | "page-turn"
+  | "chapter-pick"
+  /** `«` `»`: the previous or next ebook chapter off the displayed page. */
+  | "chapter-step"
+  | "search-result"
+  /** Prev/next in the search mini-pager: paging the match already chosen. */
+  | "search-step"
+  /** A link in the book's text. */
+  | "text-link";
+
+export interface EbookNavigationInput {
+  navigation: EbookNavigation;
+  mode: PlayerMode;
+  /** Whether the action is enabled and leads somewhere: false for a control
+   *  that isn't ready, a missing result, or a link whose file doesn't exist. */
+  hasDestination: boolean;
+}
+
+export const DEAD_LINK_NOTICE = "this link leads nowhere in the book";
+export const FOLLOW_MODE_LINK_NOTICE = "can't move the ebook while following";
+
+/**
+ * The one gate every ebook navigation passes. It unlinks and never seeks;
+ * the search mini-pager alone keeps the link, since it pages the match
+ * already chosen. Without a destination nothing unlinks or moves, and a dead
+ * link in the text says so. Follow mode rejects every ebook navigation: its
+ * controls are disabled, and a link in the text gets a notice.
+ */
+export function resolveEbookNavigation({
+  navigation,
+  mode,
+  hasDestination,
+}: EbookNavigationInput): Array<Effect> {
+  if (!ebookNavigationEnabled(mode)) {
+    return navigation === "text-link"
+      ? [{ kind: "notice", message: FOLLOW_MODE_LINK_NOTICE }]
+      : NOTHING;
+  }
+  if (!hasDestination) {
+    return navigation === "text-link"
+      ? [{ kind: "notice", message: DEAD_LINK_NOTICE }]
+      : NOTHING;
+  }
+  return navigation === "search-step"
+    ? [{ kind: "navigate-ebook" }]
+    : [{ kind: "unlink" }, { kind: "navigate-ebook" }];
+}
+
+/** Audio skips on the arrow keys, in seconds: plain and with Shift. */
+export const ARROW_SKIP_SEC = 15;
+export const SHIFT_ARROW_SKIP_SEC = 60;
+
+export interface ArrowKeyInput {
+  key: string;
+  shift: boolean;
+  /** Alt, Ctrl or Meta held: left to the browser. */
+  otherModifier: boolean;
+  /** Focus is in a field that uses arrow keys itself (an input such as the
+   *  search box or the seek slider, a select such as the ebook chapter
+   *  selector, a textarea, an editable). */
+  inField: boolean;
+  /** The ebook panel has the keys: the key comes from inside the EPUB's
+   *  frame, or the listener last clicked or focused inside the ebook panel.
+   *  Otherwise the audio has them, as when nothing has been focused yet. */
+  ebookHasKeys: boolean;
+}
+
+export type ArrowKeyAction =
+  | { kind: "page-turn"; direction: -1 | 1 }
+  | { kind: "chapter-step"; direction: -1 | 1 }
+  | { kind: "audio-skip"; seconds: number }
+  | { kind: "nothing" };
+
+/**
+ * Who the arrow keys act on. The ebook panel: `←` `→` turn the page,
+ * `Shift+←` `Shift+→` step chapters as `«` `»` (ebook navigations, through
+ * the gate). The audio: `←` `→` skip 15 s, `Shift+←` `Shift+→` skip 60 s.
+ */
+export function resolveArrowKey({
+  key,
+  shift,
+  otherModifier,
+  inField,
+  ebookHasKeys,
+}: ArrowKeyInput): ArrowKeyAction {
+  const direction = key === "ArrowLeft" ? -1 : key === "ArrowRight" ? 1 : 0;
+  if (direction === 0 || otherModifier || inField) return { kind: "nothing" };
+  if (ebookHasKeys) {
+    return { kind: shift ? "chapter-step" : "page-turn", direction };
+  }
+  return {
+    kind: "audio-skip",
+    seconds: direction * (shift ? SHIFT_ARROW_SKIP_SEC : ARROW_SKIP_SEC),
+  };
 }
 
 export interface LinkLocateInput {

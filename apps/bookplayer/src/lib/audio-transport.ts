@@ -140,7 +140,9 @@ export function useAudioTransport(bookId: string) {
     if (ref.current) ref.current.volume = v;
   }, []);
 
-  // Keyboard transport: Space play/pause, arrows ±15 s, Shift+arrows ±1 m.
+  // Keyboard transport: Space play/pause. The arrow keys' skips are decided
+  // by the player rules (`resolveArrowKey`) and dispatched by the player
+  // view, which knows whether the ebook panel has the keys.
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       const target = event.target;
@@ -151,24 +153,14 @@ export function useAudioTransport(bookId: string) {
       ) {
         return;
       }
-      switch (event.key) {
-        case " ":
-          event.preventDefault();
-          togglePlay();
-          break;
-        case "ArrowLeft":
-          event.preventDefault();
-          skip(event.shiftKey ? -60 : -15);
-          break;
-        case "ArrowRight":
-          event.preventDefault();
-          skip(event.shiftKey ? 60 : 15);
-          break;
+      if (event.key === " ") {
+        event.preventDefault();
+        togglePlay();
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [togglePlay, skip]);
+  }, [togglePlay]);
 
   return {
     ref,
