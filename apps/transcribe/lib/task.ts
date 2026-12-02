@@ -42,6 +42,7 @@ import {
   type VttTranscription,
 } from "@prosodio/vtt";
 import { writeVttTranscription } from "./vtt-writer.ts";
+import { writeAtomically } from "./publish.ts";
 import { getAudioFileDuration } from "./audio.ts";
 
 // ============================================================================
@@ -219,7 +220,9 @@ async function executeToWav(
 
   // Cache the result (if enabled)
   if (task.cache) {
-    await Bun.write(task.cachePath, Bun.file(task.outputPath));
+    await writeAtomically(task.cachePath, (tmp) =>
+      Bun.write(tmp, Bun.file(task.outputPath)),
+    );
   }
 
   return { ...task, elapsedMs: Date.now() - start };
@@ -309,7 +312,9 @@ async function executeTranscribe(
 
   // Cache the result (if enabled) — provenance is now baked in
   if (task.cache) {
-    await Bun.write(task.cachePath, Bun.file(task.vttPath));
+    await writeAtomically(task.cachePath, (tmp) =>
+      Bun.write(tmp, Bun.file(task.vttPath)),
+    );
   }
 
   // Returned TranscribeTask, as well as vtt file (and cache), will
