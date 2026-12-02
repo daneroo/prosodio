@@ -6,7 +6,6 @@ import { config } from "./config.ts";
 import { getAudioFileDuration } from "./audio.ts";
 import {
   createNullProgressReporter,
-  createProgressReporter,
   type ProgressReporter,
 } from "./progress.ts";
 import {
@@ -50,7 +49,6 @@ export interface RunConfig {
   dryRun: boolean;
   wordTimestamps: boolean;
   cache: boolean; // Enable WAV and VTT caching
-  quiet?: boolean; // Suppress progress output to stderr
   segmentSec: number; // Segment duration in seconds (0 = auto 37h)
 }
 
@@ -82,8 +80,10 @@ export interface RunResult {
   vttResult?: ParseResult<VttComposition>;
 }
 
-/** Dependencies that can be injected for testing */
+/** Dependencies the caller injects */
 export interface RunDeps {
+  /** Receives task progress; omitted means the run reports nothing. */
+  reporter?: ProgressReporter;
   getAudioDurationSec?: (path: string) => Promise<number>;
 }
 
@@ -106,7 +106,7 @@ export async function runWhisper(
     );
   }
 
-  const reporter = createReporter(runConfig);
+  const reporter = deps?.reporter ?? createNullProgressReporter();
   const result = await runWhisperPipeline(runConfig, reporter, deps);
 
   if (existsSync(result.outputPath)) {
@@ -288,16 +288,6 @@ async function runWhisperPipeline(
   }
 
   return result;
-}
-
-function createReporter(config: RunConfig): ProgressReporter {
-  if (config.quiet) {
-    return createNullProgressReporter();
-  }
-  return createProgressReporter({
-    inputBasename: basename(config.input),
-    modelShortName: config.modelShortName,
-  });
 }
 
 function getFinalPaths(config: RunConfig): {

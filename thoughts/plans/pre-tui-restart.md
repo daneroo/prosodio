@@ -5,9 +5,9 @@ task → monitor → reporter design.
 
 - [x] Children never read the terminal: ffmpeg `-nostdin`, and `runTask` `stdio`
       `inherit` → `ignore` (#76)
-- [ ] Move the stderr reporter out of the engine into the CLI. `runWhisper`
+- [x] Move the stderr reporter out of the engine into the CLI. `runWhisper`
       takes a reporter through `RunDeps` and defaults to the no-op one. `quiet`
-      becomes a CLI-only setting.
+      is removed (#78).
 - [ ] Cancellation for "stop now": pass an `AbortSignal` from `runWhisper` to
       `runTask`'s `spawn`. Test it with a `sleep` child.
 - [ ] Write cache entries (WAV, segment VTT) and the final VTT under a temporary
