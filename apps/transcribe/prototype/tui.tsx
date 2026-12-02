@@ -77,6 +77,50 @@ function Line({
   );
 }
 
+/**
+ * A rounded box whose top edge is drawn by hand, so its title can mix colors:
+ * ╭─ title ───────── right ─╮
+ */
+function Panel({
+  width,
+  height,
+  color,
+  title,
+  right = [],
+  children,
+}: {
+  width: number;
+  height?: number;
+  color: string;
+  title: Seg[];
+  right?: Seg[];
+  children: ReactNode;
+}) {
+  const fill = Math.max(1, width - 4 - segLen(title) - segLen(right));
+  return (
+    <box flexDirection="column" width={width} height={height} flexShrink={0}>
+      <Line
+        segs={[
+          s("╭─", color),
+          ...title,
+          s("─".repeat(fill), color),
+          ...right,
+          s("─╮", color),
+        ]}
+      />
+      <box
+        flexDirection="column"
+        flexGrow={1}
+        border={["left", "right", "bottom"]}
+        borderStyle="rounded"
+        borderColor={color}
+      >
+        {children}
+      </box>
+    </box>
+  );
+}
+
 const fit = (t: string, w: number) =>
   t.length <= w
     ? t + " ".repeat(w - t.length)
@@ -696,14 +740,6 @@ function App({ library }: { library: Book[] }) {
     );
   }
 
-  const footer = (
-    <>
-      <Line width={width} segs={detailSegs()} />
-      <Line width={width} bg={C.bar} segs={progressSegs(width)} />
-      <Line width={width} bg={C.bar} segs={legendSegs(width)} />
-    </>
-  );
-
   if (variant === "B" && width >= 100) {
     const sideW = Math.min(46, Math.floor(width * 0.38));
     const leftW = width - sideW;
@@ -888,19 +924,101 @@ function App({ library }: { library: Book[] }) {
     );
   }
 
-  // A: tabs (also the fallback when B or C do not fit)
-  const rule = height >= 18;
+  // A: two boxes. The header box carries the run; the list box carries the
+  // views as tabs in its top edge. Also the fallback when B or C do not fit.
+  const inner = width - 2;
+  const runRows = height >= 18 ? 2 : 1;
   const filterH = view === "untranscribed" ? 1 : 0;
-  const listH = height - 1 - (rule ? 2 : 1) - filterH - 3;
+  const listH = height - (2 + runRows) - 2 - filterH - 2;
+  const runColor =
+    status === "running" ? C.green : status === "stopping" ? C.yellow : C.faint;
+  const logo = [
+    s(" ¶) ", LOGO_RUST, true),
+    s("Prosodio Transcribe ", C.text, true),
+  ];
+  const fullInfo = [
+    s(" cache ", C.dim),
+    s(gib(storage.cache.bytes)),
+    s(" · work ", C.dim),
+    s(gib(storage.work.bytes)),
+    s(" · auto-clean ", C.dim),
+    s(autoClean ? "on" : "off", autoClean ? C.green : C.yellow, true),
+    s(" "),
+  ];
+  const info =
+    segLen(logo) + segLen(fullInfo) + 5 <= width
+      ? fullInfo
+      : segLen(logo) + 22 <= width
+        ? [
+            s(
+              ` ${gib(storage.cache.bytes)} · ${gib(storage.work.bytes)} `,
+              C.dim,
+            ),
+          ]
+        : [];
+  const runLines = (): Seg[][] => {
+    if (runRows === 1) return [progressSegs(inner)];
+    if (!active)
+      return [
+        [
+          statusSeg,
+          s(" "),
+          s(
+            waiting.length
+              ? `${waiting.length} waiting · S to start`
+              : "queue empty · ⏎ queues the selected book",
+            C.dim,
+          ),
+        ],
+        [s(` done ${done} · failed ${failed.length}`, C.dim)],
+      ];
+    const step =
+      active.step === "to-wav" ? " converting to WAV 1/1" : " transcribing 1/1";
+    const nameW = Math.max(8, inner - segLen([statusSeg]) - 2 - step.length);
+    const tail = ` ${right(`${active.percent}%`, 4)}  ${hms(elapsed)}${left !== null ? ` · ~${hms(left)} left` : ""} `;
+    return [
+      [
+        statusSeg,
+        s(" "),
+        s(fit(shortenName(active.book.name, nameW), nameW), C.text, true),
+        s(step, C.dim),
+      ],
+      [
+        s(" "),
+        ...bar(Math.max(4, inner - 1 - tail.length), active.percent),
+        s(tail, C.text),
+      ],
+    ];
+  };
+  // Tabs as the list box's title: the selected one bold, with its count.
+  const tabTitle = VIEWS.flatMap((v, i) => {
+    const { name, n } = tabLabel(v);
+    const on = v === view;
+    return [
+      ...(i ? [s("─", C.faint)] : []),
+      s(` ${name} (${n}) `, on ? C.text : C.dim, on, on ? C.raised : undefined),
+    ];
+  });
   return (
     <box flexDirection="column" width={width} height={height}>
-      {titleLine(width)}
-      {tabRows(VIEWS, width, rule)}
-      {filterH ? <Line width={width} segs={filterSegs()} /> : null}
-      <box flexDirection="column" height={listH}>
-        {listRows(width, listH)}
-      </box>
-      {footer}
+      <Panel width={width} color={runColor} title={logo} right={info}>
+        {runLines().map((segs, i) => (
+          <Line key={i} width={inner} segs={segs} />
+        ))}
+      </Panel>
+      <Panel
+        width={width}
+        height={listH + filterH + 2}
+        color={C.faint}
+        title={tabTitle}
+      >
+        {filterH ? <Line width={inner} segs={filterSegs()} /> : null}
+        <box flexDirection="column" height={listH}>
+          {listRows(inner - 1, listH)}
+        </box>
+      </Panel>
+      <Line width={width} segs={detailSegs()} />
+      <Line width={width} bg={C.bar} segs={legendSegs(width)} />
     </box>
   );
 }
