@@ -51,6 +51,7 @@ export interface RunConfig {
   dryRun: boolean;
   wordTimestamps: boolean;
   cache: boolean; // Enable WAV and VTT caching
+  cacheDir?: string; // Override the default cache directory
   quiet?: boolean; // Suppress progress output to stderr
   segmentSec: number; // Segment duration in seconds (0 = auto 37h)
 }
@@ -231,7 +232,7 @@ async function runWhisperPipeline(
       outputPath: `${outPrefix}.wav`,
       startSec: seg.startSec,
       durationSec: seg.durationSec,
-      cachePath: getWavCachePath(name),
+      cachePath: getWavCachePath(name, config.cacheDir),
       cache: config.cache,
       logPrefix: `${outPrefix}-ffmpeg`,
     };
@@ -259,6 +260,7 @@ async function runWhisperPipeline(
         config.modelShortName,
         config.wordTimestamps,
         durationSec,
+        config.cacheDir,
       ),
       cache: config.cache,
     } satisfies TranscribeTask;

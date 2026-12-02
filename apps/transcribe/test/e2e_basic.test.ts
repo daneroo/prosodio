@@ -64,6 +64,7 @@ describe.skipIf(!process.env.RUN_E2E_TESTS)("e2e: demo scenarios", () => {
         dryRun: false,
         wordTimestamps: false,
         cache: true,
+        cacheDir: join(TEST_OUTPUT_DIR, "cache"),
         quiet: true,
         segmentSec: 0, // No segmentation
       };
@@ -115,6 +116,7 @@ describe.skipIf(!process.env.RUN_E2E_TESTS)("e2e: demo scenarios", () => {
         dryRun: false,
         wordTimestamps: false,
         cache: true,
+        cacheDir: join(TEST_OUTPUT_DIR, "cache"),
         quiet: true,
         segmentSec: 600, // 10 minutes (10m)
       };

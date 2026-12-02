@@ -27,6 +27,7 @@ import {
 } from "./helpers.ts";
 
 const TEST_OUTPUT_DIR = join(config.outputDir, "smoke-test");
+const TEST_CACHE_DIR = join(TEST_OUTPUT_DIR, "cache");
 
 const workDirCleanup = createWorkDirCleanup();
 
@@ -55,6 +56,7 @@ describe("smoke: whisper pipeline", () => {
       threads: 4,
       durationSec: 0,
       outputDir: TEST_OUTPUT_DIR,
+      cacheDir: TEST_CACHE_DIR,
       runWorkDir,
       tag: "smoke-dry",
       verbosity: 0,
@@ -89,6 +91,7 @@ describe("smoke: whisper pipeline", () => {
       threads: 4,
       durationSec: 0,
       outputDir: TEST_OUTPUT_DIR,
+      cacheDir: TEST_CACHE_DIR,
       runWorkDir,
       tag: "smoke-full",
       verbosity: 0,
@@ -131,7 +134,12 @@ describe("smoke: whisper pipeline", () => {
   });
 
   test("cached: uses cached WAV on second run", async () => {
-    // Previous test should have populated cache
+    const seedWorkDir = createRunWorkDir({
+      workDirRoot: TEST_WORK_DIR_ROOT,
+      inputPath: FIXTURE_JFK,
+      tag: "smoke-cache-seed",
+    });
+    workDirCleanup.track(seedWorkDir);
     const runWorkDir = createRunWorkDir({
       workDirRoot: TEST_WORK_DIR_ROOT,
       inputPath: FIXTURE_JFK,
@@ -145,6 +153,7 @@ describe("smoke: whisper pipeline", () => {
       threads: 4,
       durationSec: 0, // Same as full test to hit cache
       outputDir: TEST_OUTPUT_DIR,
+      cacheDir: TEST_CACHE_DIR,
       runWorkDir,
       tag: "smoke-cached",
       verbosity: 0,
@@ -155,13 +164,17 @@ describe("smoke: whisper pipeline", () => {
       segmentSec: 0,
     };
 
+    await runWhisper({
+      ...config,
+      runWorkDir: seedWorkDir,
+      tag: "smoke-cache-seed",
+    });
     const result = await runWhisper(config);
 
-    // Cache is internal to executeTask(), so we verify the task completed
-    // rather than checking for "[cached]" in the label
-    const wavTask = result.tasks.find((t) => t.label.includes("to-wav"));
+    const wavTask = result.tasks.find((task) => task.kind === "to-wav");
     expect(wavTask).toBeDefined();
     expect(wavTask!.elapsedMs).toBeDefined();
+    expect(existsSync(`${wavTask!.logPrefix}.stderr.log`)).toBe(false);
 
     // VTT still produced correctly
     expect(existsSync(result.outputPath)).toBe(true);
