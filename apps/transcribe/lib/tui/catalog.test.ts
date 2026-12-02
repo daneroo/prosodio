@@ -67,3 +67,50 @@ test("catalog discovers coverless M4Bs and lists ebook matches newest first", ()
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("processed books retain VTT size and available provenance", () => {
+  const root = mkdtempSync(join(tmpdir(), "prosodio-processed-"));
+  try {
+    const corporaDir = join(root, "audiobooks");
+    const transcriptionsDir = join(root, "transcripts");
+    mkdirSync(corporaDir);
+    mkdirSync(transcriptionsDir);
+    const generated = "2026-02-20T00:00:00.000Z";
+    const fixtures = {
+      Full: `WEBVTT\n\nNOTE Provenance\n{"segments":2,"durationSec":730,"elapsedMs":10000,"generated":"${generated}"}\n\nNOTE Provenance\n{"segment":0,"durationSec":365,"elapsedMs":8000}\n`,
+      Missing: "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nCafé\n",
+      Unreadable: "WEBVTT\n\nNOTE Provenance\n{broken json\n",
+      Partial: `WEBVTT\n\nNOTE Provenance\n{"durationSec":120,"elapsedMs":0,"generated":"invalid"}\n`,
+    };
+
+    for (const [name, vtt] of Object.entries(fixtures)) {
+      writeFileSync(join(corporaDir, `${name}.m4b`), "");
+      writeFileSync(join(transcriptionsDir, `${name}.vtt`), vtt);
+    }
+
+    const books = readCatalog({ corporaDir, transcriptionsDir }).books;
+    expect(
+      Object.fromEntries(
+        books
+          .filter((book) => book.processed)
+          .map((book) => [book.basename, book.transcript]),
+      ),
+    ).toEqual({
+      Full: {
+        sizeBytes: Buffer.byteLength(fixtures.Full),
+        durationSec: 730,
+        elapsedMs: 10000,
+        generated,
+        throughput: 73,
+      },
+      Missing: { sizeBytes: Buffer.byteLength(fixtures.Missing) },
+      Unreadable: { sizeBytes: Buffer.byteLength(fixtures.Unreadable) },
+      Partial: {
+        sizeBytes: Buffer.byteLength(fixtures.Partial),
+        durationSec: 120,
+      },
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

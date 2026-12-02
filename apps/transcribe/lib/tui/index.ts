@@ -26,7 +26,8 @@ export async function runTui(): Promise<void> {
     onChange: draw,
   });
 
-  let showConflicts = false;
+  let libraryView: "untranscribed" | "processed" | "conflicts" =
+    "untranscribed";
   let showFailures = false;
   let selected = 0;
   let waitingSelected = 0;
@@ -38,9 +39,11 @@ export async function runTui(): Promise<void> {
   let interruptArmed = false;
   let exiting = false;
   const visibleBooks = (catalog: Catalog) =>
-    showConflicts
-      ? catalog.books.filter((book) => book.outputConflict)
-      : untranscribedBooks(catalog, { search, requireEbook, sort });
+    libraryView === "untranscribed"
+      ? untranscribedBooks(catalog, { search, requireEbook, sort })
+      : catalog.books.filter((book) =>
+          libraryView === "processed" ? book.processed : book.outputConflict,
+        );
 
   function draw() {
     const snapshot = queue.snapshot();
@@ -59,7 +62,7 @@ export async function runTui(): Promise<void> {
           conflictCount: snapshot.catalog.books.filter(
             (book) => book.outputConflict,
           ).length,
-          showConflicts,
+          libraryView,
           showFailures,
           canRetry: showFailures && queue.canRetry(selected, requireEbook),
           selected,
@@ -68,12 +71,13 @@ export async function runTui(): Promise<void> {
           search,
           requireEbook,
           sort,
-          eligibleCount: showConflicts
-            ? 0
-            : queue.eligibleCount(
-                books.map((book) => book.audioPath),
-                requireEbook,
-              ),
+          eligibleCount:
+            !showFailures && libraryView === "untranscribed"
+              ? queue.eligibleCount(
+                  books.map((book) => book.audioPath),
+                  requireEbook,
+                )
+              : 0,
           queue: snapshot,
           message: interruptArmed
             ? "Press Ctrl+C again to interrupt and exit"
@@ -173,31 +177,46 @@ export async function runTui(): Promise<void> {
         if (key.name === "down") {
           selected = Math.min(Math.max(0, books.length - 1), selected + 1);
         }
+        if (key.name === "p" && libraryView !== "conflicts") {
+          libraryView =
+            libraryView === "processed" ? "untranscribed" : "processed";
+          selected = 0;
+          draw();
+          return;
+        }
         if (
           key.name === "c" &&
+          libraryView !== "processed" &&
           snapshot.catalog.books.some((book) => book.outputConflict)
         ) {
-          showConflicts = !showConflicts;
+          libraryView =
+            libraryView === "conflicts" ? "untranscribed" : "conflicts";
           selected = 0;
+          draw();
+          return;
         }
-        const book = books[selected];
-        if (!showConflicts && text === "/") focus = "search";
-        if (!showConflicts && key.name === "e") {
+        if (libraryView !== "untranscribed") {
+          draw();
+          return;
+        }
+        if (text === "/") focus = "search";
+        if (key.name === "e") {
           requireEbook = !requireEbook;
           selected = 0;
         }
-        if (!showConflicts && key.name === "o") {
+        if (key.name === "o") {
           sort = sort === "newest" ? "filename" : "newest";
           selected = 0;
         }
-        if (!showConflicts && key.name === "a") {
+        if (key.name === "a") {
           const count = queue.enqueueAll(
             books.map((book) => book.audioPath),
             requireEbook,
           );
           message = `Added ${count} to the queue`;
         }
-        if (key.name === "return" && book && !showConflicts) {
+        const book = books[selected];
+        if (key.name === "return" && book) {
           const result = queue.enqueue(book.audioPath, requireEbook);
           if (result === "added")
             message = `${book.basename} added to the queue`;

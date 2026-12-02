@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { ProgressSink } from "../progress.ts";
 import { untranscribedBooks, type CatalogBook } from "./catalog.ts";
 import { renderView } from "./view.ts";
@@ -47,6 +50,38 @@ test("books with conflicting outputs, final transcripts, or no ebook match canno
     expect(queue.enqueue(item.audioPath)).toBe("ineligible");
   }
   expect(queue.snapshot().waiting).toEqual([]);
+});
+
+test("a successful job exposes its published transcript details in the catalog", async () => {
+  const root = mkdtempSync(join(tmpdir(), "prosodio-processed-job-"));
+  try {
+    const transcriptPath = join(root, "Ready.vtt");
+    const ready = book("Ready", { transcriptPath });
+    const finished = Promise.withResolvers<void>();
+    const queue = createQueueController(
+      { books: [ready] },
+      {
+        async runBook() {
+          writeFileSync(
+            transcriptPath,
+            'WEBVTT\n\nNOTE Provenance\n{"durationSec":730,"elapsedMs":10000}\n',
+          );
+        },
+        onChange() {
+          if (queue.snapshot().catalog.books[0]?.processed) finished.resolve();
+        },
+      },
+    );
+    queue.enqueue(ready.audioPath);
+    queue.start();
+    await finished.promise;
+    expect(queue.snapshot().catalog.books[0]?.transcript).toMatchObject({
+      durationSec: 730,
+      throughput: 73,
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("bulk adds append eligible filtered books in display order", () => {
@@ -198,7 +233,7 @@ test("two active slots keep progress with each book as another book starts", asy
   const screen = renderView({
     books,
     conflictCount: 0,
-    showConflicts: false,
+    libraryView: "untranscribed",
     showFailures: false,
     canRetry: false,
     selected: 2,
@@ -417,7 +452,7 @@ test("the Failed view shows the selected book, error, log, and Retry availabilit
     renderView({
       books: [],
       conflictCount: 0,
-      showConflicts: false,
+      libraryView: "untranscribed",
       showFailures: true,
       canRetry: queue.canRetry(0),
       selected: 0,

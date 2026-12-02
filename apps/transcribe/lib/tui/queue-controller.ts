@@ -1,5 +1,10 @@
 import type { BookProgress, ProgressSink } from "../progress.ts";
-import { isEligible, type Catalog, type CatalogBook } from "./catalog.ts";
+import {
+  isEligible,
+  readTranscriptDetails,
+  type Catalog,
+  type CatalogBook,
+} from "./catalog.ts";
 
 interface ActiveBook {
   progress: BookProgress;
@@ -60,7 +65,11 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
         signal,
       );
       // The runner resolves only after publishing the final VTT.
-      booksByPath.set(book.audioPath, { ...book, processed: true });
+      booksByPath.set(book.audioPath, {
+        ...book,
+        processed: true,
+        transcript: readTranscriptDetails(book.transcriptPath),
+      });
       catalog = { books: [...booksByPath.values()] };
     } catch (cause) {
       if (signal.aborted) return;

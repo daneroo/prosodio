@@ -1,10 +1,11 @@
+import { secondsToVttTime } from "@prosodio/vtt";
 import type { CatalogBook } from "./catalog.ts";
 import type { QueueSnapshot } from "./queue-controller.ts";
 
 interface ViewSnapshot {
   books: readonly CatalogBook[];
   conflictCount: number;
-  showConflicts: boolean;
+  libraryView: "untranscribed" | "processed" | "conflicts";
   showFailures: boolean;
   canRetry: boolean;
   selected: number;
@@ -29,9 +30,11 @@ export function renderView(view: ViewSnapshot): string {
     focus,
     queue,
     selected,
-    showConflicts,
+    libraryView,
     showFailures,
   } = view;
+  const showConflicts = libraryView === "conflicts";
+  const showProcessed = libraryView === "processed";
   const failedLabel = `Failed (${queue.failures.length})`;
   const status = {
     stopped: "Stopped",
@@ -70,12 +73,25 @@ export function renderView(view: ViewSnapshot): string {
           view.canRetry ? "Enter Retry" : "",
         ]
       : [
+          showConflicts
+            ? ""
+            : showProcessed
+              ? "P Untranscribed"
+              : "P Processed",
           `F ${failedLabel}`,
           "Tab Queue",
           "↑/↓ Select",
-          showConflicts ? "C Library" : "Enter Add selected",
-          !showConflicts ? `A Add all filtered (${view.eligibleCount})` : "",
-          !showConflicts && conflictCount > 0 ? "C Conflicts" : "",
+          showConflicts
+            ? "C Library"
+            : showProcessed
+              ? ""
+              : "Enter Add selected",
+          libraryView === "untranscribed"
+            ? `A Add all filtered (${view.eligibleCount})`
+            : "",
+          libraryView === "untranscribed" && conflictCount > 0
+            ? "C Conflicts"
+            : "",
         ],
     search: ["Type to search", "Backspace Erase", "Enter/Esc Done"],
     queue: [
@@ -123,11 +139,16 @@ export function renderView(view: ViewSnapshot): string {
   const start = Math.max(0, selected - listRows + 1);
   const labels = showFailures
     ? queue.failures.map(({ book }) => book.basename)
-    : books.map((book) => (showConflicts ? book.relativePath : book.basename));
+    : books;
   const libraryLines = labels
     .slice(start, start + listRows)
     .map((label, index) => {
-      return `${focus !== "queue" && start + index === selected ? "> " : "  "}${label}`;
+      const prefix =
+        focus !== "queue" && start + index === selected ? "> " : "  ";
+      if (typeof label === "string") return prefix + label;
+      if (showProcessed)
+        return prefix + processedLabel(label, view.columns - 2);
+      return prefix + (showConflicts ? label.relativePath : label.basename);
     });
   if (labels.length === 0) {
     libraryLines.push(
@@ -149,12 +170,16 @@ export function renderView(view: ViewSnapshot): string {
     ? failedLabel
     : showConflicts
       ? `Duplicate output basenames · ${conflictCount} books blocked`
-      : `Untranscribed · ${books.length} books${conflictCount ? ` · ${conflictCount} with conflicts` : ""}`;
+      : showProcessed
+        ? `Processed · ${books.length} books`
+        : `Untranscribed · ${books.length} books${conflictCount ? ` · ${conflictCount} with conflicts` : ""}`;
   const filters = showFailures
     ? (failure?.error ?? "")
     : showConflicts
       ? ""
-      : `E Ebook [${view.requireEbook ? "Required" : "Optional"}]  ·  O Sort [${view.sort === "newest" ? "M4B newest" : "Filename"}]  ·  / Search [${view.search}]`;
+      : showProcessed
+        ? "Book · Duration · VTT size · Generated (UTC) · Throughput"
+        : `E Ebook [${view.requireEbook ? "Required" : "Optional"}]  ·  O Sort [${view.sort === "newest" ? "M4B newest" : "Filename"}]  ·  / Search [${view.search}]`;
 
   const pad = (lines: string[], count: number) =>
     Array.from({ length: count }, (_, index) => lines[index] ?? "");
@@ -173,6 +198,23 @@ export function renderView(view: ViewSnapshot): string {
   ]
     .map((line) => fit(line, view.columns))
     .join("\r\n");
+}
+
+function processedLabel(book: CatalogBook, columns: number): string {
+  const { durationSec, sizeBytes, generated, throughput } =
+    book.transcript ?? {};
+  const details = [
+    durationSec === undefined
+      ? "—"
+      : secondsToVttTime(Math.round(durationSec)).split(".")[0],
+    sizeBytes === undefined ? "—" : `${sizeBytes.toLocaleString("en-US")} B`,
+    generated === undefined
+      ? "—"
+      : new Date(generated).toISOString().split("T")[0],
+    throughput === undefined ? "—" : `${Number(throughput.toPrecision(3))}x`,
+  ].join(" · ");
+  const nameColumns = Math.max(1, columns - Bun.stringWidth(details) - 3);
+  return `${fit(book.basename, nameColumns)} · ${details}`;
 }
 
 function wrap(line: string, columns: number, maxRows: number): string[] {

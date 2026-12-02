@@ -70,6 +70,17 @@ const schemas = {
 // Public API — callers precede called
 // ---------------------------------------------------------------------------
 
+/** Read the file-level provenance without parsing cues or segment notes. */
+export function parseVttProvenance(
+  input: string,
+): Readonly<Record<string, unknown>> | null {
+  const header = input
+    .trimStart()
+    .split(/\n\s*\n/u, 2)
+    .join("\n\n");
+  return extractProvenance(aggregateBlocks(header)[1]);
+}
+
 /** Parse and narrow to VttTranscription. Throws if not a transcription. */
 export function parseTranscription(
   input: string,
@@ -255,7 +266,10 @@ function extractProvenance(
   const jsonStr = block.lines.slice(1).join("\n").trim();
   if (!jsonStr) return null;
   try {
-    return JSON.parse(jsonStr) as Record<string, unknown>;
+    const value: unknown = JSON.parse(jsonStr);
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      return null;
+    return value as Record<string, unknown>;
   } catch {
     return null;
   }
