@@ -25,6 +25,17 @@ _Avoid_: follow, reader follow, tracking
 
 ## Transcript and alignment
 
+**Transcription throughput**: Total audiobook duration transcribed per elapsed
+second, expressed as a realtime multiplier such as `73x`.\
+_Avoid_: rate (unqualified), playback rate
+
+**Transcription queue**: An ordered list of audiobooks selected for
+transcription in the current TUI session. Adding a book leaves the queue's
+dispatch state unchanged.
+
+**Stop queue**: The control that holds waiting books and lets active
+transcription jobs finish. The queue becomes stopped when it has no active jobs.
+
 **Cue**: One timed segment of the VTT transcript: a start time, an end time and
 its text. The smallest unit the VTT has.\
 _Avoid_: line, subtitle, caption
