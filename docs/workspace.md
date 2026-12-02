@@ -33,7 +33,8 @@ plain `tsc`:
   adds its own `check` without editing the root command (never hardcode
   `tsc -p apps/<name>` at root; that does not scale). Exemplar:
   `apps/bookplayer` (a TanStack/Vite app;
-  [decision record](../thoughts/plans/archive/bookplayer.md)).
+  [decision record](https://github.com/daneroo/prosodio/blob/c57c97b7a92d9f8c0e425447f650e6d99796f974/thoughts/plans/archive/bookplayer.md),
+  in git history).
 
 Gotchas an excluded app introduces:
 

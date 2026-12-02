@@ -2,7 +2,8 @@
 
 > Status: validated in `apps/bookplayer` (2026-07, react-start 1.168 / nitro
 > 3.0.x beta / vite 8 / bun 1.3). Worked exemplar + full decision record:
-> [thoughts/plans/archive/bookplayer.md](../thoughts/plans/archive/bookplayer.md).
+> [bookplayer.md](https://github.com/daneroo/prosodio/blob/c57c97b7a92d9f8c0e425447f650e6d99796f974/thoughts/plans/archive/bookplayer.md),
+> in git history.
 
 Bootstrap + the hard-won facts. Re-check against installed versions; the CLI and
 installed types override these notes.
