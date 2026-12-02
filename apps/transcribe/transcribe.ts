@@ -34,7 +34,25 @@ if (import.meta.main) {
 }
 
 async function main(): Promise<void> {
-  const argv = await yargs(process.argv.slice(2))
+  const args = process.argv.slice(2);
+  if (
+    args.some((arg) => /^(--tui|--no-tui)(=|$)/.test(arg)) &&
+    (args.length !== 1 || args[0] !== "--tui")
+  ) {
+    throw new Error("--tui must be used by itself");
+  }
+
+  if (args[0] === "--tui") {
+    const { runTui } = await import("./lib/tui/index.ts");
+    await runTui();
+    return;
+  }
+
+  const argv = await yargs(args)
+    .option("tui", {
+      type: "boolean",
+      describe: "Open the interactive transcription queue (use by itself)",
+    })
     .option("input", {
       alias: "i",
       type: "string",

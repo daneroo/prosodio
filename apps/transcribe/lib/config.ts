@@ -7,7 +7,7 @@ import { join } from "node:path";
  * from lib/ (app -> apps -> repo root). A later step adds DATA_DIR / CORPORA_DIR
  * env overrides and promotes this to packages/config.
  */
-const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
+export const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const DATA_DIR = join(REPO_ROOT, "data", "transcribe");
 
 export const config = {
