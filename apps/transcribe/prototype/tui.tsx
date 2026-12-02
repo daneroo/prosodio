@@ -362,7 +362,7 @@ function App({ library }: { library: Book[] }) {
     status === "running"
       ? s(" ▶ RUNNING ", C.bar, true, C.green)
       : status === "stopping"
-        ? s(" ◼ STOPPING ", C.bar, true, C.yellow)
+        ? s(" ■ STOPPING ", C.bar, true, C.yellow)
         : s(" ■ STOPPED ", C.text, true, C.faint);
 
   const tabLabel = (v: View) => {
@@ -421,7 +421,7 @@ function App({ library }: { library: Book[] }) {
 
   const titleLine = (w: number) => {
     const title = [
-      s(" ◉ ", C.accent, true),
+      s(" ¶ ", C.accent, true),
       s("Prosodio Transcribe", C.text, true),
     ];
     // Full summary, else sizes only, else nothing.
@@ -803,7 +803,7 @@ function App({ library }: { library: Book[] }) {
           border
           borderStyle="rounded"
           borderColor={active ? C.green : C.faint}
-          title={` ◉ Prosodio Transcribe · ${status} `}
+          title={` ¶ Prosodio Transcribe · ${status} `}
           titleColor={C.accent}
         >
           {active ? (
