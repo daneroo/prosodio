@@ -329,6 +329,8 @@ function App({ library }: { library: Book[] }) {
         if (!b || queued.has(b.path) || active?.book.path === b.path)
           return flash("Already queued");
         setWaiting((w) => (w.some((x) => x.path === b.path) ? w : [...w, b]));
+        // Move on, so repeated ⏎ queues a run of books.
+        setCur(cur + 1);
         return flash(`Queued ${b.name}`);
       }
       if (ch === "A") {
