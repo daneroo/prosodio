@@ -583,8 +583,6 @@ function App({ library }: { library: Book[] }) {
       ],
       ["Tab", "view", 1],
       ["q", "quit", 2],
-      ["X", "clean", 5],
-      ["T", "auto-clean", 6],
       ["v", "layout", 3],
     ];
     if (searching)
@@ -924,61 +922,69 @@ function App({ library }: { library: Book[] }) {
     );
   }
 
-  // A: two boxes. The header box carries the run; the list box carries the
-  // views as tabs in its top edge. Also the fallback when B or C do not fit.
+  // A: three boxes. Top: storage and options, each with its key. Middle: the
+  // views, as tabs in its top edge. Bottom: the run. Also the fallback when B
+  // or C do not fit.
   const inner = width - 2;
   const runRows = height >= 18 ? 2 : 1;
   const filterH = view === "untranscribed" ? 1 : 0;
-  const listH = height - (2 + runRows) - 2 - filterH - 2;
+  const listH = height - 3 - 2 - filterH - 1 - (2 + runRows) - 1;
   const runColor =
     status === "running" ? C.green : status === "stopping" ? C.yellow : C.faint;
   const logo = [
     s(" ¶) ", LOGO_RUST, true),
     s("Prosodio Transcribe ", C.text, true),
   ];
-  const fullInfo = [
+  const k = (key: string) => s(key, C.key, true);
+  const settings: Seg[] = [
     s(" cache ", C.dim),
-    s(gib(storage.cache.bytes)),
-    s(" · work ", C.dim),
-    s(gib(storage.work.bytes)),
-    s(" · auto-clean ", C.dim),
+    s(`${storage.cache.count} files ${gib(storage.cache.bytes)}`),
+    s("  work ", C.dim),
+    s(`${storage.work.count} runs ${gib(storage.work.bytes)}`),
+    s("  "),
+    k("X"),
+    s(" clean", C.dim),
+    s("     "),
+    k("T"),
+    s(" auto-clean ", C.dim),
     s(autoClean ? "on" : "off", autoClean ? C.green : C.yellow, true),
-    s(" "),
   ];
-  const info =
-    segLen(logo) + segLen(fullInfo) + 5 <= width
-      ? fullInfo
-      : segLen(logo) + 22 <= width
-        ? [
-            s(
-              ` ${gib(storage.cache.bytes)} · ${gib(storage.work.bytes)} `,
-              C.dim,
-            ),
-          ]
-        : [];
+  const settingsShort: Seg[] = [
+    s(` ${gib(storage.cache.bytes)} · ${gib(storage.work.bytes)} `),
+    k("X"),
+    s(" clean ", C.dim),
+    k("T"),
+    s(" auto ", C.dim),
+    s(autoClean ? "on" : "off", autoClean ? C.green : C.yellow, true),
+  ];
   const runLines = (): Seg[][] => {
-    if (runRows === 1) return [progressSegs(inner)];
-    if (!active)
-      return [
-        [
-          statusSeg,
-          s(" "),
-          s(
-            waiting.length
-              ? `${waiting.length} waiting · S to start`
-              : "queue empty · ⏎ queues the selected book",
-            C.dim,
-          ),
-        ],
-        [s(` done ${done} · failed ${failed.length}`, C.dim)],
-      ];
+    if (!active) {
+      const what = waiting.length
+        ? `${waiting.length} waiting · S to start`
+        : "queue empty · ⏎ queues the selected book";
+      return runRows === 1
+        ? [[s(" "), s(what, C.dim)]]
+        : [[s(" "), s(what, C.dim)], []];
+    }
     const step =
       active.step === "to-wav" ? " converting to WAV 1/1" : " transcribing 1/1";
-    const nameW = Math.max(8, inner - segLen([statusSeg]) - 2 - step.length);
     const tail = ` ${right(`${active.percent}%`, 4)}  ${hms(elapsed)}${left !== null ? ` · ~${hms(left)} left` : ""} `;
+    if (runRows === 1) {
+      const barW = Math.max(6, Math.floor(inner * 0.2));
+      const nameW = Math.max(8, inner - 2 - barW - tail.length);
+      return [
+        [
+          s(" "),
+          s(fit(shortenName(active.book.name, nameW), nameW), C.text, true),
+          s(" "),
+          ...bar(barW, active.percent),
+          s(tail, C.text),
+        ],
+      ];
+    }
+    const nameW = Math.max(8, inner - 2 - step.length);
     return [
       [
-        statusSeg,
         s(" "),
         s(fit(shortenName(active.book.name, nameW), nameW), C.text, true),
         s(step, C.dim),
@@ -1001,10 +1007,11 @@ function App({ library }: { library: Book[] }) {
   });
   return (
     <box flexDirection="column" width={width} height={height}>
-      <Panel width={width} color={runColor} title={logo} right={info}>
-        {runLines().map((segs, i) => (
-          <Line key={i} width={inner} segs={segs} />
-        ))}
+      <Panel width={width} color={C.faint} title={logo}>
+        <Line
+          width={inner}
+          segs={segLen(settings) <= inner ? settings : settingsShort}
+        />
       </Panel>
       <Panel
         width={width}
@@ -1018,6 +1025,16 @@ function App({ library }: { library: Book[] }) {
         </box>
       </Panel>
       <Line width={width} segs={detailSegs()} />
+      <Panel
+        width={width}
+        color={runColor}
+        title={[s(" "), statusSeg, s(" ")]}
+        right={[s(` done ${done} · failed ${failed.length} `, C.dim)]}
+      >
+        {runLines().map((segs, i) => (
+          <Line key={i} width={inner} segs={segs} />
+        ))}
+      </Panel>
       <Line width={width} bg={C.bar} segs={legendSegs(width)} />
     </box>
   );
