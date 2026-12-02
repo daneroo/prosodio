@@ -953,7 +953,7 @@ function App({
     n(counts.epub),
     s("  ·  vtt ", C.dim),
     n(counts.vtt + done),
-    s("  ·  untranscribed with ebook ", C.dim),
+    s("  ·  epub&!vtt ", C.dim),
     n(books.filter((b) => b.hasEbook).length),
   ];
   const booksShort: Seg[] = booksLine.slice(0, 6);
