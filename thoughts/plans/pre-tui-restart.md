@@ -8,8 +8,9 @@ task → monitor → reporter design.
 - [x] Move the stderr reporter out of the engine into the CLI. `runWhisper`
       takes a reporter through `RunDeps` and defaults to the no-op one. `quiet`
       is removed (#78).
-- [ ] Cancellation for "stop now": pass an `AbortSignal` from `runWhisper` to
-      `runTask`'s `spawn`. Test it with a `sleep` child.
+- [x] Cancellation for "stop now": pass an `AbortSignal` from `runWhisper` to
+      `runTask`'s `spawn`. Test it with a `sleep` child (#82). A child killed by
+      a signal now fails instead of counting as success (#80).
 - [ ] Write cache entries (WAV, segment VTT) and the final VTT under a temporary
       name, then rename. A killed copy must not leave a file under the real
       name.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -57,6 +57,28 @@ describe("runWhisper task generation", () => {
       const retryRunWorkDir = await createUniqueRunWorkDir(runWorkDir);
       expect(retryRunWorkDir).not.toBe(runWorkDir);
       expect(existsSync(retryRunWorkDir)).toBe(true);
+    } finally {
+      await rm(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("an aborted run writes no output", async () => {
+    const tempRoot = await mkdtemp(join(tmpdir(), "whisper-runner-test-"));
+    try {
+      const outputDir = join(tempRoot, "output");
+      await mkdir(outputDir);
+      const run = runWhisper(
+        {
+          ...mockConfig,
+          dryRun: false,
+          outputDir,
+          runWorkDir: join(tempRoot, "work", "test-2025-01-01T00-00-00Z"),
+        },
+        { ...mockDeps, signal: AbortSignal.abort() },
+      );
+
+      await expect(run).rejects.toMatchObject({ name: "AbortError" });
+      expect(readdirSync(outputDir)).toEqual([]);
     } finally {
       await rm(tempRoot, { recursive: true, force: true });
     }

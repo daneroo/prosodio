@@ -4,7 +4,7 @@
  * ARCHITECTURE:
  *
  * Task is pure data (discriminated union on `kind`).
- * executeTask(task, reporter) pattern-matches on kind, runs the work,
+ * executeTask(task, reporter, signal?) pattern-matches on kind, runs the work,
  * returns a NEW task with elapsedMs filled (immutable).
  *
  * Process layer (internal):
@@ -59,6 +59,8 @@ export interface TaskConfig {
   stderrLogPath: string;
   /** Monitor to receive events from this task */
   monitor: TaskMonitor;
+  /** Aborting kills the child; runTask then rejects with an AbortError */
+  signal?: AbortSignal;
 }
 
 /**
@@ -153,18 +155,20 @@ export type Task = ToWavTask | TranscribeTask;
 export async function executeTask(
   task: Task,
   reporter: ProgressReporter,
+  signal?: AbortSignal,
 ): Promise<Task> {
   switch (task.kind) {
     case "to-wav":
-      return executeToWav(task, reporter);
+      return executeToWav(task, reporter, signal);
     case "transcribe":
-      return executeTranscribe(task, reporter);
+      return executeTranscribe(task, reporter, signal);
   }
 }
 
 async function executeToWav(
   task: ToWavTask,
   reporter: ProgressReporter,
+  signal?: AbortSignal,
 ): Promise<ToWavTask> {
   const start = Date.now();
 
@@ -205,6 +209,7 @@ async function executeToWav(
     stdoutLogPath: `${task.logPrefix}.stdout.log`,
     stderrLogPath: `${task.logPrefix}.stderr.log`,
     monitor,
+    signal,
   };
 
   const result = await runTask(config);
@@ -223,6 +228,7 @@ async function executeToWav(
 async function executeTranscribe(
   task: TranscribeTask,
   reporter: ProgressReporter,
+  signal?: AbortSignal,
 ): Promise<TranscribeTask> {
   const start = Date.now();
 
@@ -271,6 +277,7 @@ async function executeTranscribe(
     stdoutLogPath: `${task.outputPrefix}.stdout.log`,
     stderrLogPath: `${task.outputPrefix}.stderr.log`,
     monitor,
+    signal,
   };
 
   const result = await runTask(config);
@@ -335,6 +342,7 @@ export function runTask(config: TaskConfig): Promise<RunTaskResult> {
     const proc = spawn(config.command, config.args, {
       // Children must never read the terminal; output is captured below.
       stdio: ["ignore", "pipe", "pipe"],
+      signal: config.signal,
     }) as ChildProcess;
 
     // Emit all non-empty lines as events

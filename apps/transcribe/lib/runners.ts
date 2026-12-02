@@ -84,6 +84,8 @@ export interface RunResult {
 export interface RunDeps {
   /** Receives task progress; omitted means the run reports nothing. */
   reporter?: ProgressReporter;
+  /** Aborting stops the run: no final VTT, no new cache entry. */
+  signal?: AbortSignal;
   getAudioDurationSec?: (path: string) => Promise<number>;
 }
 
@@ -170,6 +172,8 @@ async function runWhisperPipeline(
   const getAudioDurationSec = deps?.getAudioDurationSec ?? getAudioFileDuration;
   // audio duration of the input
   const audioDurationSec = await getAudioDurationSec(config.input);
+  const signal = deps?.signal;
+  signal?.throwIfAborted();
   // Transcription duration: explicit limit if set, else full audio.
   const transcriptionDurationSec =
     config.durationSec > 0 ? config.durationSec : audioDurationSec;
@@ -253,8 +257,11 @@ async function runWhisperPipeline(
   // Execute tasks sequentially (skip in dry-run mode)
   if (!config.dryRun) {
     for (let i = 0; i < result.tasks.length; i++) {
-      result.tasks[i] = await executeTask(result.tasks[i]!, reporter);
+      // Also stops tasks served from the cache, which run no child.
+      signal?.throwIfAborted();
+      result.tasks[i] = await executeTask(result.tasks[i]!, reporter, signal);
     }
+    signal?.throwIfAborted();
   }
 
   // Stitch VTTs: read each segment, call @prosodio/vtt stitcher, write output

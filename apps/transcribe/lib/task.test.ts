@@ -121,6 +121,38 @@ test("runTask - a child killed by a signal fails", async () => {
   expect(events.find((e) => e.type === "done")?.result?.code).toBe(-1);
 });
 
+test("runTask - aborting kills the child and rejects", async () => {
+  const pidPath = join(WORK_DIR, "abort_test.pid");
+  const controller = new AbortController();
+  const config: TaskConfig = {
+    label: "abort",
+    command: "sh",
+    args: ["-c", `echo $$ > "${pidPath}"; exec sleep 10`],
+    stdoutLogPath: join(WORK_DIR, "abort_test.stdout.log"),
+    stderrLogPath: join(WORK_DIR, "abort_test.stderr.log"),
+    monitor: { onEvent() {} },
+    signal: controller.signal,
+  };
+
+  const running = runTask(config);
+  while (!existsSync(pidPath)) await Bun.sleep(10);
+  const pid = Number(await Bun.file(pidPath).text());
+  controller.abort();
+
+  await expect(running).rejects.toMatchObject({ name: "AbortError" });
+  // Signal 0 only checks that the process exists.
+  while (isRunning(pid)) await Bun.sleep(10);
+}, 2000);
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 test("runTask - children cannot read the terminal", async () => {
   const lines: string[] = [];
   const config: TaskConfig = {
