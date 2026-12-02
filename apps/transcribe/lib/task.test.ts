@@ -106,6 +106,21 @@ test("runTask - non-zero exit fails fast", async () => {
   expect(doneEvents[0]!.result?.code).toBe(7);
 });
 
+test("runTask - a child killed by a signal fails", async () => {
+  const events: TaskEvent[] = [];
+  const config: TaskConfig = {
+    label: "killed",
+    command: "sh",
+    args: ["-c", "kill -TERM $$"],
+    stdoutLogPath: join(WORK_DIR, "killed_test.stdout.log"),
+    stderrLogPath: join(WORK_DIR, "killed_test.stderr.log"),
+    monitor: { onEvent: (event) => void events.push(event) },
+  };
+
+  await expect(runTask(config)).rejects.toThrow("killed by SIGTERM");
+  expect(events.find((e) => e.type === "done")?.result?.code).toBe(-1);
+});
+
 test("runTask - children cannot read the terminal", async () => {
   const lines: string[] = [];
   const config: TaskConfig = {
