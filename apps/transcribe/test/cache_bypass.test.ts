@@ -16,7 +16,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, statSync } from "node:fs";
-import { readdir, rm } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -35,7 +35,7 @@ import {
 } from "./helpers.ts";
 
 const TEST_OUTPUT_DIR = join(config.outputDir, "cache-bypass-test");
-const CACHE_DIR = config.cacheDir;
+const CACHE_DIR = join(TEST_OUTPUT_DIR, "cache");
 
 const workDirCleanup = createWorkDirCleanup();
 
@@ -66,14 +66,6 @@ async function findJfkCacheFiles(): Promise<string[]> {
   return files;
 }
 
-// Helper: Clear cache files for JFK fixture
-async function clearJfkCache(): Promise<void> {
-  const files = await findJfkCacheFiles();
-  for (const file of files) {
-    await rm(file);
-  }
-}
-
 // Helper: Get modification times of cache files
 function getCacheMtimes(files: string[]): Date[] {
   return files.map((f) => statSync(f).mtime);
@@ -100,6 +92,7 @@ function createTestConfig(tag: string, cache: boolean): RunConfig {
     dryRun: false,
     wordTimestamps: false,
     cache,
+    cacheDir: CACHE_DIR,
     quiet: true,
     segmentSec: 0,
   };
@@ -117,8 +110,8 @@ describe("cache bypass", () => {
   });
 
   test("cache=false bypasses WAV and VTT cache", async () => {
-    // Step 1: Clear any existing JFK cache
-    await clearJfkCache();
+    // The suite starts with an isolated empty cache.
+    expect(await findJfkCacheFiles()).toEqual([]);
 
     // Step 2: Run WITHOUT cache
     const config1 = createTestConfig("nocache-1", false);

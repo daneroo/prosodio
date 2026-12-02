@@ -30,10 +30,12 @@
  *   - createWhisperCppMonitor: transcription progress (stderr)
  */
 
-import { type ChildProcess, spawn } from "node:child_process";
-import { createWriteStream } from "node:fs";
+import { spawn } from "node:child_process";
+import { createReadStream, createWriteStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
+import { publishFile } from "./publication.ts";
 import { basename } from "node:path";
-import { Buffer } from "node:buffer";
+import { createInterface } from "node:readline";
 import { type ProgressReporter } from "./progress.ts";
 import {
   parseRaw,
@@ -54,6 +56,7 @@ import { getAudioFileDuration } from "./audio.ts";
 export interface TaskConfig {
   label: string;
   command: string;
+  stdin?: "inherit" | "ignore";
   args: string[];
   stdoutLogPath: string;
   stderrLogPath: string;
@@ -145,6 +148,11 @@ export type Task = ToWavTask | TranscribeTask;
 // executeTask: pattern match on kind, return new Task with elapsedMs
 // ============================================================================
 
+interface TaskProgress {
+  durationSec: number;
+  onPercent(percent: number): void;
+}
+
 /**
  * Execute a task. Returns a new Task with elapsedMs set.
  * The input task is never modified.
@@ -153,18 +161,23 @@ export type Task = ToWavTask | TranscribeTask;
 export async function executeTask(
   task: Task,
   reporter: ProgressReporter,
+  progress?: TaskProgress,
+  signal?: AbortSignal,
 ): Promise<Task> {
+  signal?.throwIfAborted();
   switch (task.kind) {
     case "to-wav":
-      return executeToWav(task, reporter);
+      return executeToWav(task, reporter, progress, signal);
     case "transcribe":
-      return executeTranscribe(task, reporter);
+      return executeTranscribe(task, reporter, progress, signal);
   }
 }
 
 async function executeToWav(
   task: ToWavTask,
   reporter: ProgressReporter,
+  progress?: TaskProgress,
+  signal?: AbortSignal,
 ): Promise<ToWavTask> {
   const start = Date.now();
 
@@ -172,15 +185,16 @@ async function executeToWav(
   if (task.cache) {
     const cacheFile = Bun.file(task.cachePath);
     if (await cacheFile.exists()) {
-      await Bun.write(task.outputPath, cacheFile);
+      await copyArtifact(task.cachePath, task.outputPath, signal);
       return { ...task, elapsedMs: Date.now() - start };
     }
   }
 
   // Cache miss (or caching disabled) - run ffmpeg
-  const monitor = createAudioConversionMonitor(reporter);
+  const monitor = createAudioConversionMonitor(reporter, progress);
   const config: TaskConfig = {
     label: task.label,
+    stdin: progress ? "ignore" : "inherit",
     command: "ffmpeg",
     args: [
       "-y",
@@ -205,14 +219,15 @@ async function executeToWav(
     monitor,
   };
 
-  const result = await runTask(config);
-  if (result.code !== 0) {
-    throw new Error(`ffmpeg failed with exit code ${result.code}`);
-  }
+  await runTask(config, signal);
 
   // Cache the result (if enabled)
   if (task.cache) {
-    await Bun.write(task.cachePath, Bun.file(task.outputPath));
+    await publishFile(
+      task.cachePath,
+      (temporary) => copyArtifact(task.outputPath, temporary, signal),
+      signal,
+    );
   }
 
   return { ...task, elapsedMs: Date.now() - start };
@@ -221,6 +236,8 @@ async function executeToWav(
 async function executeTranscribe(
   task: TranscribeTask,
   reporter: ProgressReporter,
+  progress?: TaskProgress,
+  signal?: AbortSignal,
 ): Promise<TranscribeTask> {
   const start = Date.now();
 
@@ -248,9 +265,10 @@ async function executeTranscribe(
     ? ["--max-len", "1", "--split-on-word"]
     : [];
 
-  const monitor = createWhisperCppMonitor(reporter);
+  const monitor = createWhisperCppMonitor(reporter, progress?.onPercent);
   const config: TaskConfig = {
     label: task.label,
+    stdin: progress ? "ignore" : "inherit",
     command: "whisper-cli",
     args: [
       "--file",
@@ -271,10 +289,7 @@ async function executeTranscribe(
     monitor,
   };
 
-  const result = await runTask(config);
-  if (result.code !== 0) {
-    throw new Error(`whisper-cli failed with exit code ${result.code}`);
-  }
+  await runTask(config, signal);
 
   // Read raw whisper output and rewrite as typed VttTranscription
   const elapsedMs = Date.now() - start;
@@ -286,7 +301,11 @@ async function executeTranscribe(
   const durationSec =
     task.durationSec > 0
       ? task.durationSec
-      : await getAudioFileDuration(task.wavPath);
+      : await getAudioFileDuration(
+          task.wavPath,
+          progress ? `${task.outputPrefix}-ffprobe.stderr.log` : undefined,
+          signal,
+        );
   const provenance: ProvenanceTranscription = {
     input: basename(task.wavPath),
     model: task.model,
@@ -300,12 +319,32 @@ async function executeTranscribe(
 
   // Cache the result (if enabled) — provenance is now baked in
   if (task.cache) {
-    await Bun.write(task.cachePath, Bun.file(task.vttPath));
+    await publishFile(
+      task.cachePath,
+      (temporary) => copyArtifact(task.vttPath, temporary, signal),
+      signal,
+    );
   }
 
   // Returned TranscribeTask, as well as vtt file (and cache), will
   // unconditionally have the durationSec field.
   return { ...task, elapsedMs, durationSec };
+}
+
+// A cancellable copy can stop partway through a multi-GB WAV.
+async function copyArtifact(
+  source: string,
+  destination: string,
+  signal?: AbortSignal,
+) {
+  if (signal) {
+    signal.throwIfAborted();
+    await pipeline(createReadStream(source), createWriteStream(destination), {
+      signal,
+    });
+  } else {
+    await Bun.write(destination, Bun.file(source));
+  }
 }
 
 // ============================================================================
@@ -318,7 +357,11 @@ async function executeTranscribe(
  * All lines from both stdout and stderr are emitted as "line" events.
  * The monitor decides which lines to act on based on event.stream and its own regex.
  */
-export function runTask(config: TaskConfig): Promise<RunTaskResult> {
+export async function runTask(
+  config: TaskConfig,
+  signal?: AbortSignal,
+): Promise<RunTaskResult> {
+  signal?.throwIfAborted();
   const start = Date.now();
   const monitor = config.monitor;
 
@@ -331,45 +374,39 @@ export function runTask(config: TaskConfig): Promise<RunTaskResult> {
 
   return new Promise((resolve, reject) => {
     const proc = spawn(config.command, config.args, {
-      stdio: ["inherit", "pipe", "pipe"],
-    }) as ChildProcess;
+      stdio: [config.stdin ?? "inherit", "pipe", "pipe"],
+    });
 
-    // Emit all non-empty lines as events
-    function emitLines(stream: "stdout" | "stderr", data: Buffer) {
-      const text = data.toString();
-      const lines = text.split(/[\r\n]+/);
-      for (const line of lines) {
-        if (line.trim()) {
-          monitor.onEvent({ type: "line", stream, line });
-        }
-      }
+    const interrupt = () => proc.kill("SIGKILL");
+    signal?.addEventListener("abort", interrupt, { once: true });
+
+    // readline handles CR progress, split UTF-8 chunks and the final unterminated line.
+    for (const stream of ["stdout", "stderr"] as const) {
+      const input = proc[stream];
+      const log = stream === "stdout" ? stdoutLog : stderrLog;
+      input.on("data", (chunk) => log.write(chunk));
+      createInterface({ input, terminal: false, crlfDelay: Infinity }).on(
+        "line",
+        (line) => {
+          if (line.trim()) monitor.onEvent({ type: "line", stream, line });
+        },
+      );
     }
-
-    // Handle stdout: log + emit events
-    proc.stdout?.on("data", (data: Buffer) => {
-      stdoutLog.write(data);
-      emitLines("stdout", data);
-    });
-
-    // Handle stderr: log + emit events
-    proc.stderr?.on("data", (data: Buffer) => {
-      stderrLog.write(data);
-      emitLines("stderr", data);
-    });
 
     proc.on("error", (error: Error) => {
       monitor.onEvent({ type: "error", error });
       stdoutLog.end();
       stderrLog.end();
-      reject(error);
+      reject(Object.assign(error, { logPath: config.stderrLogPath }));
     });
 
-    proc.on("close", (code: number | null) => {
+    proc.on("close", (code, killedBy) => {
+      signal?.removeEventListener("abort", interrupt);
       const elapsedMs = Date.now() - start;
-      const result: RunTaskResult = { code: code ?? 0, elapsedMs };
-      monitor.onEvent({ type: "done", result });
-      const closeError =
-        code === 0 || code === null
+      const result: RunTaskResult = { code: code ?? -1, elapsedMs };
+      const closeError = killedBy
+        ? new Error(`${config.command} interrupted by ${killedBy}`)
+        : code === 0
           ? undefined
           : new Error(
               `Task "${config.label}" failed with exit code ${code}: ${config.command} ${config.args.join(
@@ -377,13 +414,23 @@ export function runTask(config: TaskConfig): Promise<RunTaskResult> {
               )}`,
             );
 
+      if (killedBy && closeError)
+        monitor.onEvent({ type: "error", error: closeError });
+      else monitor.onEvent({ type: "done", result });
+
       // Wait for write streams to finish
       let pending = 2;
       const finish = () => {
         pending--;
         if (pending === 0) {
+          if (signal?.aborted) {
+            reject(signal.reason);
+            return;
+          }
           if (closeError) {
-            reject(closeError);
+            reject(
+              Object.assign(closeError, { logPath: config.stderrLogPath }),
+            );
             return;
           }
           resolve(result);
@@ -462,9 +509,10 @@ function renderConsoleEvent(
  */
 export function createAudioConversionMonitor(
   reporter: ProgressReporter,
+  progress?: TaskProgress,
 ): TaskMonitor {
   let currentTaskLabel = "";
-  const regex = /size=\s*(\d+.*time=[\d:.]+)/;
+  const regex = /size=\s*(\d+.*time=(\d+):(\d+):([\d.]+))/;
 
   return {
     onEvent(event: TaskEvent): void {
@@ -480,6 +528,13 @@ export function createAudioConversionMonitor(
         const m = event.line.match(regex);
         if (m) {
           reporter.update(currentTaskLabel, m[1]!);
+          if (progress) {
+            const seconds =
+              Number(m[2]) * 3600 + Number(m[3]) * 60 + Number(m[4]);
+            progress.onPercent(
+              Math.min(100, Math.round((seconds / progress.durationSec) * 100)),
+            );
+          }
         }
       }
     },
@@ -492,6 +547,7 @@ export function createAudioConversionMonitor(
  */
 export function createWhisperCppMonitor(
   reporter: ProgressReporter,
+  onPercent?: (percent: number) => void,
 ): TaskMonitor {
   let currentTaskLabel = "";
   const regex = /progress\s*=\s*(\d+%)/;
@@ -510,6 +566,7 @@ export function createWhisperCppMonitor(
         const m = event.line.match(regex);
         if (m) {
           reporter.update(currentTaskLabel, m[1]!);
+          onPercent?.(parseInt(m[1]!, 10));
         }
       }
     },
