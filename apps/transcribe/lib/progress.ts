@@ -16,6 +16,17 @@
 
 import process from "node:process";
 
+export type BookProgress =
+  | { phase: "Probing" | "Publishing" }
+  | {
+      phase: "Converting" | "Transcribing";
+      segment: number;
+      segments: number;
+      percent?: number;
+    };
+
+export type ProgressSink = (progress: BookProgress) => void;
+
 /**
  * Stateful progress reporter for stderr output.
  * Handles updating a single line with carriage returns.

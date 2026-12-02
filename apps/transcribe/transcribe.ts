@@ -10,14 +10,11 @@ import {
 } from "./lib/runners.ts";
 import { preflightCheck } from "./lib/preflight.ts";
 import { parseDuration } from "./lib/duration.ts";
-import { config } from "./lib/config.ts";
+import { config, transcriptionDefaults } from "./lib/config.ts";
 
 // Configuration defaults
-const DEFAULT_MODEL = "tiny.en";
 const DEFAULT_OUTPUT_DIR = config.outputDir;
 const DEFAULT_WORKDIR_ROOT = config.workDir;
-const DEFAULT_THREADS = 6;
-const DEFAULT_DURATION = "0s";
 const DEFAULT_ITERATIONS = 1;
 
 if (import.meta.main) {
@@ -62,7 +59,7 @@ async function main(): Promise<void> {
     .option("model", {
       alias: "m",
       type: "string",
-      default: DEFAULT_MODEL,
+      default: transcriptionDefaults.modelShortName,
       describe: "Model shortname (tiny.en, base.en, small.en)",
       choices: ["tiny.en", "base.en", "small.en"],
     })
@@ -73,13 +70,13 @@ async function main(): Promise<void> {
     })
     .option("threads", {
       type: "number",
-      default: DEFAULT_THREADS,
+      default: transcriptionDefaults.threads,
       describe: "Number of threads for whisper-cpp",
     })
     .option("duration", {
       alias: "d",
       type: "string",
-      default: DEFAULT_DURATION,
+      default: `${transcriptionDefaults.durationSec}s`,
       describe:
         "Duration to transcribe (e.g., 25m, 1500s; use 0s for entire file)",
       coerce: (val: string) => parseCliDurationWithUnit(val, "duration"),
@@ -103,12 +100,12 @@ async function main(): Promise<void> {
     })
     .option("word-timestamps", {
       type: "boolean",
-      default: false,
+      default: transcriptionDefaults.wordTimestamps,
       describe: "Enable word-level timestamps",
     })
     .option("cache", {
       type: "boolean",
-      default: true,
+      default: transcriptionDefaults.cache,
       describe: "Enable WAV and VTT caching (use --no-cache to disable)",
     })
     .option("tag", {
@@ -174,7 +171,7 @@ async function main(): Promise<void> {
     dryRun,
     wordTimestamps,
     cache,
-    segmentSec: segment ?? 0,
+    segmentSec: segment ?? transcriptionDefaults.segmentSec,
   };
 
   // Preflight check

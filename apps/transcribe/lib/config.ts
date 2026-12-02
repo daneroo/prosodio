@@ -20,3 +20,12 @@ export const config = {
   // volatile data, so anchored at REPO_ROOT rather than DATA_DIR.
   fixturesDir: join(REPO_ROOT, "fixtures"),
 };
+
+export const transcriptionDefaults = {
+  modelShortName: "tiny.en",
+  threads: 6,
+  durationSec: 0,
+  segmentSec: 0,
+  cache: true,
+  wordTimestamps: false,
+} as const;

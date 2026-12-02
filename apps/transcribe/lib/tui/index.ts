@@ -4,6 +4,7 @@ import { emitKeypressEvents, type Key } from "node:readline";
 import { REPO_ROOT } from "../config.ts";
 import { readCatalog, untranscribedBooks } from "./catalog.ts";
 import { createQueueController } from "./queue-controller.ts";
+import { createBookRunner } from "./book-runner.ts";
 import { renderView } from "./view.ts";
 
 const enterScreen = "\x1b[?1049h\x1b[?25l";
@@ -19,26 +20,36 @@ export async function runTui(): Promise<void> {
     (root) => root.name === "private",
   );
   if (!roots) throw new Error("Private audiobook root is not configured");
-  const catalog = readCatalog(roots);
-  const library = untranscribedBooks(catalog);
-  const conflicts = catalog.books.filter((book) => book.outputConflict);
-  const queue = createQueueController(catalog);
+  const queue = createQueueController(readCatalog(roots), {
+    runBook: createBookRunner(),
+    onChange: draw,
+  });
 
   let showConflicts = false;
   let selected = 0;
   let message = "";
-  const visibleBooks = () => (showConflicts ? conflicts : library);
+  const visibleBooks = () => {
+    const { catalog } = queue.snapshot();
+    return showConflicts
+      ? catalog.books.filter((book) => book.outputConflict)
+      : untranscribedBooks(catalog);
+  };
 
   function draw() {
+    const snapshot = queue.snapshot();
+    const books = visibleBooks();
+    selected = Math.min(selected, Math.max(0, books.length - 1));
     stdout.write(
       clearScreen +
         renderView({
-          books: visibleBooks(),
-          conflictCount: conflicts.length,
+          books,
+          conflictCount: snapshot.catalog.books.filter(
+            (book) => book.outputConflict,
+          ).length,
           showConflicts,
           selected,
-          queue: queue.snapshot(),
-          message,
+          queue: snapshot,
+          message: snapshot.error ?? message,
           rows: stdout.rows || 24,
           columns: stdout.columns || 80,
         }),
@@ -50,17 +61,31 @@ export async function runTui(): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     function onKey(_text: string | undefined, key: Key) {
       try {
+        message = "";
+        const snapshot = queue.snapshot();
         if ((key.ctrl && key.name === "c") || key.name === "q") {
-          resolve();
+          if (!snapshot.active.length) resolve();
+          else {
+            if (key.ctrl) queue.stop();
+            message = "Quit when active work finishes";
+            draw();
+          }
           return;
         }
-        message = "";
+        if (key.name === "s") {
+          if (snapshot.status === "running") queue.stop();
+          else queue.start();
+          return;
+        }
         const books = visibleBooks();
         if (key.name === "up") selected = Math.max(0, selected - 1);
         if (key.name === "down") {
           selected = Math.min(Math.max(0, books.length - 1), selected + 1);
         }
-        if (key.name === "c" && conflicts.length > 0) {
+        if (
+          key.name === "c" &&
+          snapshot.catalog.books.some((book) => book.outputConflict)
+        ) {
           showConflicts = !showConflicts;
           selected = 0;
         }
@@ -70,6 +95,7 @@ export async function runTui(): Promise<void> {
           if (result === "added")
             message = `${book.basename} added to the queue`;
           if (result === "already-waiting") message = "Already waiting";
+          if (result === "already-active") message = "Already active";
           if (result === "ineligible") message = "This book cannot be queued";
         }
         draw();

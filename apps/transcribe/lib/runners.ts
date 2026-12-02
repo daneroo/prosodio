@@ -8,6 +8,7 @@ import {
   createNullProgressReporter,
   createProgressReporter,
   type ProgressReporter,
+  type ProgressSink,
 } from "./progress.ts";
 import {
   parseComposition,
@@ -84,6 +85,8 @@ export interface RunResult {
 
 /** Dependencies that can be injected for testing */
 export interface RunDeps {
+  /** The caller owns the terminal. Send structured updates and isolate child I/O. */
+  onProgress?: ProgressSink;
   getAudioDurationSec?: (path: string) => Promise<number>;
 }
 
@@ -106,7 +109,9 @@ export async function runWhisper(
     );
   }
 
-  const reporter = createReporter(runConfig);
+  const reporter = deps?.onProgress
+    ? createNullProgressReporter()
+    : createReporter(runConfig);
   const result = await runWhisperPipeline(runConfig, reporter, deps);
 
   if (existsSync(result.outputPath)) {
@@ -167,7 +172,15 @@ async function runWhisperPipeline(
   deps?: RunDeps,
 ): Promise<RunResult> {
   // injected audio duration getter for mocking : else real audio file duration
-  const getAudioDurationSec = deps?.getAudioDurationSec ?? getAudioFileDuration;
+  const report = deps?.onProgress;
+  report?.({ phase: "Probing" });
+  const getAudioDurationSec =
+    deps?.getAudioDurationSec ??
+    ((path: string) =>
+      getAudioFileDuration(
+        path,
+        report ? `${config.runWorkDir}/ffprobe.stderr.log` : undefined,
+      ));
   // audio duration of the input
   const audioDurationSec = await getAudioDurationSec(config.input);
   // Transcription duration: explicit limit if set, else full audio.
@@ -253,12 +266,32 @@ async function runWhisperPipeline(
   // Execute tasks sequentially (skip in dry-run mode)
   if (!config.dryRun) {
     for (let i = 0; i < result.tasks.length; i++) {
-      result.tasks[i] = await executeTask(result.tasks[i]!, reporter);
+      const task = result.tasks[i]!;
+      const segmentIndex = i % wavSegs.length;
+      const wav = wavSegs[segmentIndex]!;
+      const phase = task.kind === "to-wav" ? "Converting" : "Transcribing";
+      const progress = {
+        phase,
+        segment: segmentIndex + 1,
+        segments: wavSegs.length,
+      } as const;
+      report?.(progress);
+      result.tasks[i] = await executeTask(
+        task,
+        reporter,
+        report
+          ? {
+              durationSec: wav.durationSec || audioDurationSec - wav.startSec,
+              onPercent: (percent) => report({ ...progress, percent }),
+            }
+          : undefined,
+      );
     }
   }
 
   // Stitch VTTs: read each segment, call @prosodio/vtt stitcher, write output
   if (!config.dryRun) {
+    report?.({ phase: "Publishing" });
     const transcriptions: VttTranscription[] = [];
     for (let i = 0; i < wavSegs.length; i++) {
       const vttPath = `${config.runWorkDir}/${nameForSeg(i)}.vtt`;

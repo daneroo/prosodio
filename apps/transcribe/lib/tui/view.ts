@@ -16,30 +16,63 @@ const graphemes = new Intl.Segmenter();
 
 export function renderView(view: ViewSnapshot): string {
   const { books, conflictCount, queue, selected, showConflicts } = view;
-  const queueHeader = `Queue · Stopped · ${queue.waiting.length} waiting`;
+  const status = {
+    stopped: "Stopped",
+    running: "Running",
+    stopping: "Stopping",
+  }[queue.status];
+  const control =
+    queue.status === "running"
+      ? "S Stop queue"
+      : queue.status === "stopped" && queue.waiting.length
+        ? "S Start queue"
+        : "";
+  const queueHeader = [
+    `Queue · ${status} · ${queue.waiting.length} waiting`,
+    control,
+  ]
+    .filter(Boolean)
+    .join("  ·  ");
+  const activeLines = queue.active.map(({ book, progress }) => {
+    const segment =
+      "segments" in progress && progress.segments > 1
+        ? ` · segment ${progress.segment}/${progress.segments}`
+        : "";
+    const percent =
+      "percent" in progress && progress.percent !== undefined
+        ? ` · ${progress.percent}%`
+        : "";
+    return `  Active  ${progress.phase}${percent}${segment}  ·  ${book.basename}`;
+  });
   const footer = [
     "↑/↓ Select",
     showConflicts ? "C Library" : "Enter Add selected",
     !showConflicts && conflictCount > 0 ? "C Conflicts" : "",
-    "Q Quit",
+    !activeLines.length ? "Q Quit" : "",
   ]
     .filter(Boolean)
     .join("  ·  ");
 
-  if (view.rows < 8) {
+  if (view.rows < 8 + activeLines.length) {
     return [
       "Prosodio Transcribe",
       "Enlarge the terminal to browse",
       queueHeader,
-      "Q Quit",
+      ...activeLines,
+      ...(activeLines.length ? [] : ["Q Quit"]),
     ]
       .slice(-view.rows)
       .map((line) => fit(line, view.columns))
       .join("\r\n");
   }
 
-  const queueRows = Math.min(4, Math.max(1, Math.floor(view.rows / 5)));
-  const libraryRows = view.rows - queueRows - 6;
+  // Keep the selected library row visible even with two active jobs.
+  const queueRows = Math.min(
+    4,
+    Math.floor(view.rows / 5),
+    view.rows - activeLines.length - 7,
+  );
+  const libraryRows = view.rows - queueRows - activeLines.length - 6;
   const start = Math.max(0, selected - libraryRows + 1);
   const libraryLines = books
     .slice(start, start + libraryRows)
@@ -73,6 +106,7 @@ export function renderView(view: ViewSnapshot): string {
     ...pad(libraryLines, libraryRows),
     "",
     queueHeader,
+    ...activeLines,
     ...pad(waitingLines, queueRows),
     view.message,
     footer,
