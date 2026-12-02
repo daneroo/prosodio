@@ -17,6 +17,7 @@ import {
   type VttTranscription,
 } from "@prosodio/vtt";
 import { writeVttComposition } from "./vtt-writer.ts";
+import { writeAtomically } from "./publish.ts";
 import {
   executeTask,
   type Task,
@@ -291,7 +292,10 @@ async function runWhisperPipeline(
         plannedSegmentDurationSec: segDurationSec,
       },
     );
-    await writeVttComposition(result.outputPath, composition);
+    // The final VTT marks the book as done, so it must never be partial.
+    await writeAtomically(result.outputPath, (tmp) =>
+      writeVttComposition(tmp, composition),
+    );
   }
 
   return result;

@@ -11,9 +11,9 @@ task → monitor → reporter design.
 - [x] Cancellation for "stop now": pass an `AbortSignal` from `runWhisper` to
       `runTask`'s `spawn`. Test it with a `sleep` child (#82). A child killed by
       a signal now fails instead of counting as success (#80).
-- [ ] Write cache entries (WAV, segment VTT) and the final VTT under a temporary
-      name, then rename. A killed copy must not leave a file under the real
-      name.
+- [x] Write cache entries (WAV, segment VTT) and the final VTT under a temporary
+      name, then rename. A killed copy must not leave a file under the real name
+      (#84). No fsync: the homelab is behind two UPSes in series.
 - [ ] Then grill the TUI: one-sentence goal, the Pick and Run screens in words,
       an OpenTUI prototype judged in a real terminal. Old work:
       `transcribe-tui-disaster-codex`, spec #66. The TUI replaces `do-series.sh`
