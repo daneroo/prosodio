@@ -7,7 +7,7 @@ import { join } from "node:path";
  * from lib/ (app -> apps -> repo root). A later step adds DATA_DIR / CORPORA_DIR
  * env overrides and promotes this to packages/config.
  */
-export const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
+const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const DATA_DIR = join(REPO_ROOT, "data", "transcribe");
 
 export const config = {
@@ -20,12 +20,3 @@ export const config = {
   // volatile data, so anchored at REPO_ROOT rather than DATA_DIR.
   fixturesDir: join(REPO_ROOT, "fixtures"),
 };
-
-export const transcriptionDefaults = {
-  modelShortName: "tiny.en",
-  threads: 6,
-  durationSec: 0,
-  segmentSec: 0,
-  cache: true,
-  wordTimestamps: false,
-} as const;

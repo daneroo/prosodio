@@ -8,7 +8,6 @@ import {
   createNullProgressReporter,
   createProgressReporter,
   type ProgressReporter,
-  type ProgressSink,
 } from "./progress.ts";
 import {
   parseComposition,
@@ -51,7 +50,6 @@ export interface RunConfig {
   dryRun: boolean;
   wordTimestamps: boolean;
   cache: boolean; // Enable WAV and VTT caching
-  cacheDir?: string; // Override the default cache directory
   quiet?: boolean; // Suppress progress output to stderr
   segmentSec: number; // Segment duration in seconds (0 = auto 37h)
 }
@@ -81,15 +79,11 @@ export function createRunWorkDir({
 export interface RunResult {
   tasks: Task[];
   outputPath: string;
-  runWorkDir?: string;
   vttResult?: ParseResult<VttComposition>;
 }
 
 /** Dependencies that can be injected for testing */
 export interface RunDeps {
-  signal?: AbortSignal;
-  /** The caller owns the terminal. Send structured updates and isolate child I/O. */
-  onProgress?: ProgressSink;
   getAudioDurationSec?: (path: string) => Promise<number>;
 }
 
@@ -100,7 +94,6 @@ export async function runWhisper(
   config: RunConfig,
   deps?: RunDeps,
 ): Promise<RunResult> {
-  deps?.signal?.throwIfAborted();
   let runConfig = config;
   if (!config.dryRun) {
     const runWorkDir = await createUniqueRunWorkDir(config.runWorkDir);
@@ -113,11 +106,8 @@ export async function runWhisper(
     );
   }
 
-  const reporter = deps?.onProgress
-    ? createNullProgressReporter()
-    : createReporter(runConfig);
+  const reporter = createReporter(runConfig);
   const result = await runWhisperPipeline(runConfig, reporter, deps);
-  if (!runConfig.dryRun) result.runWorkDir = runConfig.runWorkDir;
 
   if (existsSync(result.outputPath)) {
     const content = await Bun.file(result.outputPath).text();
@@ -177,21 +167,9 @@ async function runWhisperPipeline(
   deps?: RunDeps,
 ): Promise<RunResult> {
   // injected audio duration getter for mocking : else real audio file duration
-  const report = deps?.onProgress;
-  const signal = deps?.signal;
-  signal?.throwIfAborted();
-  report?.({ phase: "Probing" });
-  const getAudioDurationSec =
-    deps?.getAudioDurationSec ??
-    ((path: string) =>
-      getAudioFileDuration(
-        path,
-        report ? `${config.runWorkDir}/ffprobe.stderr.log` : undefined,
-        signal,
-      ));
+  const getAudioDurationSec = deps?.getAudioDurationSec ?? getAudioFileDuration;
   // audio duration of the input
   const audioDurationSec = await getAudioDurationSec(config.input);
-  signal?.throwIfAborted();
   // Transcription duration: explicit limit if set, else full audio.
   const transcriptionDurationSec =
     config.durationSec > 0 ? config.durationSec : audioDurationSec;
@@ -232,7 +210,7 @@ async function runWhisperPipeline(
       outputPath: `${outPrefix}.wav`,
       startSec: seg.startSec,
       durationSec: seg.durationSec,
-      cachePath: getWavCachePath(name, config.cacheDir),
+      cachePath: getWavCachePath(name),
       cache: config.cache,
       logPrefix: `${outPrefix}-ffmpeg`,
     };
@@ -260,7 +238,6 @@ async function runWhisperPipeline(
         config.modelShortName,
         config.wordTimestamps,
         durationSec,
-        config.cacheDir,
       ),
       cache: config.cache,
     } satisfies TranscribeTask;
@@ -276,38 +253,14 @@ async function runWhisperPipeline(
   // Execute tasks sequentially (skip in dry-run mode)
   if (!config.dryRun) {
     for (let i = 0; i < result.tasks.length; i++) {
-      const task = result.tasks[i]!;
-      const segmentIndex = i % wavSegs.length;
-      const wav = wavSegs[segmentIndex]!;
-      const phase = task.kind === "to-wav" ? "Converting" : "Transcribing";
-      const progress = {
-        phase,
-        segment: segmentIndex + 1,
-        segments: wavSegs.length,
-      } as const;
-      signal?.throwIfAborted();
-      report?.(progress);
-      result.tasks[i] = await executeTask(
-        task,
-        reporter,
-        report
-          ? {
-              durationSec: wav.durationSec || audioDurationSec - wav.startSec,
-              onPercent: (percent) => report({ ...progress, percent }),
-            }
-          : undefined,
-        signal,
-      );
+      result.tasks[i] = await executeTask(result.tasks[i]!, reporter);
     }
   }
 
   // Stitch VTTs: read each segment, call @prosodio/vtt stitcher, write output
   if (!config.dryRun) {
-    signal?.throwIfAborted();
-    report?.({ phase: "Publishing" });
     const transcriptions: VttTranscription[] = [];
     for (let i = 0; i < wavSegs.length; i++) {
-      signal?.throwIfAborted();
       const vttPath = `${config.runWorkDir}/${nameForSeg(i)}.vtt`;
       const content = await Bun.file(vttPath).text();
       const { value } = parseTranscription(content);
@@ -331,7 +284,7 @@ async function runWhisperPipeline(
         plannedSegmentDurationSec: segDurationSec,
       },
     );
-    await writeVttComposition(result.outputPath, composition, signal);
+    await writeVttComposition(result.outputPath, composition);
   }
 
   return result;

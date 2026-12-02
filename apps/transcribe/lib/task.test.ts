@@ -99,10 +99,7 @@ test("runTask - non-zero exit fails fast", async () => {
     monitor,
   };
 
-  await expect(runTask(config)).rejects.toMatchObject({
-    message: expect.stringContaining("exit code 7"),
-    logPath: stderrLogPath,
-  });
+  await expect(runTask(config)).rejects.toThrow("exit code 7");
 
   const doneEvents = events.filter((e) => e.type === "done");
   expect(doneEvents.length).toBe(1);

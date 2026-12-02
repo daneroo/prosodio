@@ -2,6 +2,8 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { config } from "./config.ts";
 
+const CACHE_ROOT = config.cacheDir;
+
 function ensureDir(dir: string): void {
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true });
@@ -11,11 +13,8 @@ function ensureDir(dir: string): void {
 /**
  * Get WAV cache path. Caller provides full base name (e.g., "hobbit" or "hobbit-seg00-d10m").
  */
-export function getWavCachePath(
-  baseName: string,
-  cacheDir = config.cacheDir,
-): string {
-  const dir = join(cacheDir, "wav");
+export function getWavCachePath(baseName: string): string {
+  const dir = join(CACHE_ROOT, "wav");
   ensureDir(dir);
   return join(dir, `${baseName}.wav`);
 }
@@ -29,9 +28,8 @@ export function getVttCachePath(
   model: string,
   wordTimestamps: boolean,
   durationSec: number = 0,
-  cacheDir = config.cacheDir,
 ): string {
-  const dir = join(cacheDir, "vtt");
+  const dir = join(CACHE_ROOT, "vtt");
   ensureDir(dir);
   const m = model.replace(/\./g, "-");
   const wt = wordTimestamps ? "wt1" : "wt0";
