@@ -325,13 +325,21 @@ function App({ library }: { library: Book[] }) {
       if (ch === "o") return setSort((x) => SORTS[(SORTS.indexOf(x) + 1) % 4]!);
       if (ch === "d") return setShowDur((x) => !x);
       if (key.name === "return") {
+        // Toggle: queue or unqueue, then move on so ⏎ ⏎ ↓ ⏎ works.
         const b = shown[cur];
-        if (!b || queued.has(b.path) || active?.book.path === b.path)
-          return flash("Already queued");
-        setWaiting((w) => (w.some((x) => x.path === b.path) ? w : [...w, b]));
-        // Move on, so repeated ⏎ queues a run of books.
+        if (!b) return;
+        if (active?.book.path === b.path)
+          return flash("Being transcribed · S stops the queue");
+        const isQueued = queued.has(b.path);
+        setWaiting((w) =>
+          isQueued
+            ? w.filter((x) => x.path !== b.path)
+            : w.some((x) => x.path === b.path)
+              ? w
+              : [...w, b],
+        );
         setCur(cur + 1);
-        return flash(`Queued ${b.name}`);
+        return flash(`${isQueued ? "Unqueued" : "Queued"} ${b.name}`);
       }
       if (ch === "A") {
         const add = shown.filter(
@@ -540,7 +548,7 @@ function App({ library }: { library: Book[] }) {
     const local: Array<[string, string, number]> =
       view === "untranscribed"
         ? [
-            ["⏎", "add", 0],
+            ["⏎", "queue/unqueue", 0],
             ["A", "add all", 1],
             ["/", "search", 1],
             ["e", "ebook", 2],
