@@ -216,7 +216,12 @@ async function executeToWav(
 
   const result = await runTask(config);
   if (result.code !== 0) {
-    throw new Error(`ffmpeg failed with exit code ${result.code}`);
+    throw Object.assign(
+      new Error(`ffmpeg failed with exit code ${result.code}`),
+      {
+        logPath: config.stderrLogPath,
+      },
+    );
   }
 
   // Cache the result (if enabled)
@@ -284,7 +289,12 @@ async function executeTranscribe(
 
   const result = await runTask(config);
   if (result.code !== 0) {
-    throw new Error(`whisper-cli failed with exit code ${result.code}`);
+    throw Object.assign(
+      new Error(`whisper-cli failed with exit code ${result.code}`),
+      {
+        logPath: config.stderrLogPath,
+      },
+    );
   }
 
   // Read raw whisper output and rewrite as typed VttTranscription

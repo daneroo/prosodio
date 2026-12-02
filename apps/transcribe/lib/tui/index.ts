@@ -4,7 +4,7 @@ import { emitKeypressEvents, type Key } from "node:readline";
 import { REPO_ROOT } from "../config.ts";
 import { readCatalog, untranscribedBooks, type Catalog } from "./catalog.ts";
 import { createQueueController } from "./queue-controller.ts";
-import { createBookRunner } from "./book-runner.ts";
+import { checkBookRunner, createBookRunner } from "./book-runner.ts";
 import { renderView } from "./view.ts";
 
 const enterScreen = "\x1b[?1049h\x1b[?25l";
@@ -21,11 +21,13 @@ export async function runTui(): Promise<void> {
   );
   if (!roots) throw new Error("Private audiobook root is not configured");
   const queue = createQueueController(readCatalog(roots), {
+    preflight: () => checkBookRunner(roots.transcriptionsDir),
     runBook: createBookRunner(),
     onChange: draw,
   });
 
   let showConflicts = false;
+  let showFailures = false;
   let selected = 0;
   let waitingSelected = 0;
   let focus: "library" | "search" | "queue" = "library";
@@ -41,7 +43,8 @@ export async function runTui(): Promise<void> {
   function draw() {
     const snapshot = queue.snapshot();
     const books = visibleBooks(snapshot.catalog);
-    selected = Math.min(selected, Math.max(0, books.length - 1));
+    const count = showFailures ? snapshot.failures.length : books.length;
+    selected = Math.min(selected, Math.max(0, count - 1));
     waitingSelected = Math.min(
       waitingSelected,
       Math.max(0, snapshot.waiting.length - 1),
@@ -54,6 +57,8 @@ export async function runTui(): Promise<void> {
             (book) => book.outputConflict,
           ).length,
           showConflicts,
+          showFailures,
+          canRetry: showFailures && queue.canRetry(selected, requireEbook),
           selected,
           waitingSelected,
           focus,
@@ -115,6 +120,13 @@ export async function runTui(): Promise<void> {
           else queue.start();
           return;
         }
+        if (key.name === "f") {
+          showFailures = !showFailures;
+          focus = "library";
+          selected = 0;
+          draw();
+          return;
+        }
         if (focus === "queue") {
           const book = snapshot.waiting[waitingSelected];
           if (key.name === "up")
@@ -127,6 +139,16 @@ export async function runTui(): Promise<void> {
           }
           if (book && (key.name === "delete" || key.name === "backspace")) {
             queue.removeWaiting(book.audioPath);
+          }
+          draw();
+          return;
+        }
+        if (showFailures) {
+          if (key.name === "up") selected = Math.max(0, selected - 1);
+          if (key.name === "down") selected++;
+          if (key.name === "return" && queue.canRetry(selected, requireEbook)) {
+            queue.retry(selected, requireEbook);
+            message = "Retry added to the queue";
           }
           draw();
           return;

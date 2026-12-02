@@ -5,6 +5,8 @@ interface ViewSnapshot {
   books: readonly CatalogBook[];
   conflictCount: number;
   showConflicts: boolean;
+  showFailures: boolean;
+  canRetry: boolean;
   selected: number;
   waitingSelected: number;
   focus: "library" | "search" | "queue";
@@ -21,7 +23,16 @@ interface ViewSnapshot {
 const graphemes = new Intl.Segmenter();
 
 export function renderView(view: ViewSnapshot): string {
-  const { books, conflictCount, focus, queue, selected, showConflicts } = view;
+  const {
+    books,
+    conflictCount,
+    focus,
+    queue,
+    selected,
+    showConflicts,
+    showFailures,
+  } = view;
+  const failedLabel = `Failed (${queue.failures.length})`;
   const status = {
     stopped: "Stopped",
     running: "Running",
@@ -51,15 +62,30 @@ export function renderView(view: ViewSnapshot): string {
     return `  Active  ${progress.phase}${percent}${segment}  ·  ${book.basename}`;
   });
   const keys = {
-    library: [
-      "Tab Queue",
-      "↑/↓ Select",
-      showConflicts ? "C Library" : "Enter Add selected",
-      !showConflicts ? `A Add all filtered (${view.eligibleCount})` : "",
-      !showConflicts && conflictCount > 0 ? "C Conflicts" : "",
-    ],
+    library: showFailures
+      ? [
+          "F Library",
+          "Tab Queue",
+          "↑/↓ Select",
+          view.canRetry ? "Enter Retry" : "",
+        ]
+      : [
+          `F ${failedLabel}`,
+          "Tab Queue",
+          "↑/↓ Select",
+          showConflicts ? "C Library" : "Enter Add selected",
+          !showConflicts ? `A Add all filtered (${view.eligibleCount})` : "",
+          !showConflicts && conflictCount > 0 ? "C Conflicts" : "",
+        ],
     search: ["Type to search", "Backspace Erase", "Enter/Esc Done"],
-    queue: ["Tab Library", "↑/↓ Select", "+/= Up", "- Down", "Del/Bksp Remove"],
+    queue: [
+      showFailures ? "F Library" : `F ${failedLabel}`,
+      showFailures ? "Tab Failed" : "Tab Library",
+      "↑/↓ Select",
+      "+/= Up",
+      "- Down",
+      "Del/Bksp Remove",
+    ],
   };
   const footer = [
     ...keys[focus],
@@ -74,6 +100,7 @@ export function renderView(view: ViewSnapshot): string {
       "Enlarge the terminal to browse",
       queueHeader,
       ...activeLines,
+      ...(view.message ? [view.message] : []),
       ...(activeLines.length ? [] : ["Q Quit"]),
     ]
       .slice(-view.rows)
@@ -88,14 +115,25 @@ export function renderView(view: ViewSnapshot): string {
     view.rows - activeLines.length - 7,
   );
   const libraryRows = view.rows - queueRows - activeLines.length - 6;
-  const start = Math.max(0, selected - libraryRows + 1);
-  const libraryLines = books
-    .slice(start, start + libraryRows)
-    .map((book, index) => {
-      const label = showConflicts ? book.relativePath : book.basename;
+  const failure = showFailures ? queue.failures[selected] : undefined;
+  const logLines = failure?.logPath
+    ? wrap(`Log  ${failure.logPath}`, view.columns, libraryRows - 1)
+    : [];
+  const listRows = libraryRows - logLines.length;
+  const start = Math.max(0, selected - listRows + 1);
+  const labels = showFailures
+    ? queue.failures.map(({ book }) => book.basename)
+    : books.map((book) => (showConflicts ? book.relativePath : book.basename));
+  const libraryLines = labels
+    .slice(start, start + listRows)
+    .map((label, index) => {
       return `${focus !== "queue" && start + index === selected ? "> " : "  "}${label}`;
     });
-  if (books.length === 0) libraryLines.push("  No matching books");
+  if (labels.length === 0) {
+    libraryLines.push(
+      showFailures ? "  No failed attempts" : "  No matching books",
+    );
+  }
 
   const waitingStart =
     focus === "queue" ? Math.max(0, view.waitingSelected - queueRows + 1) : 0;
@@ -107,12 +145,16 @@ export function renderView(view: ViewSnapshot): string {
     );
   if (queue.waiting.length === 0) waitingLines.push("  No books waiting");
 
-  const libraryHeader = showConflicts
-    ? `Duplicate output basenames · ${conflictCount} books blocked`
-    : `Untranscribed · ${books.length} books${conflictCount ? ` · ${conflictCount} with conflicts` : ""}`;
-  const filters = showConflicts
-    ? ""
-    : `E Ebook [${view.requireEbook ? "Required" : "Optional"}]  ·  O Sort [${view.sort === "newest" ? "M4B newest" : "Filename"}]  ·  / Search [${view.search}]`;
+  const libraryHeader = showFailures
+    ? failedLabel
+    : showConflicts
+      ? `Duplicate output basenames · ${conflictCount} books blocked`
+      : `Untranscribed · ${books.length} books${conflictCount ? ` · ${conflictCount} with conflicts` : ""}`;
+  const filters = showFailures
+    ? (failure?.error ?? "")
+    : showConflicts
+      ? ""
+      : `E Ebook [${view.requireEbook ? "Required" : "Optional"}]  ·  O Sort [${view.sort === "newest" ? "M4B newest" : "Filename"}]  ·  / Search [${view.search}]`;
 
   const pad = (lines: string[], count: number) =>
     Array.from({ length: count }, (_, index) => lines[index] ?? "");
@@ -121,7 +163,8 @@ export function renderView(view: ViewSnapshot): string {
     "Prosodio Transcribe",
     libraryHeader,
     filters,
-    ...pad(libraryLines, libraryRows),
+    ...pad(libraryLines, listRows),
+    ...logLines,
     queueHeader,
     ...activeLines,
     ...pad(waitingLines, queueRows),
@@ -130,6 +173,30 @@ export function renderView(view: ViewSnapshot): string {
   ]
     .map((line) => fit(line, view.columns))
     .join("\r\n");
+}
+
+function wrap(line: string, columns: number, maxRows: number): string[] {
+  if (maxRows < 1) return [];
+  const safe = line.replace(/\p{Cc}/gu, " ");
+  const rows: string[] = [];
+  let row = "";
+  let width = 0;
+  for (const { segment, index } of graphemes.segment(safe)) {
+    const size = Bun.stringWidth(segment);
+    if (width + size > columns && row) {
+      if (rows.length + 1 === maxRows) {
+        rows.push(fit(row + safe.slice(index), columns));
+        return rows;
+      }
+      rows.push(row);
+      row = "";
+      width = 0;
+    }
+    row += segment;
+    width += size;
+  }
+  if (row) rows.push(row);
+  return rows;
 }
 
 function fit(line: string, columns: number): string {

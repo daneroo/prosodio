@@ -6,16 +6,24 @@ interface ActiveBook {
   book: CatalogBook;
 }
 
+interface BookFailure {
+  book: CatalogBook;
+  error: string;
+  logPath?: string;
+}
+
 export interface QueueSnapshot {
   catalog: Catalog;
   status: "stopped" | "running" | "stopping";
   waiting: readonly CatalogBook[];
   active: readonly ActiveBook[];
+  failures: readonly BookFailure[];
   error?: string;
 }
 
 interface QueueOptions {
   slots?: 1 | 2;
+  preflight?(): string | undefined;
   runBook(book: CatalogBook, report: ProgressSink): Promise<void>;
   onChange?(): void;
 }
@@ -26,6 +34,7 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
   );
   let waiting = new Map<string, CatalogBook>();
   const active = new Map<string, ActiveBook>();
+  const failures: BookFailure[] = [];
   let status: QueueSnapshot["status"] = "stopped";
   let error: string | undefined;
 
@@ -39,8 +48,16 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
       booksByPath.set(book.audioPath, { ...book, processed: true });
       catalog = { books: [...booksByPath.values()] };
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : String(cause);
-      stop();
+      failures.push({
+        book,
+        error: cause instanceof Error ? cause.message : String(cause),
+        logPath:
+          cause instanceof Error &&
+          "logPath" in cause &&
+          typeof cause.logPath === "string"
+            ? cause.logPath
+            : undefined,
+      });
     } finally {
       active.delete(book.audioPath);
       dispatch();
@@ -51,6 +68,12 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
     while (status === "running" && active.size < (options.slots ?? 1)) {
       const book = waiting.values().next().value;
       if (!book) break;
+      const reason = options.preflight?.();
+      if (reason) {
+        error = reason;
+        status = active.size ? "stopping" : "stopped";
+        break;
+      }
       waiting.delete(book.audioPath);
       active.set(book.audioPath, { book, progress: { phase: "Probing" } });
       void run(book);
@@ -83,6 +106,16 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
     return books;
   }
 
+  function enqueue(audioPath: string, requireEbook = true) {
+    const book = booksByPath.get(audioPath);
+    if (!book) return "ineligible";
+    const result = enqueueStatus(book, requireEbook);
+    if (result !== "eligible") return result;
+    waiting.set(audioPath, book);
+    dispatch();
+    return "added";
+  }
+
   return {
     snapshot(): QueueSnapshot {
       return {
@@ -90,17 +123,21 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
         status,
         waiting: [...waiting.values()],
         active: [...active.values()],
+        failures: [...failures],
         error,
       };
     },
-    enqueue(audioPath: string, requireEbook = true) {
-      const book = booksByPath.get(audioPath);
-      if (!book) return "ineligible";
-      const result = enqueueStatus(book, requireEbook);
-      if (result !== "eligible") return result;
-      waiting.set(audioPath, book);
-      dispatch();
-      return "added";
+    enqueue,
+    canRetry(index: number, requireEbook = true) {
+      const path = failures[index]?.book.audioPath;
+      const book = path === undefined ? undefined : booksByPath.get(path);
+      return !!book && enqueueStatus(book, requireEbook) === "eligible";
+    },
+    retry(index: number, requireEbook = true) {
+      const failure = failures[index];
+      return failure
+        ? enqueue(failure.book.audioPath, requireEbook)
+        : "ineligible";
     },
     eligibleCount(audioPaths: readonly string[], requireEbook = true) {
       return eligibleBooks(audioPaths, requireEbook).length;

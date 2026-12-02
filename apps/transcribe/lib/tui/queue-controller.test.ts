@@ -199,6 +199,8 @@ test("two active slots keep progress with each book as another book starts", asy
     books,
     conflictCount: 0,
     showConflicts: false,
+    showFailures: false,
+    canRetry: false,
     selected: 2,
     waitingSelected: 0,
     focus: "library",
@@ -246,4 +248,196 @@ test("two active slots keep progress with each book as another book starts", asy
   c.done.resolve();
   await c.done.promise;
   expect(queue.snapshot().status).toBe("stopped");
+});
+
+test("a book failure stays inspectable while the next book succeeds", async () => {
+  const damaged = book("Damaged");
+  const next = book("Next");
+  const logPath = "/work/Damaged/ffprobe.stderr.log";
+  const queue = createQueueController(
+    { books: [damaged, next] },
+    {
+      async runBook(item) {
+        if (item === damaged) {
+          throw Object.assign(new Error("Invalid audio"), { logPath });
+        }
+      },
+    },
+  );
+
+  queue.enqueueAll([damaged.audioPath, next.audioPath]);
+  queue.start();
+  await Promise.resolve();
+  await Promise.resolve();
+
+  expect(queue.snapshot()).toMatchObject({
+    status: "stopped",
+    waiting: [],
+    active: [],
+    failures: [{ book: damaged, error: "Invalid audio", logPath }],
+    catalog: { books: [{ processed: false }, { processed: true }] },
+  });
+});
+
+test("a shared preflight failure holds waiting books while a sibling finishes", async () => {
+  const first = book("First");
+  const sibling = book("Sibling");
+  const waiting = book("Waiting");
+  const firstDone = Promise.withResolvers<void>();
+  const siblingDone = Promise.withResolvers<void>();
+  let preflightError: string | undefined;
+  const queue = createQueueController(
+    { books: [first, sibling, waiting] },
+    {
+      slots: 2,
+      preflight: () => preflightError,
+      runBook(item) {
+        if (item === first) return firstDone.promise;
+        if (item === sibling) return siblingDone.promise;
+        return Promise.resolve();
+      },
+    },
+  );
+  queue.enqueueAll([first.audioPath, sibling.audioPath, waiting.audioPath]);
+  queue.start();
+  preflightError = "Transcript directory is unwritable";
+  firstDone.resolve();
+  await firstDone.promise;
+  expect(queue.snapshot()).toMatchObject({
+    status: "stopping",
+    active: [{ book: sibling }],
+    waiting: [waiting],
+    error: preflightError,
+    failures: [],
+  });
+
+  preflightError = undefined;
+  queue.start();
+  siblingDone.resolve();
+  await siblingDone.promise;
+  expect(queue.snapshot()).toMatchObject({
+    status: "stopped",
+    waiting: [waiting],
+    active: [],
+    error: "Transcript directory is unwritable",
+  });
+
+  queue.start();
+  await Promise.resolve();
+  expect(queue.snapshot()).toMatchObject({
+    status: "stopped",
+    waiting: [],
+    error: undefined,
+    catalog: {
+      books: [{ processed: true }, { processed: true }, { processed: true }],
+    },
+  });
+});
+
+test("Retry uses Add eligibility and appends without starting the queue", async () => {
+  const failed = book("Failed", { hasMatchingEbook: false });
+  const next = book("Next");
+  const attempt = Promise.withResolvers<void>();
+  const queue = createQueueController(
+    { books: [failed, next] },
+    {
+      runBook: (item) =>
+        item === failed ? attempt.promise : Promise.resolve(),
+    },
+  );
+
+  queue.enqueue(failed.audioPath, false);
+  queue.start();
+  attempt.reject(new Error("Invalid audio"));
+  await attempt.promise.catch(() => {});
+  expect(queue.canRetry(0)).toBe(false);
+  expect(queue.retry(0)).toBe("ineligible");
+
+  queue.enqueue(next.audioPath);
+  expect(queue.canRetry(0, false)).toBe(true);
+  expect(queue.retry(0, false)).toBe("added");
+  expect(queue.retry(0, false)).toBe("already-waiting");
+  expect(queue.enqueue(failed.audioPath, false)).toBe("already-waiting");
+  expect(queue.snapshot()).toMatchObject({
+    status: "stopped",
+    waiting: [next, failed],
+  });
+});
+
+test("a running retry deduplicates and success disables earlier retries", async () => {
+  const failed = book("Failed");
+  const attempts: ReturnType<typeof Promise.withResolvers<void>>[] = [];
+  const queue = createQueueController(
+    { books: [failed] },
+    {
+      runBook() {
+        const attempt = Promise.withResolvers<void>();
+        attempts.push(attempt);
+        return attempt.promise;
+      },
+    },
+  );
+  queue.enqueue(failed.audioPath);
+  queue.start();
+  for (let index = 0; index < 2; index++) {
+    const attempt = attempts[index]!;
+    attempt.reject(new Error("Invalid audio"));
+    await attempt.promise.catch(() => {});
+    expect(queue.retry(index)).toBe("added");
+    queue.start();
+    expect(queue.retry(index)).toBe("already-active");
+    expect(queue.enqueue(failed.audioPath)).toBe("already-active");
+  }
+
+  const success = attempts[2]!;
+  success.resolve();
+  await success.promise;
+  expect(queue.snapshot().failures).toHaveLength(2);
+  expect(queue.snapshot().catalog.books[0]?.processed).toBe(true);
+  for (const index of [0, 1]) {
+    expect(queue.canRetry(index)).toBe(false);
+    expect(queue.retry(index)).toBe("ineligible");
+  }
+});
+
+test("the Failed view shows the selected book, error, log, and Retry availability", async () => {
+  const damaged = book("Damaged");
+  const attempt = Promise.withResolvers<void>();
+  const queue = createQueueController(
+    { books: [damaged] },
+    { runBook: () => attempt.promise },
+  );
+  queue.enqueue(damaged.audioPath);
+  queue.start();
+  const logPath = "/work/Damaged/ffprobe.stderr.log";
+  attempt.reject(Object.assign(new Error("Invalid audio"), { logPath }));
+  await attempt.promise.catch(() => {});
+
+  const screen = () =>
+    renderView({
+      books: [],
+      conflictCount: 0,
+      showConflicts: false,
+      showFailures: true,
+      canRetry: queue.canRetry(0),
+      selected: 0,
+      waitingSelected: 0,
+      focus: "library",
+      search: "",
+      requireEbook: true,
+      sort: "newest",
+      eligibleCount: 0,
+      queue: queue.snapshot(),
+      message: "",
+      rows: 24,
+      columns: 80,
+    });
+
+  expect(screen()).toContain("Failed (1)");
+  expect(screen()).toContain("> Damaged");
+  expect(screen()).toContain("Invalid audio");
+  expect(screen()).toContain(logPath);
+  expect(screen()).toContain("Enter Retry");
+  queue.retry(0);
+  expect(screen()).not.toContain("Enter Retry");
 });

@@ -40,7 +40,9 @@ export async function getAudioFileDuration(
   try {
     const exitCode = await proc.exited;
     if (exitCode !== 0) {
-      throw new Error(`Could not get duration of ${audioFile}`);
+      throw Object.assign(new Error(`Could not get duration of ${audioFile}`), {
+        logPath: stderrLogPath,
+      });
     }
     const output = await new Response(proc.stdout).text();
     return parseFloat(output.trim());
