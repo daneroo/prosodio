@@ -20,6 +20,12 @@ export interface Catalog {
 
 type CatalogRoots = Pick<RootSet, "corporaDir" | "transcriptionsDir">;
 
+export interface CatalogFilter {
+  search?: string;
+  requireEbook?: boolean;
+  sort?: "newest" | "filename";
+}
+
 export function readCatalog(roots: CatalogRoots): Catalog {
   const corporaDir = resolve(roots.corporaDir);
   const books: CatalogBook[] = [];
@@ -77,12 +83,32 @@ export function readCatalog(roots: CatalogRoots): Catalog {
   return { books };
 }
 
-export function isEligible(book: CatalogBook): boolean {
-  return book.hasMatchingEbook && !book.processed && !book.outputConflict;
+export function isEligible(book: CatalogBook, requireEbook = true): boolean {
+  return (
+    (!requireEbook || book.hasMatchingEbook) &&
+    !book.processed &&
+    !book.outputConflict
+  );
 }
 
-export function untranscribedBooks(catalog: Catalog): CatalogBook[] {
-  return catalog.books.filter(isEligible);
+export function untranscribedBooks(
+  catalog: Catalog,
+  { search = "", requireEbook = true, sort = "newest" }: CatalogFilter = {},
+): CatalogBook[] {
+  const terms = search.toLowerCase().split(/\s+/u).filter(Boolean);
+  const books = catalog.books.filter((book) => {
+    if (!isEligible(book, requireEbook)) return false;
+    const path = book.audioPath.toLowerCase();
+    return terms.every((term) => path.includes(term));
+  });
+  if (sort === "filename") {
+    books.sort(
+      (a, b) =>
+        a.basename.localeCompare(b.basename) ||
+        a.relativePath.localeCompare(b.relativePath),
+    );
+  }
+  return books;
 }
 
 // Treat case and canonical Unicode variants as collisions on all volumes.

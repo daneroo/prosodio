@@ -53,6 +53,16 @@ test("catalog discovers coverless M4Bs and lists ebook matches newest first", ()
       "New!",
       "First",
     ]);
+    expect(
+      untranscribedBooks(catalog, {
+        search: "  sErIeS\tAuThOr ",
+        requireEbook: false,
+        sort: "filename",
+      }).map((book) => book.basename),
+    ).toEqual(["First", "New!", "Unmatched"]);
+    expect(untranscribedBooks(catalog, { search: "SERIES missing" })).toEqual(
+      [],
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

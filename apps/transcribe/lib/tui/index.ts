@@ -2,7 +2,7 @@ import { resolveRoots } from "@prosodio/config";
 import { env, stdin, stdout } from "node:process";
 import { emitKeypressEvents, type Key } from "node:readline";
 import { REPO_ROOT } from "../config.ts";
-import { readCatalog, untranscribedBooks } from "./catalog.ts";
+import { readCatalog, untranscribedBooks, type Catalog } from "./catalog.ts";
 import { createQueueController } from "./queue-controller.ts";
 import { createBookRunner } from "./book-runner.ts";
 import { renderView } from "./view.ts";
@@ -27,18 +27,25 @@ export async function runTui(): Promise<void> {
 
   let showConflicts = false;
   let selected = 0;
+  let waitingSelected = 0;
+  let focus: "library" | "search" | "queue" = "library";
+  let search = "";
+  let requireEbook = true;
+  let sort: "newest" | "filename" = "newest";
   let message = "";
-  const visibleBooks = () => {
-    const { catalog } = queue.snapshot();
-    return showConflicts
+  const visibleBooks = (catalog: Catalog) =>
+    showConflicts
       ? catalog.books.filter((book) => book.outputConflict)
-      : untranscribedBooks(catalog);
-  };
+      : untranscribedBooks(catalog, { search, requireEbook, sort });
 
   function draw() {
     const snapshot = queue.snapshot();
-    const books = visibleBooks();
+    const books = visibleBooks(snapshot.catalog);
     selected = Math.min(selected, Math.max(0, books.length - 1));
+    waitingSelected = Math.min(
+      waitingSelected,
+      Math.max(0, snapshot.waiting.length - 1),
+    );
     stdout.write(
       clearScreen +
         renderView({
@@ -48,6 +55,17 @@ export async function runTui(): Promise<void> {
           ).length,
           showConflicts,
           selected,
+          waitingSelected,
+          focus,
+          search,
+          requireEbook,
+          sort,
+          eligibleCount: showConflicts
+            ? 0
+            : queue.eligibleCount(
+                books.map((book) => book.audioPath),
+                requireEbook,
+              ),
           queue: snapshot,
           message: snapshot.error ?? message,
           rows: stdout.rows || 24,
@@ -59,11 +77,14 @@ export async function runTui(): Promise<void> {
   const wasRaw = stdin.isRaw;
   let runCleanup: (() => void) | undefined;
   await new Promise<void>((resolve, reject) => {
-    function onKey(_text: string | undefined, key: Key) {
+    function onKey(text: string | undefined, key: Key) {
       try {
         message = "";
         const snapshot = queue.snapshot();
-        if ((key.ctrl && key.name === "c") || key.name === "q") {
+        if (
+          (key.ctrl && key.name === "c") ||
+          (focus !== "search" && key.name === "q")
+        ) {
           if (!snapshot.active.length) resolve();
           else {
             if (key.ctrl) queue.stop();
@@ -72,12 +93,45 @@ export async function runTui(): Promise<void> {
           }
           return;
         }
+        if (focus === "search") {
+          if (key.name === "return" || key.name === "escape") {
+            focus = "library";
+          } else if (key.name === "backspace") {
+            search = [...search].slice(0, -1).join("");
+          } else if (text && !key.ctrl && !key.meta && !/\p{Cc}/u.test(text)) {
+            search += text;
+          }
+          selected = 0;
+          draw();
+          return;
+        }
+        if (key.name === "tab") {
+          focus = focus === "queue" ? "library" : "queue";
+          draw();
+          return;
+        }
         if (key.name === "s") {
           if (snapshot.status === "running") queue.stop();
           else queue.start();
           return;
         }
-        const books = visibleBooks();
+        if (focus === "queue") {
+          const book = snapshot.waiting[waitingSelected];
+          if (key.name === "up")
+            waitingSelected = Math.max(0, waitingSelected - 1);
+          if (key.name === "down") waitingSelected++;
+          if (book && (text === "+" || text === "=" || text === "-")) {
+            const offset = text === "-" ? 1 : -1;
+            if (queue.moveWaiting(book.audioPath, offset))
+              waitingSelected += offset;
+          }
+          if (book && (key.name === "delete" || key.name === "backspace")) {
+            queue.removeWaiting(book.audioPath);
+          }
+          draw();
+          return;
+        }
+        const books = visibleBooks(snapshot.catalog);
         if (key.name === "up") selected = Math.max(0, selected - 1);
         if (key.name === "down") {
           selected = Math.min(Math.max(0, books.length - 1), selected + 1);
@@ -90,8 +144,24 @@ export async function runTui(): Promise<void> {
           selected = 0;
         }
         const book = books[selected];
+        if (!showConflicts && text === "/") focus = "search";
+        if (!showConflicts && key.name === "e") {
+          requireEbook = !requireEbook;
+          selected = 0;
+        }
+        if (!showConflicts && key.name === "o") {
+          sort = sort === "newest" ? "filename" : "newest";
+          selected = 0;
+        }
+        if (!showConflicts && key.name === "a") {
+          const count = queue.enqueueAll(
+            books.map((book) => book.audioPath),
+            requireEbook,
+          );
+          message = `Added ${count} to the queue`;
+        }
         if (key.name === "return" && book && !showConflicts) {
-          const result = queue.enqueue(book.audioPath);
+          const result = queue.enqueue(book.audioPath, requireEbook);
           if (result === "added")
             message = `${book.basename} added to the queue`;
           if (result === "already-waiting") message = "Already waiting";

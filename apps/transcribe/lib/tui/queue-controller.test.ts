@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ProgressSink } from "../progress.ts";
-import type { CatalogBook } from "./catalog.ts";
+import { untranscribedBooks, type CatalogBook } from "./catalog.ts";
 import { renderView } from "./view.ts";
 import { createQueueController } from "./queue-controller.ts";
 
@@ -49,6 +49,54 @@ test("books with conflicting outputs, final transcripts, or no ebook match canno
   expect(queue.snapshot().waiting).toEqual([]);
 });
 
+test("bulk adds append eligible filtered books in display order", () => {
+  const beta = book("Beta", { hasMatchingEbook: false });
+  const alpha = book("Alpha");
+  const zulu = book("Zulu", { mtimeMs: 100 });
+  const done = book("Done", { processed: true });
+  const catalog = { books: [zulu, beta, alpha, done] };
+  const queue = createQueueController(catalog, { runBook: async () => {} });
+
+  expect(queue.enqueue(zulu.audioPath)).toBe("added");
+  const filtered = untranscribedBooks(catalog, {
+    requireEbook: false,
+    sort: "filename",
+  }).map((book) => book.audioPath);
+  const paths = [...filtered, alpha.audioPath, done.audioPath];
+  expect(queue.eligibleCount(paths, false)).toBe(2);
+  expect(queue.enqueueAll(paths, false)).toBe(2);
+  expect(queue.eligibleCount(paths, false)).toBe(0);
+  expect(queue.enqueueAll(paths, false)).toBe(0);
+  expect(queue.snapshot()).toMatchObject({
+    status: "stopped",
+    waiting: [zulu, alpha, beta],
+  });
+});
+
+test("waiting order can be edited independently of library order", () => {
+  const zulu = book("Zulu");
+  const alpha = book("Alpha");
+  const beta = book("Beta");
+  const books = [zulu, alpha, beta];
+  const queue = createQueueController({ books }, { runBook: async () => {} });
+  queue.enqueueAll(books.map((item) => item.audioPath));
+
+  queue.moveWaiting(zulu.audioPath, -1);
+  queue.moveWaiting(beta.audioPath, -1);
+  queue.moveWaiting(zulu.audioPath, 1);
+  expect(queue.snapshot().waiting).toEqual([beta, zulu, alpha]);
+  queue.removeWaiting(zulu.audioPath);
+
+  const library = queue.snapshot().catalog;
+  expect(untranscribedBooks(library, { sort: "filename" })).toEqual([
+    alpha,
+    beta,
+    zulu,
+  ]);
+  expect(untranscribedBooks(library, { search: "alpha" })).toEqual([alpha]);
+  expect(queue.snapshot().waiting).toEqual([beta, alpha]);
+});
+
 test("Stop drains the active book and holds waiting books until Start", async () => {
   const first = book("First");
   const next = book("Next");
@@ -81,6 +129,7 @@ test("Stop drains the active book and holds waiting books until Start", async ()
   queue.stop();
   queue.start();
   expect(queue.snapshot().status).toBe("stopping");
+  expect(queue.enqueueAll([first.audioPath, next.audioPath])).toBe(0);
 
   const finish = async (book: CatalogBook) => {
     const job = jobs.get(book.audioPath)!;
@@ -151,6 +200,12 @@ test("two active slots keep progress with each book as another book starts", asy
     conflictCount: 0,
     showConflicts: false,
     selected: 2,
+    waitingSelected: 0,
+    focus: "library",
+    search: "",
+    requireEbook: true,
+    sort: "newest",
+    eligibleCount: 0,
     queue: queue.snapshot(),
     message: "",
     rows: 10,

@@ -6,6 +6,12 @@ interface ViewSnapshot {
   conflictCount: number;
   showConflicts: boolean;
   selected: number;
+  waitingSelected: number;
+  focus: "library" | "search" | "queue";
+  search: string;
+  requireEbook: boolean;
+  sort: "newest" | "filename";
+  eligibleCount: number;
   queue: QueueSnapshot;
   message: string;
   rows: number;
@@ -15,7 +21,7 @@ interface ViewSnapshot {
 const graphemes = new Intl.Segmenter();
 
 export function renderView(view: ViewSnapshot): string {
-  const { books, conflictCount, queue, selected, showConflicts } = view;
+  const { books, conflictCount, focus, queue, selected, showConflicts } = view;
   const status = {
     stopped: "Stopped",
     running: "Running",
@@ -44,11 +50,20 @@ export function renderView(view: ViewSnapshot): string {
         : "";
     return `  Active  ${progress.phase}${percent}${segment}  ·  ${book.basename}`;
   });
+  const keys = {
+    library: [
+      "Tab Queue",
+      "↑/↓ Select",
+      showConflicts ? "C Library" : "Enter Add selected",
+      !showConflicts ? `A Add all filtered (${view.eligibleCount})` : "",
+      !showConflicts && conflictCount > 0 ? "C Conflicts" : "",
+    ],
+    search: ["Type to search", "Backspace Erase", "Enter/Esc Done"],
+    queue: ["Tab Library", "↑/↓ Select", "+/= Up", "- Down", "Del/Bksp Remove"],
+  };
   const footer = [
-    "↑/↓ Select",
-    showConflicts ? "C Library" : "Enter Add selected",
-    !showConflicts && conflictCount > 0 ? "C Conflicts" : "",
-    !activeLines.length ? "Q Quit" : "",
+    ...keys[focus],
+    !activeLines.length && focus !== "search" ? "Q Quit" : "",
   ]
     .filter(Boolean)
     .join("  ·  ");
@@ -78,24 +93,26 @@ export function renderView(view: ViewSnapshot): string {
     .slice(start, start + libraryRows)
     .map((book, index) => {
       const label = showConflicts ? book.relativePath : book.basename;
-      return `${start + index === selected ? "> " : "  "}${label}`;
+      return `${focus !== "queue" && start + index === selected ? "> " : "  "}${label}`;
     });
-  if (books.length === 0)
-    libraryLines.push("  No untranscribed books with matching ebooks");
+  if (books.length === 0) libraryLines.push("  No matching books");
 
+  const waitingStart =
+    focus === "queue" ? Math.max(0, view.waitingSelected - queueRows + 1) : 0;
   const waitingLines = queue.waiting
-    .slice(0, queue.waiting.length > queueRows ? queueRows - 1 : queueRows)
-    .map((book) => `  ${book.basename}`);
-  if (queue.waiting.length > queueRows) {
-    waitingLines.push(
-      `  … and ${queue.waiting.length - waitingLines.length} more`,
+    .slice(waitingStart, waitingStart + queueRows)
+    .map(
+      (book, index) =>
+        `${focus === "queue" && waitingStart + index === view.waitingSelected ? "> " : "  "}${book.basename}`,
     );
-  }
   if (queue.waiting.length === 0) waitingLines.push("  No books waiting");
 
   const libraryHeader = showConflicts
     ? `Duplicate output basenames · ${conflictCount} books blocked`
-    : `Untranscribed · Matching ebook · ${books.length} books${conflictCount ? ` · ${conflictCount} with conflicts` : ""}`;
+    : `Untranscribed · ${books.length} books${conflictCount ? ` · ${conflictCount} with conflicts` : ""}`;
+  const filters = showConflicts
+    ? ""
+    : `E Ebook [${view.requireEbook ? "Required" : "Optional"}]  ·  O Sort [${view.sort === "newest" ? "M4B newest" : "Filename"}]  ·  / Search [${view.search}]`;
 
   const pad = (lines: string[], count: number) =>
     Array.from({ length: count }, (_, index) => lines[index] ?? "");
@@ -103,8 +120,8 @@ export function renderView(view: ViewSnapshot): string {
   return [
     "Prosodio Transcribe",
     libraryHeader,
+    filters,
     ...pad(libraryLines, libraryRows),
-    "",
     queueHeader,
     ...activeLines,
     ...pad(waitingLines, queueRows),

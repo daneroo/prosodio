@@ -24,7 +24,7 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
   const booksByPath = new Map(
     catalog.books.map((book) => [book.audioPath, book]),
   );
-  const waiting = new Map<string, CatalogBook>();
+  let waiting = new Map<string, CatalogBook>();
   const active = new Map<string, ActiveBook>();
   let status: QueueSnapshot["status"] = "stopped";
   let error: string | undefined;
@@ -65,6 +65,24 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
     options.onChange?.();
   }
 
+  function enqueueStatus(book: CatalogBook, requireEbook: boolean) {
+    if (!isEligible(book, requireEbook)) return "ineligible";
+    if (active.has(book.audioPath)) return "already-active";
+    if (waiting.has(book.audioPath)) return "already-waiting";
+    return "eligible";
+  }
+
+  function eligibleBooks(audioPaths: readonly string[], requireEbook: boolean) {
+    const books: CatalogBook[] = [];
+    for (const path of new Set(audioPaths)) {
+      const book = booksByPath.get(path);
+      if (book && enqueueStatus(book, requireEbook) === "eligible") {
+        books.push(book);
+      }
+    }
+    return books;
+  }
+
   return {
     snapshot(): QueueSnapshot {
       return {
@@ -75,14 +93,38 @@ export function createQueueController(catalog: Catalog, options: QueueOptions) {
         error,
       };
     },
-    enqueue(audioPath: string) {
+    enqueue(audioPath: string, requireEbook = true) {
       const book = booksByPath.get(audioPath);
-      if (!book || !isEligible(book)) return "ineligible";
-      if (active.has(audioPath)) return "already-active";
-      if (waiting.has(audioPath)) return "already-waiting";
+      if (!book) return "ineligible";
+      const result = enqueueStatus(book, requireEbook);
+      if (result !== "eligible") return result;
       waiting.set(audioPath, book);
       dispatch();
       return "added";
+    },
+    eligibleCount(audioPaths: readonly string[], requireEbook = true) {
+      return eligibleBooks(audioPaths, requireEbook).length;
+    },
+    enqueueAll(audioPaths: readonly string[], requireEbook = true) {
+      const books = eligibleBooks(audioPaths, requireEbook);
+      for (const book of books) waiting.set(book.audioPath, book);
+      if (books.length) dispatch();
+      return books.length;
+    },
+    moveWaiting(audioPath: string, offset: -1 | 1) {
+      const entries = [...waiting];
+      const index = entries.findIndex(([path]) => path === audioPath);
+      const entry = entries[index];
+      const neighbor = entries[index + offset];
+      if (!entry || !neighbor) return false;
+      entries[index] = neighbor;
+      entries[index + offset] = entry;
+      waiting = new Map(entries);
+      options.onChange?.();
+      return true;
+    },
+    removeWaiting(audioPath: string) {
+      if (waiting.delete(audioPath)) options.onChange?.();
     },
     start() {
       if (status !== "stopped" || !waiting.size) return;
