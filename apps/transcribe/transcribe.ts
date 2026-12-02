@@ -1,5 +1,6 @@
 import yargs from "yargs";
 import process from "node:process";
+import { basename } from "node:path";
 import {
   createRunWorkDir,
   getRequiredCommands,
@@ -11,6 +12,7 @@ import {
 import { preflightCheck } from "./lib/preflight.ts";
 import { parseDuration } from "./lib/duration.ts";
 import { config } from "./lib/config.ts";
+import { createProgressReporter } from "./lib/progress.ts";
 
 // Configuration defaults
 const DEFAULT_MODEL = "tiny.en";
@@ -169,10 +171,16 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  // Progress goes to stderr; results go to stdout below.
+  const reporter = createProgressReporter({
+    inputBasename: basename(config.input),
+    modelShortName: config.modelShortName,
+  });
+
   // Iteration loop
   const results: RunResult[] = [];
   for (let i = 1; i <= iterations; i++) {
-    const result = await runWhisper(config);
+    const result = await runWhisper(config, { reporter });
     results.push(result);
 
     // Output to STDOUT

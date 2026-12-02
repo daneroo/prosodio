@@ -6,8 +6,8 @@
  * receives events from spawned processes.
  *
  * Architecture:
- *   - Created once per run in runWhisper()
- *   - Passed to TaskMonitor factories
+ *   - Created by the caller and injected through RunDeps.reporter
+ *   - runWhisper passes it to TaskMonitor factories
  *   - Monitors call reporter.update() on task events
  *   - runWhisper calls reporter.finish() with final metrics
  *
@@ -39,7 +39,7 @@ export interface ProgressConfig {
  * All stderr output for the run will use this reporter.
  */
 /**
- * Create a no-op progress reporter (for quiet mode / tests).
+ * Create a no-op progress reporter, the default when none is injected.
  */
 export function createNullProgressReporter(): ProgressReporter {
   return {

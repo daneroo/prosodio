@@ -24,7 +24,6 @@ const mockConfig: RunConfig = {
   wordTimestamps: false,
   cache: true,
   segmentSec: 0,
-  quiet: true,
 };
 
 const mockDeps: RunDeps = {

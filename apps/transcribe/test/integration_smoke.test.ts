@@ -61,7 +61,6 @@ describe("smoke: whisper pipeline", () => {
       dryRun: true,
       wordTimestamps: false,
       cache: false, // Integration test - test real behavior, not cache
-      quiet: true,
       segmentSec: 0,
     };
 
@@ -95,11 +94,21 @@ describe("smoke: whisper pipeline", () => {
       dryRun: false,
       wordTimestamps: false,
       cache: false, // Integration test - test real behavior, not cache
-      quiet: true,
       segmentSec: 0,
     };
 
-    const result = await runWhisper(config);
+    const updates: string[] = [];
+    let finishes = 0;
+    const reporter = {
+      update: (label: string) => void updates.push(label),
+      finish: () => void finishes++,
+    };
+    const result = await runWhisper(config, { reporter });
+
+    // The injected reporter sees both tasks and one final summary
+    expect(updates.some((label) => label.startsWith("to-wav["))).toBe(true);
+    expect(updates.some((label) => label.startsWith("transcribe["))).toBe(true);
+    expect(finishes).toBe(1);
 
     // VTT file produced with provenance
     expect(existsSync(result.outputPath)).toBe(true);
@@ -151,7 +160,6 @@ describe("smoke: whisper pipeline", () => {
       dryRun: false,
       wordTimestamps: false,
       cache: true, // This test explicitly verifies cache behavior
-      quiet: true,
       segmentSec: 0,
     };
 

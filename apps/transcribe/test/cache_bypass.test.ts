@@ -100,7 +100,6 @@ function createTestConfig(tag: string, cache: boolean): RunConfig {
     dryRun: false,
     wordTimestamps: false,
     cache,
-    quiet: true,
     segmentSec: 0,
   };
 }
