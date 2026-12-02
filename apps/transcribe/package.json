@@ -6,8 +6,6 @@
     "transcribe": "./transcribe.ts"
   },
   "dependencies": {
-    "@prosodio/config": "workspace:*",
-    "@prosodio/corpus": "workspace:*",
     "@prosodio/vtt": "workspace:*",
     "@types/yargs": "^17.0.35",
     "yargs": "^18.2.0",

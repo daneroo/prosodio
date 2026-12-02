@@ -11,7 +11,6 @@ export { vttTimeToSeconds, secondsToVttTime } from "./vtt-time.ts";
 // Parser
 export {
   parseVtt,
-  parseVttProvenance,
   parseTranscription,
   parseComposition,
   parseRaw,

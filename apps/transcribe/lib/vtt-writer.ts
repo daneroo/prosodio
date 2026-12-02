@@ -7,7 +7,6 @@
  * to move into packages/vtt.
  */
 
-import { publishFile } from "./publication.ts";
 import { writeFile } from "node:fs/promises";
 import type {
   Provenance,
@@ -30,17 +29,8 @@ export async function writeVttTranscription(
 export async function writeVttComposition(
   path: string,
   composition: VttComposition,
-  signal?: AbortSignal,
 ): Promise<void> {
-  await publishFile(
-    path,
-    (temporary) =>
-      writeFile(temporary, formatComposition(composition), {
-        encoding: "utf-8",
-        signal,
-      }),
-    signal,
-  );
+  await writeFile(path, formatComposition(composition), "utf-8");
 }
 
 // FORMATTERS
