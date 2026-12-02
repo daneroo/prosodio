@@ -10,7 +10,7 @@ import {
   useRenderer,
   useTerminalDimensions,
 } from "@opentui/react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   type Book,
   gib,
@@ -93,6 +93,8 @@ interface Active {
   step: "to-wav" | "transcribe";
   percent: number;
   startedAt: number;
+  /** Fake failure point in transcription, or null to succeed. */
+  failAt: number | null;
 }
 interface Failed {
   book: Book;
@@ -105,6 +107,7 @@ const VIEWS: View[] = ["untranscribed", "queue", "failed"];
 const SORTS: Sort[] = ["newest", "oldest", "a-z", "z-a"];
 const FAKE_WAV_SEC = 3;
 const FAKE_TRANSCRIBE_SEC = 18;
+const FAKE_FAIL_PROBABILITY = 0.5;
 
 function App({ library }: { library: Book[] }) {
   const renderer = useRenderer();
@@ -132,7 +135,6 @@ function App({ library }: { library: Book[] }) {
   }>(null);
   const [message, setMessage] = useState("");
   const [now, setNow] = useState(Date.now());
-  const started = useRef(0);
 
   const flash = (m: string) => {
     setMessage(m);
@@ -211,8 +213,7 @@ function App({ library }: { library: Book[] }) {
         return;
       }
       const p = Math.min(100, (el / FAKE_TRANSCRIBE_SEC) * 100);
-      // The second book started fails at 35%, to fill the Failed view.
-      if (started.current === 2 && p >= 35) {
+      if (active.failAt !== null && p >= active.failAt) {
         setFailed((f) => [
           ...f,
           {
@@ -233,9 +234,17 @@ function App({ library }: { library: Book[] }) {
       const [next, ...rest] = waiting;
       if (!next) setStatus("stopped");
       else {
-        started.current++;
         setWaiting(rest);
-        setActive({ book: next, step: "to-wav", percent: 0, startedAt: now });
+        setActive({
+          book: next,
+          step: "to-wav",
+          percent: 0,
+          startedAt: now,
+          failAt:
+            Math.random() < FAKE_FAIL_PROBABILITY
+              ? 10 + Math.random() * 80
+              : null,
+        });
       }
     } else if (status === "stopping") setStatus("stopped");
   }, [now]);
