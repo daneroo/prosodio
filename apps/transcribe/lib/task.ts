@@ -367,17 +367,19 @@ export function runTask(config: TaskConfig): Promise<RunTaskResult> {
       reject(error);
     });
 
-    proc.on("close", (code: number | null) => {
+    proc.on("close", (code: number | null, signal: NodeJS.Signals | null) => {
       const elapsedMs = Date.now() - start;
-      const result: RunTaskResult = { code: code ?? 0, elapsedMs };
+      // A child ended by a signal has no exit code; its output is incomplete.
+      const result: RunTaskResult = { code: code ?? -1, elapsedMs };
       monitor.onEvent({ type: "done", result });
+      const command = `${config.command} ${config.args.join(" ")}`;
       const closeError =
-        code === 0 || code === null
+        code === 0
           ? undefined
           : new Error(
-              `Task "${config.label}" failed with exit code ${code}: ${config.command} ${config.args.join(
-                " ",
-              )}`,
+              code === null
+                ? `Task "${config.label}" was killed by ${signal}: ${command}`
+                : `Task "${config.label}" failed with exit code ${code}: ${command}`,
             );
 
       // Wait for write streams to finish
