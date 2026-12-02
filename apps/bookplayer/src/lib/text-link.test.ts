@@ -67,6 +67,13 @@ describe("resolveTextLink", () => {
     });
   });
 
+  test("a protocol-relative link leaves the book, though its path names a spine file", () => {
+    // epub.js would strip the host and display OEBPS/notes.xhtml.
+    expect(
+      resolveTextLink("//example.com/OEBPS/notes.xhtml", base, spine),
+    ).toEqual({ kind: "external" });
+  });
+
   test("other schemes are never followed", () => {
     expect(resolveTextLink("javascript:alert(1)", base, spine)).toEqual({
       kind: "dead",

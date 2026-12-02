@@ -68,7 +68,6 @@ function EpubTocBookPage() {
     analyseBook(bookId)
       .then((analysis) => {
         if (isCancelled()) return;
-        (window as unknown as Record<string, unknown>).__epubTocBook = analysis;
         setState({ status: "done", analysis });
         setSource(analysis.tocSource);
       })

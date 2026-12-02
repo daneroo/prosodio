@@ -5,7 +5,6 @@ import {
   chapterOnScreen,
   ebookChapterId,
   ebookChapters,
-  epubjsReading,
   isExternalTarget,
   planTargetRepair,
   repairTargets,
@@ -31,11 +30,22 @@ const node = (
 const anchors = (entries: Record<string, Array<string>>): FoundAnchors =>
   new Map(Object.entries(entries).map(([href, ids]) => [href, new Set(ids)]));
 
-/** Resolve a flat TOC of one or more targets against one book. */
+/** Every spine file loads, holding the anchors given. */
+const loaded = (
+  book: BookPaths,
+  entries: Record<string, Array<string>> = {},
+): FoundAnchors =>
+  new Map([
+    ...book.spine.map((href): [string, Set<string>] => [href, new Set()]),
+    ...anchors(entries),
+  ]);
+
+/** Resolve a flat TOC of one or more targets against one book; every spine
+ * file loads unless `found` says which do. */
 function resolve(
   book: BookPaths,
   targets: Array<string>,
-  found: FoundAnchors = new Map(),
+  found: FoundAnchors = loaded(book),
   allowed?: Array<CandidateName>,
 ): Array<TargetResolution> {
   const { entries } = shapeToc(targets.map((t, i) => node(`c${i}`, t)));
@@ -74,7 +84,6 @@ describe("target repair: each candidate wins or falls through", () => {
     expect(resolve(book, ["ch1.xhtml"])).toEqual([
       resolved("toc-relative", "text/ch1.xhtml"),
     ]);
-    expect(epubjsReading("ch1.xhtml", book).spineHref).toBe("ch1.xhtml");
   });
 
   test("path-end: the target carries a folder the spine does not", () => {
@@ -92,7 +101,7 @@ describe("target repair: each candidate wins or falls through", () => {
   test("path-end: the spine carries a folder the target does not", () => {
     const book = { tocPath: "toc.ncx", spine: ["Text/ch1.xhtml"] };
     expect(
-      resolve(book, ["ch1.xhtml#a"], anchors({ "Text/ch1.xhtml": ["a"] })),
+      resolve(book, ["ch1.xhtml#a"], loaded(book, { "Text/ch1.xhtml": ["a"] })),
     ).toEqual([resolved("path-end", "Text/ch1.xhtml", "a")]);
   });
 
@@ -103,7 +112,7 @@ describe("target repair: each candidate wins or falls through", () => {
 
   test("other-extension: .html and .xhtml swap, keeping the anchor", () => {
     const book = { tocPath: "toc.ncx", spine: ["Text/ch1.xhtml", "ch2.html"] };
-    const found = anchors({ "Text/ch1.xhtml": ["s1"] });
+    const found = loaded(book, { "Text/ch1.xhtml": ["s1"] });
     expect(resolve(book, ["ch1.html#s1", "Text/ch2.xhtml"], found)).toEqual([
       resolved("other-extension", "Text/ch1.xhtml", "s1"),
       resolved("other-extension", "ch2.html"),
@@ -128,6 +137,16 @@ describe("target repair: each candidate wins or falls through", () => {
     expect(resolve(book, ["ch1.xhtml#gone"])).toEqual([{ kind: "broken" }]);
   });
 
+  test("a file start whose file does not load is broken", () => {
+    // The spine names ch2.xhtml, but the archive has no such member.
+    const book = { tocPath: "toc.ncx", spine: ["ch1.xhtml", "ch2.xhtml"] };
+    const found = anchors({ "ch1.xhtml": [] });
+    expect(resolve(book, ["ch1.xhtml", "ch2.xhtml"], found)).toEqual([
+      resolved("toc-relative", "ch1.xhtml"),
+      { kind: "broken" },
+    ]);
+  });
+
   test("none wins: broken", () => {
     const book = { tocPath: "toc.ncx", spine: ["ch1.xhtml"] };
     expect(resolve(book, ["missing.xhtml"])).toEqual([{ kind: "broken" }]);
@@ -136,7 +155,7 @@ describe("target repair: each candidate wins or falls through", () => {
   test("a removed candidate no longer rescues", () => {
     const book = { tocPath: "toc.ncx", spine: ["Text/ch1.xhtml"] };
     expect(
-      resolve(book, ["ch1.xhtml"], new Map(), [
+      resolve(book, ["ch1.xhtml"], loaded(book), [
         "toc-relative",
         "other-extension",
       ]),
@@ -154,7 +173,6 @@ describe("target repair: target forms", () => {
     const [, pathEnd, otherExtension] = candidatesFor("#part2", book);
     expect(pathEnd?.path).toBeNull();
     expect(otherExtension?.path).toBeNull();
-    expect(epubjsReading("#part2", book).spineHref).toBeNull();
   });
 
   test("percent-encoded paths and anchors are decoded on both sides", () => {
@@ -162,7 +180,7 @@ describe("target repair: target forms", () => {
       tocPath: "toc.ncx",
       spine: ["Text/Chapter%201.xhtml", "Text/Chapter 2.xhtml"],
     };
-    const found = anchors({ "Text/Chapter%201.xhtml": ["a b"] });
+    const found = loaded(book, { "Text/Chapter%201.xhtml": ["a b"] });
     expect(
       resolve(
         book,
@@ -227,7 +245,7 @@ describe("shaping the TOC", () => {
     ]);
     const resolutions = repairTargets(
       planTargetRepair(entries, book),
-      new Map(),
+      loaded(book),
     );
     expect(resolutions[0]).toEqual({
       kind: "descendant",
@@ -244,7 +262,7 @@ describe("shaping the TOC", () => {
     ]);
     const resolutions = repairTargets(
       planTargetRepair(entries, book),
-      new Map(),
+      loaded(book),
     );
     expect(resolutions[0]).toEqual({ kind: "broken" });
   });
@@ -279,15 +297,20 @@ describe("shaping the TOC", () => {
 
 describe("anchor checks", () => {
   test("grouped by file, only for candidates that land in the spine", () => {
-    const book = { tocPath: "text/nav.xhtml", spine: ["text/ch1.xhtml"] };
+    const book = {
+      tocPath: "text/nav.xhtml",
+      spine: ["text/ch1.xhtml", "text/ch2.xhtml"],
+    };
     const { entries } = shapeToc([
       node("a", "ch1.xhtml#a"),
       node("b", "ch1.xhtml#b"),
       node("c", "missing.xhtml#c"),
+      node("d", "ch2.xhtml"),
     ]);
     const plan = planTargetRepair(entries, book);
     expect([...plan.anchorChecks]).toEqual([
       ["text/ch1.xhtml", new Set(["a", "b"])],
+      ["text/ch2.xhtml", new Set()],
     ]);
   });
 });
@@ -305,7 +328,7 @@ describe("ebook chapters", () => {
     ]);
     const chapters = ebookChapters(
       entries,
-      repairTargets(planTargetRepair(entries, book), new Map()),
+      repairTargets(planTargetRepair(entries, book), loaded(book)),
     );
     expect(chapters.map((c) => [c.label, c.depth, c.broken])).toEqual([
       ["Part One", 0, false],
@@ -411,15 +434,15 @@ describe("chapter on screen", () => {
 
 describe("chapter step", () => {
   // Positions are plain numbers in reading order. A page shows what lies
-  // between its bounds, plus whatever `leading` holds: targets before the
-  // page's mapped start with nothing visible between them and it.
+  // between its mapped bounds, plus whatever `shown` holds: targets the page
+  // displays outside them (the adapter measures where they render).
   const compare = (a: number, b: number) => a - b;
   const page = (start: number, end: number) => ({ start, end });
   const step = (
     direction: -1 | 1,
     chapters: Array<[depth: number, start: number | null]>,
     displayed: { start: number; end: number } | null,
-    leading: Array<number> = [],
+    shown: Array<number> = [],
   ) =>
     stepChapter(
       direction,
@@ -429,7 +452,7 @@ describe("chapter step", () => {
       compare,
       (p) =>
         displayed !== null &&
-        ((p >= displayed.start && p <= displayed.end) || leading.includes(p)),
+        ((p >= displayed.start && p <= displayed.end) || shown.includes(p)),
     );
   const chapter = (index: number): ChapterStep => ({
     kind: "chapter",
@@ -455,7 +478,19 @@ describe("chapter step", () => {
   test("a chapter start at the leading edge is on the page", () => {
     // The page's mapped start (105) is the first word after the heading.
     expect(step(-1, book, page(105, 120), [100])).toEqual(chapter(0));
+  });
+
+  test("an opener image on the page before the text: « restarts there", () => {
+    // Chapter 1 opens with an image page; this page's text (105) follows
+    // it, so the start renders on the previous page.
     expect(step(-1, book, page(105, 120))).toEqual(chapter(1));
+  });
+
+  test("an empty anchor after the page's last text is on the page", () => {
+    // Chapter 1's anchor (100) renders below the last text (95), mapped as
+    // the page's end: » passes over it.
+    expect(step(1, book, page(50, 95), [100])).toEqual(chapter(2));
+    expect(step(1, book, page(50, 95))).toEqual(chapter(1));
   });
 
   test("entries sharing a page are skipped", () => {

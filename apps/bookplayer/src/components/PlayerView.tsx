@@ -18,7 +18,12 @@ import type { FormEvent, ReactNode } from "react";
 
 import { epubLocatorAt } from "@prosodio/align/browser";
 
-import { EMPTY_SEARCH, FONT_NAMES, THEME_NAMES } from "#/components/EpubReader";
+import {
+  EMPTY_SEARCH,
+  FONT_NAMES,
+  NO_PAGE_TURNS,
+  THEME_NAMES,
+} from "#/components/EpubReader";
 import { PerfMeter } from "#/components/PerfMeter";
 import { ReaderToolbar } from "#/components/ReaderToolbar";
 import { SearchPanel } from "#/components/SearchPanel";
@@ -56,6 +61,7 @@ import type { BookRow } from "#/server/library";
 import type {
   FontName,
   LocateResult,
+  PageTurns,
   ReaderController,
   SearchState,
   ThemeName,
@@ -108,6 +114,7 @@ export function PlayerView({
   const [controller, setController] = useState<ReaderController | null>(null);
   const [chapterSnapshot, setChapterSnapshot] =
     useState<EbookChapterSnapshot>(NO_CHAPTER_SNAPSHOT);
+  const [pageTurns, setPageTurns] = useState<PageTurns>(NO_PAGE_TURNS);
   const [searchState, setSearchState] = useState<SearchState>(EMPTY_SEARCH);
   // Reading theme/font (plan T2): fed by EpubReader's onThemeChange/
   // onFontChange (fired once on init with the localStorage-derived value,
@@ -360,11 +367,13 @@ export function PlayerView({
       ),
     [carryOut, mode],
   );
+  // The reader answers at the press whether a turn or a step has somewhere
+  // to go, from the page it displays: a move with none never unlinks.
   const turnPage = useCallback(
     (direction: -1 | 1) =>
       navigateEbook(
         "page-turn",
-        controller
+        controller?.canTurnPage(direction)
           ? () => (direction < 0 ? controller.prev() : controller.next())
           : null,
       ),
@@ -382,19 +391,16 @@ export function PlayerView({
     },
     [chapterSnapshot, controller, navigateEbook],
   );
-  // « and »: the reader works out the destination from the displayed page;
-  // the snapshot says whether there is one.
+  // « and »: the reader works out the destination from the displayed page.
   const stepChapter = useCallback(
-    (direction: -1 | 1) => {
-      const { back, forward } = chapterSnapshot.canStep;
+    (direction: -1 | 1) =>
       navigateEbook(
         "chapter-step",
-        controller && (direction < 0 ? back : forward)
+        controller?.canStepChapter(direction)
           ? () => controller.stepChapter(direction)
           : null,
-      );
-    },
-    [chapterSnapshot, controller, navigateEbook],
+      ),
+    [controller, navigateEbook],
   );
   // A link in the book's text, intercepted by the ebook panel: its display
   // target, or null when its file doesn't exist.
@@ -796,6 +802,7 @@ export function PlayerView({
                 chapters={chapterSnapshot.chapters}
                 onScreenId={chapterSnapshot.onScreenId}
                 canStep={chapterSnapshot.canStep}
+                canTurn={pageTurns}
                 navigable={navigable}
                 panelOpen={panelOpen}
                 onOpenSearch={() => setPanelOpen(true)}
@@ -840,6 +847,7 @@ export function PlayerView({
                         epubUrl={`/api/epub/${book.id}`}
                         onController={setController}
                         onChapterSnapshot={setChapterSnapshot}
+                        onPageTurns={setPageTurns}
                         onSearchState={setSearchState}
                         onError={setReaderError}
                         onWordActivate={canAlign ? onWordActivate : undefined}

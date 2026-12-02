@@ -106,9 +106,6 @@ function EpubTocPage() {
   }, []);
 
   const totals = rows ? corpusTotals(rows) : null;
-  useEffect(() => {
-    (window as unknown as Record<string, unknown>).__epubTocTotals = totals;
-  }, [totals]);
 
   function setLive(id: string, live: Live) {
     if (!aliveRef.current) return;

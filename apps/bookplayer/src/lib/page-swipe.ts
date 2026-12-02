@@ -8,8 +8,16 @@
  * fingers moving left bring the next page, as in a paper book.
  */
 
-/** A swipe moves at least this far sideways; well beyond the 30 px a tap may
- *  drift, so a swipe can never count as either tap of a double-tap. */
+/** A tap may drift this far and still count as a tap (a finger rarely lands
+ *  on the same pixel twice); the two taps of a double-tap land at most this
+ *  far apart. */
+export const TAP_MOVE_PX = 30;
+/** The second tap of a double-tap ends within this long of the first: past
+ *  the ~300 ms browsers once waited to tell a double-tap-to-zoom, short
+ *  enough to be one deliberate gesture. */
+export const DOUBLE_TAP_MS = 350;
+/** A swipe moves at least this far sideways; well beyond `TAP_MOVE_PX`, so a
+ *  swipe can never count as either tap of a double-tap. */
 export const SWIPE_MIN_PX = 50;
 /** Sideways travel must be at least this many times the vertical travel. */
 export const SWIPE_HORIZONTAL_RATIO = 2;
@@ -54,6 +62,73 @@ export function resolveTouchSwipe({
   if (!oneFinger || selectionChanged || zoomed) return null;
   if (!isSideways(dx, dy)) return null;
   return dx < 0 ? 1 : -1;
+}
+
+/** The last lone tap, which a second one nearby soon after makes a
+ *  double-tap; null when the next tap can only be a first. */
+export interface TapState {
+  last: { timeMs: number; x: number; y: number } | null;
+}
+
+export const NO_TAP: TapState = { last: null };
+
+export interface TouchEndInput {
+  timeMs: number;
+  /** Where the touch began, or null when it did not begin as one finger. */
+  start: { x: number; y: number } | null;
+  end: { x: number; y: number };
+  /** Whether the touch ended as one finger throughout: exactly one finger
+   *  lifted and none left down. */
+  oneFinger: boolean;
+  selectionChanged: boolean;
+  zoomed: boolean;
+}
+
+export type TouchGesture =
+  /** One page turn. */
+  | { kind: "swipe"; direction: PageDirection }
+  /** The second tap of a double-tap: a word activation. */
+  | { kind: "double-tap" }
+  /** Nothing to act on (a lone tap, a pinch, a scroll). */
+  | { kind: "none" };
+
+/** What one finger lifting means: a swipe, the second tap of a double-tap,
+ *  or nothing. A touch that moved is never a tap, and it forgets the last
+ *  tap, so a tap then a swipe is one page turn and no double-tap. */
+export function resolveTouchEnd(
+  state: TapState,
+  input: TouchEndInput,
+): { state: TapState; gesture: TouchGesture } {
+  const { start, end } = input;
+  if (start === null) return { state: NO_TAP, gesture: { kind: "none" } };
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  if (!input.oneFinger || Math.hypot(dx, dy) > TAP_MOVE_PX) {
+    const direction = resolveTouchSwipe({
+      dx,
+      dy,
+      oneFinger: input.oneFinger,
+      selectionChanged: input.selectionChanged,
+      zoomed: input.zoomed,
+    });
+    return {
+      state: NO_TAP,
+      gesture:
+        direction === null ? { kind: "none" } : { kind: "swipe", direction },
+    };
+  }
+  const last = state.last;
+  if (
+    last !== null &&
+    input.timeMs - last.timeMs <= DOUBLE_TAP_MS &&
+    Math.hypot(end.x - last.x, end.y - last.y) <= TAP_MOVE_PX
+  ) {
+    return { state: NO_TAP, gesture: { kind: "double-tap" } };
+  }
+  return {
+    state: { last: { timeMs: input.timeMs, x: end.x, y: end.y } },
+    gesture: { kind: "none" },
+  };
 }
 
 /** One wheel stream (a trackpad swipe and its momentum tail). */

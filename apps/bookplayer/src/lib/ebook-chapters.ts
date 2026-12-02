@@ -7,8 +7,8 @@
  * lead nowhere epub.js can find. The TOC is first shaped (external targets
  * dropped, their nested entries kept), then each target is tried as an
  * ordered list of candidates, each a `{ path, anchor }` pair; the first whose
- * spine item and anchor both exist wins. A missing anchor falls through: a
- * pick must never land silently at the start of the file.
+ * spine item loads and holds its anchor wins. A missing anchor falls through:
+ * a pick must never land silently at the start of the file.
  *
  *  1. `toc-relative`: resolved against the TOC file, as the EPUB standard
  *     says (the base is the TOC file's package-relative path);
@@ -17,8 +17,8 @@
  *  3. `other-extension`: the same, with `.html` and `.xhtml` swapped.
  *
  * epub.js's own reading (the target read against the package) is not a
- * candidate: wherever it works, `toc-relative` lands on the same file. It
- * stays available as `epubjsReading`, a diagnostic of what epub.js does.
+ * candidate: wherever it works, `toc-relative` lands on the same file. The
+ * lab measures it through the chapter adapter, with epub.js's own lookups.
  *
  * An entry with no target (a part heading) goes to its first navigable
  * descendant in TOC preorder, else it is broken.
@@ -83,8 +83,9 @@ export interface BookPaths {
   spine: ReadonlyArray<string>;
 }
 
-/** Anchors found, per spine href. Only anchors the plan asked for need be
- * listed. */
+/** The spine items whose file loaded, each with the anchors found in it. A
+ * spine href absent here did not load (or was not checked). Only anchors the
+ * plan asked for need be listed. */
 export type FoundAnchors = ReadonlyMap<string, ReadonlySet<string>>;
 
 export interface RepairPlan {
@@ -92,8 +93,8 @@ export interface RepairPlan {
   /** Every candidate reading per entry, in production order; empty for an
    * entry with no target. */
   candidates: ReadonlyArray<ReadonlyArray<Candidate>>;
-  /** Anchors the adapter must look up, grouped by spine href (one detached
-   * load per file). */
+  /** The files the adapter must load (one detached load each), with the
+   * anchors to look up in each; an empty set checks that the file loads. */
   anchorChecks: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
@@ -294,25 +295,6 @@ function candidatesWith(
   ];
 }
 
-/** Where epub.js's own reading of a target leads: the path read against the
- * package. A diagnostic of today's behaviour, never a candidate. */
-export interface EpubjsReading {
-  path: string | null;
-  anchor: string | null;
-  spineHref: string | null;
-}
-
-export function epubjsReading(target: string, book: BookPaths): EpubjsReading {
-  const { path, anchor } = splitTarget(target.trim());
-  if (path === "") return { path: null, anchor, spineHref: null };
-  const read = components(path).join("/");
-  return {
-    path: read,
-    anchor,
-    spineHref: indexSpine(book.spine).byPath.get(read) ?? null,
-  };
-}
-
 /** Every candidate of every entry, and the anchors they need checked. */
 export function planTargetRepair(
   entries: ReadonlyArray<TocEntry>,
@@ -324,27 +306,30 @@ export function planTargetRepair(
     if (entry.target === "") return [];
     const list = candidatesWith(entry.target, book.tocPath, spine);
     for (const candidate of list) {
-      if (candidate.spineHref === null || candidate.anchor === null) continue;
+      if (candidate.spineHref === null) continue;
       let anchors = anchorChecks.get(candidate.spineHref);
       if (!anchors) {
         anchors = new Set();
         anchorChecks.set(candidate.spineHref, anchors);
       }
-      anchors.add(candidate.anchor);
+      if (candidate.anchor !== null) anchors.add(candidate.anchor);
     }
     return list;
   });
   return { entries, candidates, anchorChecks };
 }
 
-/** A candidate wins when its spine item and its anchor both exist. */
+/** A candidate wins when its spine item's file loads and holds its anchor;
+ * a file start needs the file alone (a spine entry may name a file the
+ * archive lacks). */
 export function candidateHolds(
   candidate: Candidate,
   found: FoundAnchors,
 ): candidate is Candidate & { spineHref: string } {
   if (candidate.spineHref === null) return false;
-  if (candidate.anchor === null) return true;
-  return found.get(candidate.spineHref)?.has(candidate.anchor) ?? false;
+  const anchors = found.get(candidate.spineHref);
+  if (!anchors) return false;
+  return candidate.anchor === null || anchors.has(candidate.anchor);
 }
 
 /** Resolve every entry with the given candidates, in production order

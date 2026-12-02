@@ -8,21 +8,21 @@
 import {
   CANDIDATES,
   candidateHolds,
-  epubjsReading,
   repairTargets,
 } from "#/lib/ebook-chapters";
-import type { CandidateName, EpubjsReading } from "#/lib/ebook-chapters";
+import type { CandidateName } from "#/lib/ebook-chapters";
 import {
   bookPaths,
   checkChapterTargets,
   detachedSectionLoader,
+  epubjsReading,
   epubjsTocSource,
-  findAnchors,
   loadToc,
   textOffset,
 } from "#/lib/ebook-chapter-adapter";
 import type {
   ChapterTargets,
+  EpubjsReading,
   TocLoad,
   TocSource,
 } from "#/lib/ebook-chapter-adapter";
@@ -34,8 +34,9 @@ export const SAME_PAGE_CHARS = 1000;
 /** A book that has not opened by then is reported as failed. */
 const OPEN_TIMEOUT_MS = 60_000;
 
-/** Where epub.js's own reading of one target leads today, and whether its
- * file and anchor exist; null reading for an entry with no target. */
+/** Where epub.js's own display of one target leads today (`book.spine.get`
+ * and a literal id lookup, through the adapter), and whether its file and
+ * anchor exist; null reading for an entry with no target. */
 export interface TodayReading {
   reading: EpubjsReading | null;
   holds: boolean;
@@ -93,24 +94,14 @@ export async function analyseBook(bookId: string): Promise<BookTocAnalysis> {
       }
       const paths = bookPaths(book, toc.path);
       const targets = await checkChapterTargets(toc.nodes, paths, load);
-      const readings = targets.entries.map((entry) =>
-        entry.target === "" ? null : epubjsReading(entry.target, paths),
-      );
-      const checks = new Map<string, Set<string>>();
-      for (const reading of readings) {
-        if (reading?.spineHref == null || reading.anchor === null) continue;
-        const anchors = checks.get(reading.spineHref) ?? new Set<string>();
-        anchors.add(reading.anchor);
-        checks.set(reading.spineHref, anchors);
+      const today: Array<TodayReading> = [];
+      for (const entry of targets.entries) {
+        const reading =
+          entry.target === ""
+            ? null
+            : await epubjsReading(book, entry.target, load);
+        today.push({ reading, holds: reading?.holds ?? false });
       }
-      const foundToday = await findAnchors(checks, load);
-      const today = readings.map((reading): TodayReading => ({
-        reading,
-        holds:
-          reading?.spineHref != null &&
-          (reading.anchor === null ||
-            (foundToday.get(reading.spineHref)?.has(reading.anchor) ?? false)),
-      }));
       const offsets: Array<number | null> = [];
       for (const resolution of targets.resolutions) {
         offsets.push(

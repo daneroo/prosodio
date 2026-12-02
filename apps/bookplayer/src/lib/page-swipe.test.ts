@@ -1,15 +1,24 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  DOUBLE_TAP_MS,
+  NO_TAP,
   NO_WHEEL_STREAM,
   SWIPE_MIN_PX,
+  TAP_MOVE_PX,
   WHEEL_QUIET_MS,
   isPinchZoomed,
+  resolveTouchEnd,
   resolveTouchSwipe,
   stepWheelSwipe,
   wheelPixels,
 } from "#/lib/page-swipe";
-import type { WheelSwipeInput, WheelSwipeState } from "#/lib/page-swipe";
+import type {
+  TouchEndInput,
+  TouchGesture,
+  WheelSwipeInput,
+  WheelSwipeState,
+} from "#/lib/page-swipe";
 
 const touch = {
   dx: 0,
@@ -28,7 +37,7 @@ describe("resolveTouchSwipe", () => {
   test("a short move is no swipe, and the shortest swipe outruns a tap's drift", () => {
     expect(resolveTouchSwipe({ ...touch, dx: -(SWIPE_MIN_PX - 1) })).toBe(null);
     expect(resolveTouchSwipe({ ...touch, dx: -SWIPE_MIN_PX })).toBe(1);
-    expect(SWIPE_MIN_PX).toBeGreaterThan(30);
+    expect(SWIPE_MIN_PX).toBeGreaterThan(TAP_MOVE_PX);
   });
 
   test("a mostly vertical or diagonal drag is no swipe", () => {
@@ -41,6 +50,89 @@ describe("resolveTouchSwipe", () => {
     expect(resolveTouchSwipe({ ...swipe, oneFinger: false })).toBe(null);
     expect(resolveTouchSwipe({ ...swipe, selectionChanged: true })).toBe(null);
     expect(resolveTouchSwipe({ ...swipe, zoomed: true })).toBe(null);
+  });
+});
+
+/** Feed touches (each from its start to its end) and collect the page turns
+ *  and word activations they make. */
+function touches(
+  list: Array<
+    Partial<TouchEndInput> & {
+      timeMs: number;
+      from: [number, number];
+      to?: [number, number];
+    }
+  >,
+) {
+  let state = NO_TAP;
+  const gestures: Array<TouchGesture["kind"]> = [];
+  const turns: Array<number> = [];
+  for (const { from, to = from, ...rest } of list) {
+    const step = resolveTouchEnd(state, {
+      start: { x: from[0], y: from[1] },
+      end: { x: to[0], y: to[1] },
+      oneFinger: true,
+      selectionChanged: false,
+      zoomed: false,
+      ...rest,
+    });
+    state = step.state;
+    gestures.push(step.gesture.kind);
+    if (step.gesture.kind === "swipe") turns.push(step.gesture.direction);
+  }
+  return {
+    turns,
+    activations: gestures.filter((kind) => kind === "double-tap").length,
+  };
+}
+
+describe("resolveTouchEnd", () => {
+  test("two taps close in time and place are one word activation", () => {
+    const result = touches([
+      { timeMs: 0, from: [100, 100] },
+      { timeMs: 200, from: [110, 105] },
+    ]);
+    expect(result).toEqual({ turns: [], activations: 1 });
+  });
+
+  test("a tap then a swipe from the same spot is one page turn, no activation", () => {
+    const result = touches([
+      { timeMs: 0, from: [100, 100] },
+      { timeMs: 150, from: [100, 100], to: [100 - SWIPE_MIN_PX - 20, 104] },
+    ]);
+    expect(result).toEqual({ turns: [1], activations: 0 });
+  });
+
+  test("a swipe then a tap is no double-tap", () => {
+    const result = touches([
+      { timeMs: 0, from: [200, 100], to: [80, 100] },
+      { timeMs: 150, from: [80, 100] },
+    ]);
+    expect(result).toEqual({ turns: [1], activations: 0 });
+  });
+
+  test("taps too far apart in time or place are not a double-tap", () => {
+    expect(
+      touches([
+        { timeMs: 0, from: [100, 100] },
+        { timeMs: DOUBLE_TAP_MS + 1, from: [100, 100] },
+      ]).activations,
+    ).toBe(0);
+    expect(
+      touches([
+        { timeMs: 0, from: [100, 100] },
+        { timeMs: 100, from: [100 + TAP_MOVE_PX + 1, 100] },
+      ]).activations,
+    ).toBe(0);
+  });
+
+  test("a second finger cancels the pending tap", () => {
+    const result = touches([
+      { timeMs: 0, from: [100, 100] },
+      { timeMs: 100, from: [100, 100], oneFinger: false },
+      { timeMs: 200, from: [100, 100] },
+    ]);
+    expect(result).toEqual({ turns: [], activations: 0 });
   });
 });
 

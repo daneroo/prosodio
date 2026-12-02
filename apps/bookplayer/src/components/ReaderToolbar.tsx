@@ -41,6 +41,8 @@ interface ReaderToolbarProps {
   onScreenId: EbookChapterId | null;
   /** Whether `«` and `»` have somewhere to go; disabled otherwise. */
   canStep: { back: boolean; forward: boolean };
+  /** Whether `‹` and `›` have a page to go to; disabled otherwise. */
+  canTurn: { back: boolean; forward: boolean };
   /** Whether ebook navigation is allowed (false in follow mode): otherwise
    * the selector, `«` `‹` `›` `»` and search show disabled, and the
    * selector still shows the chapter on screen. */
@@ -95,6 +97,7 @@ export function ReaderToolbar({
   chapters,
   onScreenId,
   canStep,
+  canTurn,
   navigable,
   panelOpen,
   onOpenSearch,
@@ -228,7 +231,7 @@ export function ReaderToolbar({
       <button
         type="button"
         onClick={() => onPageTurn(-1)}
-        disabled={!navigable}
+        disabled={!navigable || !canTurn.back}
         className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
         aria-label="Previous page"
       >
@@ -237,7 +240,7 @@ export function ReaderToolbar({
       <button
         type="button"
         onClick={() => onPageTurn(1)}
-        disabled={!navigable}
+        disabled={!navigable || !canTurn.forward}
         className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
         aria-label="Next page"
       >
