@@ -70,3 +70,40 @@ Multilingual models with Italian selected
 | `base`     | Italian          |              89.03% |           21,508 / 24,157 |         3:56 |
 | `small.en` | English only     |               7.75% |            1,856 / 23,936 |         9:01 |
 | `small`    | Italian          |              95.20% |           22,851 / 24,003 |         7:47 |
+
+## Local French trial
+
+The four variants for each book use ordinary cue timing and Align CLI with the
+same EPUB. The multilingual runs explicitly select French. Whisper time excludes
+audio conversion and alignment.
+
+### Candide
+
+All four runs used the full audiobook, about 3 hours 53 minutes. With French
+selected, `base` improved transcript coverage by 13.00 percentage points over
+`tiny`, adding 4,294 matched tokens in 1:41 more Whisper time.
+
+Both bars span 0–100% coverage. The end of each color marks that model's
+coverage.
+
+<!-- markdownlint-disable MD033 -->
+
+<span style="color: #365bf0;">■</span> Tiny
+<span style="color: #16c5b5;">■</span> Base
+
+English-only models
+
+<div role="img" aria-label="English-only models on a 0–100% scale. tiny.en 0.00%, base.en 0.00%." style="height: 16px; border-radius: 4px; background: #aeb6c3;"></div>
+
+Multilingual models with French selected
+
+<div role="img" aria-label="Multilingual models with French selected on a 0–100% scale. tiny 57.51%, base 70.51%." style="height: 16px; border-radius: 4px; background: linear-gradient(to right, #365bf0 0% 57.51%, #16c5b5 57.51% 70.51%, #aeb6c3 70.51% 100%);"></div>
+
+<!-- markdownlint-enable MD033 -->
+
+| Model     | Language setting | Transcript coverage | Matched transcript tokens | Whisper time |
+| --------- | ---------------- | ------------------: | ------------------------: | -----------: |
+| `tiny.en` | English only     |               0.00% |                0 / 35,664 |         3:22 |
+| `tiny`    | French           |              57.51% |           21,471 / 37,332 |         3:38 |
+| `base.en` | English only     |               0.00% |                0 / 50,455 |         5:28 |
+| `base`    | French           |              70.51% |           25,765 / 36,539 |         5:19 |
