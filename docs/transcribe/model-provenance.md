@@ -9,8 +9,8 @@ the model names accepted by the CLI.
 
 We use the preconverted GGML weights from
 [whisper.cpp on Hugging Face](https://huggingface.co/ggerganov/whisper.cpp).
-Download the chosen file into `data/transcribe/models/`. The project also
-provides a download script.
+Download the chosen file into `data/transcribe/models/`, by hand or with
+whisper.cpp's own download script.
 [Upstream download guide](https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md)
 
 | Size  | English only                                                                                  | Multilingual                                                                            |

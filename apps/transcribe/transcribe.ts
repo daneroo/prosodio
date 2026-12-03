@@ -4,7 +4,8 @@ import { basename } from "node:path";
 import {
   createRunWorkDir,
   getRequiredCommands,
-  type ModelShortName,
+  languageFor,
+  MODEL_SHORT_NAMES,
   type RunConfig,
   type RunResult,
   runWhisper,
@@ -53,8 +54,14 @@ async function main(): Promise<void> {
       alias: "m",
       type: "string",
       default: DEFAULT_MODEL,
-      describe: "Model shortname (tiny.en, base.en, small.en)",
-      choices: ["tiny.en", "base.en", "small.en"],
+      describe: "Model short name",
+      choices: MODEL_SHORT_NAMES,
+    })
+    .option("language", {
+      alias: "l",
+      type: "string",
+      describe:
+        "Spoken language code (e.g., it); multilingual models default to auto",
     })
     .option("iterations", {
       type: "number",
@@ -135,6 +142,7 @@ async function main(): Promise<void> {
   const {
     input,
     model,
+    language,
     iterations,
     threads,
     duration,
@@ -158,7 +166,8 @@ async function main(): Promise<void> {
   // Configuration for runner (iterations handled in main)
   const config: RunConfig = {
     input,
-    modelShortName: model as ModelShortName,
+    modelShortName: model,
+    language: languageFor(model, language),
     threads,
     durationSec: duration,
     outputDir: output,

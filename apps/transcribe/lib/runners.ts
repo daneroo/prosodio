@@ -33,7 +33,25 @@ const WHISPER_CPP_MODELS = config.modelsDir;
 // Maximum WAV duration due to RIFF 32-bit size limit (~37h for 16kHz mono 16-bit)
 const MAX_WAV_DURATION_SEC = 37 * 3600;
 
-export type ModelShortName = "tiny.en" | "base.en" | "small.en";
+export const MODEL_SHORT_NAMES = [
+  "tiny.en",
+  "base.en",
+  "small.en",
+  "tiny",
+  "base",
+  "small",
+] as const;
+export type ModelShortName = (typeof MODEL_SHORT_NAMES)[number];
+
+/** Language for whisper-cli: an explicit one passes through; otherwise
+ * multilingual models detect it ("auto") and English-only (.en) models get
+ * none, since whisper-cli would otherwise assume English. */
+export function languageFor(
+  model: ModelShortName,
+  language?: string,
+): string | undefined {
+  return language ?? (model.endsWith(".en") ? undefined : "auto");
+}
 
 /**
  * Configuration for a whisper transcription run
@@ -41,6 +59,7 @@ export type ModelShortName = "tiny.en" | "base.en" | "small.en";
 export interface RunConfig {
   input: string; // Path to the audio file to transcribe
   modelShortName: ModelShortName;
+  language?: string;
   threads: number;
   durationSec: number; // Duration in seconds (0 = entire file)
   outputDir: string; // Final output dir for .vtt
@@ -235,6 +254,7 @@ async function runWhisperPipeline(
       vttPath: `${outPrefix}.vtt`,
       model: config.modelShortName,
       modelPath: `${WHISPER_CPP_MODELS}/ggml-${config.modelShortName}.bin`,
+      language: config.language,
       threads: config.threads,
       durationSec,
       wordTimestamps: config.wordTimestamps,
