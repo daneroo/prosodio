@@ -6,8 +6,10 @@
  * It holds the session's state, wires keys and lays the boxes out; the rules
  * and the box contents live beside it.
  */
+import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import {
   useKeyboard,
+  usePaste,
   useRenderer,
   useTerminalDimensions,
 } from "@opentui/react";
@@ -22,20 +24,24 @@ import {
   findBooks,
   INITIAL_FIND,
   nextSort,
+  pasteSearch,
 } from "./find.ts";
 import { headerLines, LOGO, pickFit } from "./header.ts";
+import { useLatest } from "./latest.ts";
 import { legendItems, legendSegs } from "./legend.ts";
 import type { Book } from "./library.ts";
 import {
   addable,
   addAll,
-  EMPTY_QUEUE,
+  isActive,
   isQueued,
   markOf,
+  type Pressed,
   remove,
   toggle,
 } from "./queue.ts";
-import { runLines } from "./run.ts";
+import { type BookEnd, useQueueRun } from "./queue-run.ts";
+import { RUN_COLOR, runCounts, runLines, runTitle } from "./run.ts";
 import {
   bookRows,
   filterSegs,
@@ -50,23 +56,44 @@ const PAGE = 10;
 /** Height from which the run box has two lines instead of one. */
 const RUN_BOX_TWO_LINES_MIN_HEIGHT = 18;
 
+/** What the detail line says after `S`. */
+const PRESSED_MESSAGE: Partial<Record<Pressed, string>> = {
+  empty: "Queue is empty · add books with ⏎ or A",
+  stopping: "Stopping after this book · S again stops now",
+  "stopped-now": "Stopped now · interrupted book is back in the queue",
+};
+
+// Failed books come with #91.
+const FAILED: readonly Book[] = [];
+
 export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   const renderer = useRenderer();
   const { width, height } = useTerminalDimensions();
-  const [{ books, totals }] = useState(() => deps.library.load());
+  const [loaded] = useState(() => deps.library.load());
+  const { totals } = loaded;
+  // Key handlers read state through the getters: keys can arrive faster
+  // than renders, and each must see the previous key's effect.
+  const [books, setBooks, getBooks] = useLatest<readonly Book[]>(loaded.books);
   const [storage] = useState(() => deps.library.storage());
-  const [view, setView] = useState<ViewId>("untranscribed");
-  const [sel, setSel] = useState<Record<ViewId, number>>({
+  const [view, setView, getView] = useLatest<ViewId>("untranscribed");
+  const [sel, setSel, getSel] = useLatest<Record<ViewId, number>>({
     untranscribed: 0,
     queue: 0,
     failed: 0,
   });
-  const [find, setFind] = useState(INITIAL_FIND);
-  const [typing, setTyping] = useState(false);
+  const [find, setFind, getFind] = useLatest(INITIAL_FIND);
+  const [typing, setTyping, getTyping] = useLatest(false);
   const [showDuration, setShowDuration] = useState(false);
-  const [queue, setQueue] = useState(EMPTY_QUEUE);
   const [message, flash] = useMessage(deps.after);
   const { confirmation, ask, answer } = useConfirmation();
+  const { queue, getQueue, run, update, press } = useQueueRun(
+    deps,
+    (book: Book, end: BookEnd) => {
+      if (!end.ok) return; // failures come with #91
+      setBooks((bs) => bs.filter((b) => b.path !== book.path));
+      flash("Transcript written");
+    },
+  );
 
   const shown = useMemo(() => findBooks(books, find), [books, find]);
   const shownPaths = useMemo(() => shown.map((b) => b.path), [shown]);
@@ -75,67 +102,98 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
     shownPaths,
     showDuration,
   );
-  // Failed books come with #91.
-  const failed: Book[] = [];
   const rowsOf: Record<ViewId, readonly Book[]> = {
     untranscribed: shown,
     queue: queue.waiting,
-    failed,
+    failed: FAILED,
   };
   const list = rowsOf[view];
   const cur = Math.min(sel[view], Math.max(0, list.length - 1));
-  const setCur = (i: number) =>
+
+  /** The current view, its rows and selection, as of the last key. */
+  const current = () => {
+    const v = getView();
+    const rows =
+      v === "untranscribed"
+        ? findBooks(getBooks(), getFind())
+        : v === "queue"
+          ? getQueue().waiting
+          : FAILED;
+    const i = Math.min(getSel()[v], Math.max(0, rows.length - 1));
+    return { v, rows, i };
+  };
+  const move = (by: number) => {
+    const { v, rows, i } = current();
     setSel((x) => ({
       ...x,
-      [view]: Math.max(0, Math.min(i, list.length - 1)),
+      [v]: Math.max(0, Math.min(i + by, rows.length - 1)),
     }));
+  };
 
   const quit = () => renderer.destroy();
 
-  /** ⏎ in Untranscribed: queue or unqueue, then move down, so ⏎ ⏎ ↓ ⏎ works. */
+  /** S: start, stop after this book, or stop now. */
+  const pressS = () => {
+    const say = PRESSED_MESSAGE[press()];
+    if (say) flash(say);
+  };
+
+  /** ⏎ in Untranscribed: queue or unqueue, then move down, so ⏎ ⏎ ↓ ⏎ works.
+   * The book being transcribed only says so. */
   const toggleSelected = () => {
-    const b = shown[cur];
+    const { rows, i } = current();
+    const b = rows[i];
     if (!b) return;
-    const queued = isQueued(queue, b.path);
-    setQueue((q) => toggle(q, b));
-    setCur(cur + 1);
+    const q = getQueue();
+    if (isActive(q, b.path))
+      return flash("Being transcribed · S stops the queue");
+    const queued = isQueued(q, b.path);
+    update((x) => toggle(x, b));
+    move(1);
     flash(`${queued ? "Unqueued" : "Queued"} ${b.name}`);
   };
 
   /** A: queue every shown book not queued yet, once confirmed. */
   const addAllShown = () => {
-    const add = addable(queue, shown);
+    const add = addable(getQueue(), current().rows);
     if (!add.length) return flash("Nothing to add");
     ask({
       text: `Add ${add.length} books to the queue?`,
       yes: () => {
-        setQueue((q) => addAll(q, add));
+        update((q) => addAll(q, add));
         flash(`Queued ${add.length} books`);
       },
     });
   };
 
   useKeyboard((key) => {
-    if (key.ctrl && key.name === "c") return quit();
+    if (key.ctrl && key.name === "c")
+      return getQueue().status === "stopped" ? quit() : pressS();
     if (answer(key)) return;
-    if (typing) {
-      // Functional updates: keys typed fast arrive before the next render.
+    if (getTyping()) {
       if (endsTyping(key)) setTyping(false);
       else setFind((f) => ({ ...f, search: editSearch(f.search, key) }));
       return setSel((x) => ({ ...x, untranscribed: 0 }));
     }
     if (key.name === "tab") {
       const step = key.shift ? VIEWS.length - 1 : 1;
-      const i = VIEWS.findIndex((v) => v.id === view);
-      return setView(VIEWS[(i + step) % VIEWS.length]!.id);
+      return setView((v) => {
+        const i = VIEWS.findIndex((x) => x.id === v);
+        return VIEWS[(i + step) % VIEWS.length]!.id;
+      });
     }
-    if (key.name === "up") return setCur(cur - 1);
-    if (key.name === "down") return setCur(cur + 1);
-    if (key.name === "pageup") return setCur(cur - PAGE);
-    if (key.name === "pagedown") return setCur(cur + PAGE);
+    if (key.name === "up") return move(-1);
+    if (key.name === "down") return move(1);
+    if (key.name === "pageup") return move(-PAGE);
+    if (key.name === "pagedown") return move(PAGE);
     const ch = key.sequence;
-    if (ch === "q") return quit();
-    if (view === "untranscribed") {
+    if (ch === "S") return pressS();
+    if (ch === "q")
+      return getQueue().active
+        ? flash("A book is running · stop the queue first (S)")
+        : quit();
+    const { v, rows, i } = current();
+    if (v === "untranscribed") {
       if (ch === "/") return setTyping(true);
       if (key.name === "escape") return setFind((f) => ({ ...f, search: "" }));
       if (ch === "e")
@@ -145,13 +203,19 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
       if (key.name === "return") return toggleSelected();
       if (ch === "A") return addAllShown();
     }
-    if (
-      view === "queue" &&
-      (key.name === "delete" || key.name === "backspace")
-    ) {
-      const b = queue.waiting[cur];
-      if (b) setQueue((q) => remove(q, b.path));
+    if (v === "queue" && (key.name === "delete" || key.name === "backspace")) {
+      const b = rows[i];
+      if (b) update((q) => remove(q, b.path));
     }
+  });
+
+  // A paste is text, never keys: it goes into the search while typing one,
+  // and is ignored otherwise.
+  usePaste((event) => {
+    if (!getTyping()) return;
+    const text = stripAnsiSequences(decodePasteBytes(event.bytes));
+    setFind((f) => ({ ...f, search: pasteSearch(f.search, text) }));
+    setSel((x) => ({ ...x, untranscribed: 0 }));
   });
 
   const inner = width - 2;
@@ -160,7 +224,8 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   // header 4, views box edges 2, detail 1, run box 2 + rows, legend 1
   const listH = Math.max(0, height - 4 - 2 - filterH - 1 - (2 + runRows) - 1);
   const header = headerLines({
-    totals,
+    // The vtt total grows as books finish.
+    totals: { ...totals, vtt: totals.vtt + queue.done },
     untranscribedWithEbook: books.filter((b) => b.hasEbook).length,
     storage,
     autoClean: true,
@@ -218,11 +283,11 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
       />
       <Panel
         width={width}
-        color={C.faint}
-        title={[s(" "), s(" ■ STOPPED ", C.text, true, C.faint), s(" ")]}
-        right={[s(` done 0 · failed ${failed.length} `, C.dim)]}
+        color={RUN_COLOR[queue.status]}
+        title={runTitle(queue.status)}
+        right={runCounts(queue)}
       >
-        {runLines({ waiting: queue.waiting.length, rows: runRows }).map(
+        {runLines({ queue, run, now: deps.now(), inner, rows: runRows }).map(
           (segs, i) => (
             <Line key={i} width={inner} segs={segs} />
           ),
@@ -232,7 +297,12 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
         width={width}
         bg={C.bar}
         segs={legendSegs(
-          legendItems({ view, typing, confirming: !!confirmation }),
+          legendItems({
+            view,
+            status: queue.status,
+            typing,
+            confirming: !!confirmation,
+          }),
           width,
         )}
       />

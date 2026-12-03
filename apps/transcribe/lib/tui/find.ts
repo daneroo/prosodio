@@ -69,3 +69,10 @@ export function editSearch(search: string, key: Key): string {
   const printable = ch.length === 1 && ch >= " " && ch !== "\x7f";
   return printable ? search + ch : search;
 }
+
+/** The search after pasting `text` while typing it: line breaks and other
+ * control characters become spaces, so a paste never acts as keys. */
+export function pasteSearch(search: string, text: string): string {
+  const flat = [...text].map((c) => (c < " " || c === "\x7f" ? " " : c));
+  return search + flat.join("");
+}

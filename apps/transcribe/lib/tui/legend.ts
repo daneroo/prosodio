@@ -3,17 +3,27 @@
  * the lowest-priority ones first when the pane is narrow.
  */
 import { C, type Seg, s, segLen } from "./draw.tsx";
+import type { Status } from "./queue.ts";
 import type { ViewId } from "./views.tsx";
 
 /** A legend entry: key, label, and drop priority (highest drops first). */
 export type LegendItem = [key: string, label: string, priority: number];
 
+/** What `S` does in each status. */
+const S_LABEL: Record<Status, string> = {
+  stopped: "start",
+  running: "stop",
+  stopping: "stop now",
+};
+
 export function legendItems({
   view,
+  status,
   typing,
   confirming,
 }: {
   view: ViewId;
+  status: Status;
   typing: boolean;
   confirming: boolean;
 }): LegendItem[] {
@@ -41,7 +51,12 @@ export function legendItems({
       : view === "queue"
         ? [["Del", "remove", 0]]
         : [];
-  return [...local, ["Tab", "view", 1], ["q", "quit", 2]];
+  return [
+    ...local,
+    ["S", S_LABEL[status], 0],
+    ["Tab", "view", 1],
+    ["q", "quit", 2],
+  ];
 }
 
 /** The legend, dropping the highest-priority-number items (last first) until

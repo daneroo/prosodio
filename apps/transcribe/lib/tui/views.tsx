@@ -92,9 +92,10 @@ function durationCell(sec: number | null | undefined): Seg {
   );
 }
 
-/** A row's mark: `•` on a queued book, except in the Queue view, which
- * numbers its rows instead. */
+/** A row's mark: `▶` on the book being transcribed, `•` on a queued book,
+ * except in the Queue view, which numbers its rows instead. */
 function markSeg(view: ViewId, mark: Mark | null, i: number): Seg {
+  if (mark === "active") return s(" ▶ ", C.green, true);
   if (mark === "queued" && view !== "queue") return s(" • ", C.accent, true);
   if (view === "queue") return s(alignRight(String(i + 1), 2) + " ", C.dim);
   return s("   ");

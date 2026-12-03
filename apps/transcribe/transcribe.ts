@@ -13,12 +13,13 @@ import { preflightCheck } from "./lib/preflight.ts";
 import { parseDuration } from "./lib/duration.ts";
 import { config } from "./lib/config.ts";
 import { createProgressReporter } from "./lib/progress.ts";
+import { RUN_DEFAULTS } from "./lib/defaults.ts";
 
 // Configuration defaults
-const DEFAULT_MODEL = "tiny.en";
+const DEFAULT_MODEL = RUN_DEFAULTS.model;
 const DEFAULT_OUTPUT_DIR = config.outputDir;
 const DEFAULT_WORKDIR_ROOT = config.workDir;
-const DEFAULT_THREADS = 6;
+const DEFAULT_THREADS = RUN_DEFAULTS.threads;
 const DEFAULT_DURATION = "0s";
 const DEFAULT_ITERATIONS = 1;
 
@@ -97,7 +98,7 @@ async function main(): Promise<void> {
     })
     .option("cache", {
       type: "boolean",
-      default: true,
+      default: RUN_DEFAULTS.cache,
       describe: "Enable WAV and VTT caching (use --no-cache to disable)",
     })
     .option("tag", {

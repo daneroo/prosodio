@@ -6,6 +6,12 @@ import type { After, TranscribeTuiDeps } from "./deps.ts";
 import { MESSAGE_FADE_MS } from "./detail.ts";
 import type { Book, Storage } from "./library.ts";
 import { Screen } from "./screen.tsx";
+import {
+  type BookRun,
+  BookRunError,
+  type Progress,
+  type TranscribeBook,
+} from "./transcribe-book.ts";
 
 const GiB = 2 ** 30;
 const MiB = 2 ** 20;
@@ -52,7 +58,7 @@ function deferredProbe() {
   return { calls, probe };
 }
 
-/** Timers that fire only when the test advances the clock. */
+/** A clock and timers that move only when the test advances them. */
 function fakeClock() {
   let now = 0;
   let timers: Array<{ at: number; fn: () => void }> = [];
@@ -69,7 +75,36 @@ function fakeClock() {
     timers = timers.filter((x) => x.at > now);
     for (const x of due) x.fn();
   };
-  return { after, advance };
+  return { now: () => now, after, advance };
+}
+
+/** A transcription that reports progress, then succeeds or fails when the
+ * test says, or waits until aborted. */
+function fakeTranscription() {
+  const calls: Array<{
+    book: Book;
+    signal: AbortSignal;
+    progress: (p: Progress) => void;
+    succeed: () => void;
+    fail: (workDir: string) => void;
+  }> = [];
+  const transcribeBook: TranscribeBook = (book, { onProgress, signal }) =>
+    new Promise<BookRun>((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason));
+      calls.push({
+        book,
+        signal,
+        progress: onProgress,
+        succeed: () =>
+          resolve({
+            workDir: `/work/${book.name}`,
+            outputPath: `/output/${book.name}.vtt`,
+            wavCachePaths: [`/cache/${book.name}.wav`],
+          }),
+        fail: (workDir) => reject(new BookRunError(workDir, new Error("x"))),
+      });
+    });
+  return { calls, transcribeBook };
 }
 
 function fakeDeps(
@@ -77,9 +112,12 @@ function fakeDeps(
   probeDuration: (path: string) => Promise<number | null> = () =>
     new Promise(() => {}),
   clock = fakeClock(),
+  transcription = fakeTranscription(),
 ): TranscribeTuiDeps {
   return {
+    now: clock.now,
     after: clock.after,
+    transcribeBook: transcription.transcribeBook,
     library: {
       load: () => ({
         books: books.map((b) => ({ ...b })),
@@ -99,7 +137,12 @@ afterEach(async () => {
 });
 
 async function open(width = 80, height = 24, deps = fakeDeps()) {
-  current = await testRender(<Screen deps={deps} />, { width, height });
+  // As in main.tsx: the screen handles Ctrl+C itself.
+  current = await testRender(<Screen deps={deps} />, {
+    width,
+    height,
+    exitOnCtrlC: false,
+  });
   await current.renderOnce();
   return current;
 }
@@ -107,9 +150,9 @@ async function open(width = 80, height = 24, deps = fakeDeps()) {
 /** The frame's rows, right-trimmed. */
 const rows = (frame: string) => frame.split("\n").map((r) => r.trimEnd());
 /** The views box rows that list books: the selection bar, a three-column
- * mark (blank, `•`, or a Queue number), then the name. */
+ * mark (blank, `▶`, `•`, or a Queue number), then the name. */
 const bookLines = (frame: string) =>
-  rows(frame).filter((r) => /^│[▌ ][ \d][ \d•] \S/.test(r));
+  rows(frame).filter((r) => /^│[▌ ][ \d][ \d•▶] \S/.test(r));
 
 /** Press keys, then return the frame (or "" once the screen has quit). */
 async function press(
@@ -136,8 +179,7 @@ const escape = (t: Awaited<ReturnType<typeof testRender>>) => async () => {
 const selectedLine = (frame: string) =>
   rows(frame).find((r) => r.startsWith("│▌"));
 
-// Matches the prototype's layout A, except the legend's S, which comes with
-// the key it names (#90). At 80 columns the legend drops d first.
+// Matches the prototype's layout A. At 80 columns the legend drops d, then q.
 const FRAME_80x24 = [
   "╭─ ¶) Prosodio Transcribe ─────────────────────────────────────────────────────╮",
   "│ Books m4b 1,001  ·  epub 592  ·  vtt 284  ·  epub&!vtt 3                     │",
@@ -159,7 +201,7 @@ const FRAME_80x24 = [
   "│ queue empty · ⏎ queues the selected book                                     │",
   "│                                                                              │",
   "╰──────────────────────────────────────────────────────────────────────────────╯",
-  " ⏎ queue/unqueue  A add all  / search  e ebook  o sort  Tab view  q quit",
+  " ⏎ queue/unqueue  A add all  / search  e ebook  o sort  S start  Tab view",
   "",
 ];
 
@@ -468,16 +510,13 @@ describe("finding books", () => {
   );
 });
 
+/** The run box's top edge, by its status badge. */
+const runTop = (frame: string) =>
+  rows(frame).findIndex((x) => x.startsWith("╭─  ■") || x.startsWith("╭─  ▶"));
 /** The line between the views box and the run box. */
-const detailLine = (frame: string) => {
-  const r = rows(frame);
-  return r[r.findIndex((x) => x.startsWith("╭─  ■")) - 1];
-};
+const detailLine = (frame: string) => rows(frame)[runTop(frame) - 1];
 /** The run box's first inner line. */
-const runLine = (frame: string) => {
-  const r = rows(frame);
-  return r[r.findIndex((x) => x.startsWith("╭─  ■")) + 1];
-};
+const runLine = (frame: string) => rows(frame)[runTop(frame) + 1];
 const enter = (t: Awaited<ReturnType<typeof testRender>>) => () =>
   t.mockInput.pressEnter();
 const key = (t: Awaited<ReturnType<typeof testRender>>, k: string) => () =>
@@ -557,7 +596,7 @@ describe("the transcription queue", () => {
       "│  2 Iain M. Banks - Culture 08 - Matter                    ◆ 2024-03-01  1.1G │",
       "│  3 Ursula K. Le Guin - The Dispossessed                   ◆ 2022-06-15  512M │",
     ]);
-    expect(legendLine(frame)).toBe(" Del remove  Tab view  q quit");
+    expect(legendLine(frame)).toBe(" Del remove  S start  Tab view  q quit");
 
     frame = await press(t, () => t.mockInput.pressArrow("down"));
     expect(selectedLine(frame)).toContain("Iain M. Banks");
@@ -646,5 +685,283 @@ describe("the transcription queue", () => {
     expect(detailLine(frame)).toContain(" · Queued Alastair");
     frame = await press(t, () => clock.advance(1));
     expect(detailLine(frame)).toBe(" Ursula K. Le Guin - The Dispossessed");
+  });
+});
+
+/** The run box: its top edge and inner lines. */
+const runBox = (frame: string) => {
+  const r = rows(frame);
+  const top = runTop(frame);
+  return r.slice(top, top + 3);
+};
+const hexOf = (c: { r: number; g: number; b: number }) =>
+  "#" +
+  [c.r, c.g, c.b]
+    .map((x) =>
+      Math.round(x * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("");
+/** The colour of the run box's top-left corner. */
+const runBorder = (t: Awaited<ReturnType<typeof testRender>>) => {
+  const lines = t.captureSpans().lines;
+  const top = runTop(t.captureCharFrame());
+  return hexOf(lines[top]!.spans.find((sp) => sp.text.startsWith("╭"))!.fg);
+};
+
+/** A screen with fake transcription and clock, the first `n` books shown
+ * (newest first: Matter, Revelation Space, The Dispossessed) queued. */
+async function running(n: number, width = 80, height = 24) {
+  const clock = fakeClock();
+  const tx = fakeTranscription();
+  const t = await open(width, height, fakeDeps(BOOKS, undefined, clock, tx));
+  for (let i = 0; i < n; i++) await press(t, enter(t));
+  for (let i = 0; i < n; i++)
+    await press(t, () => t.mockInput.pressArrow("up"));
+  return { t, clock, tx, calls: tx.calls };
+}
+const MATTER = "Iain M. Banks - Culture 08 - Matter";
+/** A run box line after its progress bar. */
+const afterBar = (line: string) => line.replace(/^│ [━─]+/, "");
+const REVELATION = "Alastair Reynolds - Revelation Space 01 - Revelation Space";
+
+describe("running the transcription queue", () => {
+  test("S on an empty queue gives a hint and stays stopped", async () => {
+    const { t, calls } = await running(0);
+    const frame = await press(t, key(t, "S"));
+    expect(detailLine(frame)).toBe(" · Queue is empty · add books with ⏎ or A");
+    expect(runBox(frame)[0]).toContain("■ STOPPED");
+    expect(calls).toHaveLength(0);
+  });
+
+  test("S starts: green RUNNING box, ▶ on the book, its step, bar and percent", async () => {
+    const { t, calls } = await running(2);
+    expect(runBorder(t)).toBe("#3b4261");
+    const frame = await press(t, key(t, "S"));
+    expect(calls.map((c) => c.book.name)).toEqual([MATTER]);
+    expect(runBox(frame)).toEqual([
+      "╭─  ▶ RUNNING  ──────────────────────────────────────────── done 0 · failed 0 ─╮",
+      "│ Iain M. Banks - Culture 08 - Matter                    converting to WAV 1/1 │",
+      "│ ───────────────────────────────────────────────────────────────────   0%  0s │",
+    ]);
+    expect(runBorder(t)).toBe("#9ece6a");
+    expect(bookLines(frame)[0]).toStartWith("│▌ ▶ Iain M. Banks");
+    expect(bookLines(frame)[1]).toStartWith("│  • Alastair Reynolds");
+    expect(tabsLine(frame)).toContain("─ Queue (1) ─");
+    expect(legendLine(frame)).toContain(" S stop ");
+  });
+
+  test("progress: the bar, percent and elapsed time; the estimate only past 3%", async () => {
+    const { t, clock, calls } = await running(1);
+    await press(t, key(t, "S"));
+    const run = calls[0]!;
+    let frame = await press(t, () => {
+      clock.advance(10_000);
+      run.progress({ step: "to-wav", percent: 50 });
+    });
+    expect(runBox(frame)[2]).toBe(
+      `│ ${"━".repeat(27)}${"─".repeat(27)}  50%  10s · ~10s left │`,
+    );
+
+    // a new step restarts elapsed time; no estimate up to 3%
+    frame = await press(t, () => {
+      clock.advance(5_000);
+      run.progress({ step: "transcribe", percent: 0 });
+    });
+    expect(runBox(frame)[1]).toMatch(/Matter +transcribing 1\/1 │$/);
+    frame = await press(t, () => {
+      clock.advance(30_000);
+      run.progress({ step: "transcribe", percent: 3 });
+    });
+    expect(afterBar(runBox(frame)[2]!)).toBe("   3%  30s │");
+    // elapsed time moves with the clock, without progress
+    frame = await press(t, () => clock.advance(30_000));
+    expect(afterBar(runBox(frame)[2]!)).toBe("   3%  1m00s │");
+    frame = await press(t, () =>
+      run.progress({ step: "transcribe", percent: 10 }),
+    );
+    expect(afterBar(runBox(frame)[2]!)).toBe("  10%  1m00s · ~9m00s left │");
+    // an unknown percent
+    frame = await press(t, () =>
+      run.progress({ step: "transcribe", percent: null }),
+    );
+    expect(afterBar(runBox(frame)[2]!)).toBe("    …  1m00s │");
+  });
+
+  test("a finished book leaves Untranscribed, the vtt total grows, the next starts", async () => {
+    const { t, calls } = await running(2);
+    await press(t, key(t, "S"));
+    const frame = await press(t, () => calls[0]!.succeed());
+    expect(detailLine(frame)).toBe(" · Transcript written");
+    expect(frame).toContain("vtt 285");
+    expect(frame).toContain("epub&!vtt 2");
+    expect(tabsLine(frame)).toContain("Untranscribed (2) ─ Queue (0) ─");
+    expect(frame).not.toContain("Matter");
+    expect(calls.map((c) => c.book.name)).toEqual([MATTER, REVELATION]);
+    expect(runBox(frame)[0]).toContain(" done 1 · failed 0 ");
+    expect(runBox(frame)[1]).toContain("Alastair Reynolds");
+  });
+
+  test("a failed book counts as failed and the next starts", async () => {
+    const { t, calls } = await running(2);
+    await press(t, key(t, "S"));
+    const frame = await press(t, () => calls[0]!.fail("/work/matter"));
+    expect(runBox(frame)[0]).toContain("▶ RUNNING");
+    expect(runBox(frame)[0]).toContain(" done 0 · failed 1 ");
+    expect(runBox(frame)[1]).toContain("Alastair Reynolds");
+    expect(frame).toContain("vtt 284");
+  });
+
+  test("the queue stops by itself when it empties", async () => {
+    const { t, calls } = await running(1);
+    await press(t, key(t, "S"));
+    const frame = await press(t, () => calls[0]!.succeed());
+    expect(runBox(frame)).toEqual([
+      "╭─  ■ STOPPED  ──────────────────────────────────────────── done 1 · failed 0 ─╮",
+      "│ queue empty · ⏎ queues the selected book                                     │",
+      "│                                                                              │",
+    ]);
+    expect(legendLine(frame)).toContain(" S start ");
+  });
+
+  test("S while running stops after the current book", async () => {
+    const { t, calls } = await running(2);
+    await press(t, key(t, "S"));
+    let frame = await press(t, key(t, "S"));
+    expect(runBox(frame)[0]).toContain("■ STOPPING");
+    expect(runBorder(t)).toBe("#e0af68");
+    expect(detailLine(frame)).toBe(
+      " · Stopping after this book · S again stops now",
+    );
+    expect(legendLine(frame)).toContain(" S stop now ");
+    expect(calls[0]!.signal.aborted).toBe(false);
+
+    frame = await press(t, () => calls[0]!.succeed());
+    expect(runBox(frame)[0]).toContain("■ STOPPED");
+    expect(runBox(frame)[0]).toContain(" done 1 · failed 0 ");
+    expect(runLine(frame)).toContain("│ 1 waiting · S to start ");
+    expect(calls).toHaveLength(1);
+  });
+
+  test("S while stopping stops now: the run is aborted, the book back in front", async () => {
+    const { t, calls } = await running(2);
+    await press(t, key(t, "S"), key(t, "S"));
+    let frame = await press(t, key(t, "S"));
+    expect(calls[0]!.signal.aborted).toBe(true);
+    expect(detailLine(frame)).toBe(
+      " · Stopped now · interrupted book is back in the queue",
+    );
+    expect(runBox(frame)[0]).toContain("■ STOPPED");
+    expect(runBox(frame)[0]).toContain(" done 0 · failed 0 ");
+    expect(runLine(frame)).toContain("│ 2 waiting · S to start ");
+    frame = await press(t, () => t.mockInput.pressTab());
+    expect(bookLines(frame).map((r) => r.slice(0, 20))).toEqual([
+      "│▌ 1 Iain M. Banks -",
+      "│  2 Alastair Reynol",
+    ]);
+    // starting again takes the interrupted book first
+    await press(t, key(t, "S"));
+    expect(calls.map((c) => c.book.name)).toEqual([MATTER, MATTER]);
+  });
+
+  test("⏎ on the book being transcribed says so instead of acting", async () => {
+    const { t } = await running(1);
+    await press(t, key(t, "S"));
+    const frame = await press(t, enter(t));
+    expect(detailLine(frame)).toBe(" · Being transcribed · S stops the queue");
+    expect(selectedLine(frame)).toStartWith("│▌ ▶ Iain M. Banks");
+    expect(tabsLine(frame)).toContain("─ Queue (0) ─");
+    // A skips it too
+    expect(await press(t, key(t, "A"))).toContain(
+      " ? Add 2 books to the queue?",
+    );
+  });
+
+  test("q is refused while a book is transcribed", async () => {
+    const { t, calls } = await running(1);
+    await press(t, key(t, "S"));
+    const frame = await press(t, key(t, "q"));
+    expect(t.renderer.isDestroyed).toBe(false);
+    expect(detailLine(frame)).toBe(
+      " · A book is running · stop the queue first (S)",
+    );
+    await press(t, () => calls[0]!.succeed(), key(t, "q"));
+    expect(t.renderer.isDestroyed).toBe(true);
+  });
+
+  test("Ctrl+C acts like S while running or stopping, and quits when stopped", async () => {
+    const { t, calls } = await running(1);
+    await press(t, key(t, "S"));
+    let frame = await press(t, () => t.mockInput.pressCtrlC());
+    expect(runBox(frame)[0]).toContain("■ STOPPING");
+    frame = await press(t, () => t.mockInput.pressCtrlC());
+    expect(runBox(frame)[0]).toContain("■ STOPPED");
+    expect(calls[0]!.signal.aborted).toBe(true);
+    expect(t.renderer.isDestroyed).toBe(false);
+    await press(t, () => t.mockInput.pressCtrlC());
+    expect(t.renderer.isDestroyed).toBe(true);
+  });
+
+  test("one-line run box below 18 rows: name, bar, percent, time", async () => {
+    const { t, clock, calls } = await running(1, 80, 17);
+    await press(t, key(t, "S"));
+    await press(t, () =>
+      calls[0]!.progress({ step: "transcribe", percent: 0 }),
+    );
+    const frame = await press(t, () => {
+      clock.advance(40_000);
+      calls[0]!.progress({ step: "transcribe", percent: 40 });
+    });
+    const [, line, bottom] = runBox(frame);
+    expect(line).toBe(
+      `│ ${MATTER.padEnd(36)} ${"━".repeat(6)}${"─".repeat(9)}  40%  40s · ~1m00s left │`,
+    );
+    expect(bottom).toMatch(/^╰─+╯$/);
+  });
+});
+
+describe("keys arriving faster than renders", () => {
+  test("two ⏎ before a render queue two books", async () => {
+    const t = await open();
+    const frame = await press(t, () => {
+      t.mockInput.pressEnter();
+      t.mockInput.pressEnter();
+    });
+    expect(tabsLine(frame)).toContain("─ Queue (2) ─");
+    expect(selectedLine(frame)).toContain("Le Guin");
+  });
+
+  test("⏎ then S before a render starts the queued book", async () => {
+    const tx = fakeTranscription();
+    const t = await open(80, 24, fakeDeps(BOOKS, undefined, fakeClock(), tx));
+    await press(t, () => {
+      t.mockInput.pressEnter();
+      t.mockInput.pressKey("S");
+    });
+    expect(tx.calls.map((c) => c.book.name)).toEqual([MATTER]);
+  });
+});
+
+describe("pasted text", () => {
+  test("is never taken as keys", async () => {
+    const tx = fakeTranscription();
+    const t = await open(80, 24, fakeDeps(BOOKS, undefined, fakeClock(), tx));
+    const frame = await press(t, enter(t), () =>
+      t.mockInput.pasteBracketedText("S\rqA/e"),
+    );
+    expect(t.renderer.isDestroyed).toBe(false);
+    expect(tx.calls).toHaveLength(0);
+    expect(tabsLine(frame)).toContain("─ Queue (1) ─");
+    expect(filterLine(frame)).toContain("│ / search   ebook required");
+  });
+
+  test("goes into the search while typing one", async () => {
+    const t = await open();
+    const frame = await press(t, key(t, "/"), () =>
+      t.mockInput.pasteBracketedText("culture\nq"),
+    );
+    expect(t.renderer.isDestroyed).toBe(false);
+    expect(filterLine(frame)).toContain("│ / culture q▌");
   });
 });
