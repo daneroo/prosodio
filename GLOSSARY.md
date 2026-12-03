@@ -62,6 +62,15 @@ Terms of the transcribe app. Inside its TUI they may appear without the
 name among the transcripts.\
 _Avoid_: available, pending, todo
 
+**Transcribed book**: An audiobook with a transcript: a VTT with its name among
+the transcripts.\
+_Avoid_: processed, done
+
+**Transcription rate**: How many times faster than real time a transcription
+ran: the audio's duration divided by the time its transcription took (e.g. 67×).
+Over several books, their total audio divided by their total time.\
+_Avoid_: speedup, throughput
+
 **Transcription queue**: The ordered list of audiobooks waiting to be
 transcribed in the current TUI session. It is started or stopped independently
 of adding books; stopping lets the book being transcribed finish.\
