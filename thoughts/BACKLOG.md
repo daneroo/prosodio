@@ -152,16 +152,6 @@ vtt/alignment.
 - [ ] mdx-linting — `.mdx` formatting/linting (prettier mdx parser vs
       markdownlint gap). Revisit at the first `.mdx` file.
 
-## transcription
-
-- [ ] transcribe-tui — grill a terminal UI for transcription that replaces
-      `do-series.sh` (batch runs) and `show-performance.sh` (list of processed
-      books). Start from a one-sentence goal and the Pick and Run screens in
-      words, then an OpenTUI prototype judged in a real terminal. The engine is
-      ready: caller-supplied reporter, stop on request, atomic writes (#76–#84).
-      Progress reaches the reporter as plain text. The earlier attempt is on
-      branch `transcribe-tui-disaster-codex` (spec #66), for ideas only.
-
 ## docs workflow
 
 - [ ] locate-sweep-doc-coherence — re-read `docs/bookplayer/locate-sweep.md`
