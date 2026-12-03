@@ -100,14 +100,22 @@ const FAILED_MARK = s(" ✗ ", C.red, true);
  * transcribed, `•` on a queued book (not in the Queue view, where every book
  * is queued), `✗` on a book that failed this session, else the Queue view's
  * number. */
-function markSeg(view: ViewId, marks: Mark[], i: number): Seg {
-  if (marks.includes("active")) return s(" ▶ ", C.green, true);
-  if (marks.includes("queued") && view !== "queue")
-    return s(" • ", C.accent, true);
-  if (marks.includes("failed")) return FAILED_MARK;
-  if (view === "queue") return s(alignRight(String(i + 1), 2) + " ", C.dim);
-  return s("   ");
+function markSeg(view: ViewId, marks: Mark[], i: number, w: number): Seg {
+  const seg = (() => {
+    if (marks.includes("active")) return s(" ▶ ", C.green, true);
+    if (marks.includes("queued") && view !== "queue")
+      return s(" • ", C.accent, true);
+    if (marks.includes("failed")) return FAILED_MARK;
+    if (view === "queue")
+      return s(alignRight(String(i + 1), w - 1) + " ", C.dim);
+    return s("   ");
+  })();
+  return { ...seg, t: seg.t.padStart(w) };
 }
+
+/** The mark column's width: 3, or wider for Queue numbers past 99. */
+const markWidth = (view: ViewId, n: number) =>
+  view === "queue" ? Math.max(3, String(n).length + 1) : 3;
 
 /** The first visible row of a list `n` long and `h` high, keeping the
  * selection a third of the way down. */
@@ -140,8 +148,13 @@ export function bookRows({
     size: w >= COLUMN_MIN_WIDTH.size,
     date: w >= COLUMN_MIN_WIDTH.date,
   };
+  const markW = markWidth(view, list.length);
   const fixed =
-    6 + (cols.date ? 11 : 0) + (cols.size ? 6 : 0) + (cols.duration ? 8 : 0);
+    3 +
+    markW +
+    (cols.date ? 11 : 0) +
+    (cols.size ? 6 : 0) +
+    (cols.duration ? 8 : 0);
   // Keep the columns next to the names instead of at the far edge.
   const longest = Math.max(20, ...list.map((b) => b.name.length));
   const nameW = Math.max(8, Math.min(w - fixed, longest + 1));
@@ -155,7 +168,7 @@ export function bookRows({
         width={w}
         segs={[
           s(on ? "▌" : " ", C.accent),
-          markSeg(view, marksOf(b.path), i),
+          markSeg(view, marksOf(b.path), i, markW),
           s(fit(shortenName(b.name, nameW), nameW), C.text, on),
           s(b.hasEbook ? " ◆" : "  ", C.accent),
           ...(cols.date ? [s(" " + formatIsoDate(b.mtimeMs), C.dim)] : []),

@@ -101,6 +101,8 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   const [autoClean, setAutoClean, getAutoClean] = useLatest(true);
   // A book must not start while X deletes the cache under it.
   const cleaning = useRef(false);
+  /** The pane is too small for the screen (set while rendering). */
+  const tooSmall = useRef(false);
   const [view, setView, getView] = useLatest<ViewId>("untranscribed");
   const [sel, setSel, getSel] = useLatest<Record<ViewId, number>>({
     untranscribed: 0,
@@ -244,8 +246,18 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   };
 
   useKeyboard((key) => {
+    // Holding S or Ctrl+C must not escalate from stop-after to stop-now.
+    const stopKey = (key.ctrl && key.name === "c") || key.sequence === "S";
+    if (stopKey && key.repeated) return;
     if (key.ctrl && key.name === "c")
       return getQueue().status === "stopped" ? quit() : pressS();
+    // Too small a pane shows only the progress line: S works, nothing else,
+    // and a confirmation it hides is dropped, never answered.
+    if (tooSmall.current) {
+      ask(null);
+      if (key.sequence === "S") pressS();
+      return;
+    }
     if (answer(key)) return;
     if (getTyping()) {
       if (endsTyping(key)) setTyping(false);
@@ -297,7 +309,8 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
     setSel((x) => ({ ...x, untranscribed: 0 }));
   });
 
-  if (width < MIN_PANE.width || height < MIN_PANE.height)
+  tooSmall.current = width < MIN_PANE.width || height < MIN_PANE.height;
+  if (tooSmall.current)
     return (
       <box flexDirection="column">
         <Line segs={[s(" enlarge pane ", C.yellow, true)]} />

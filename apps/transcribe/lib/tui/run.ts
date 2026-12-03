@@ -160,16 +160,21 @@ export function progressLine({
   const { step, pct, shownPercent, elapsed, left } = progressOf(run, now);
   const tail = ` ${shownPercent} ${formatHms(elapsed)}${left !== null ? ` ~${formatHms(left)}` : ""} `;
   const label = SHORT_STEP[step];
-  const barW = Math.max(8, Math.min(30, Math.floor(w * 0.18)));
+  // The badge and the percent and times always show; the name, the step and
+  // the bar share what is left, the step going first, then the bar shrinking.
+  const room = w - badge.t.length - 1 - tail.length;
+  const fullBarW = Math.max(8, Math.min(30, Math.floor(w * 0.18)));
+  const withLabel = room - fullBarW - label.length - 2 - 1 >= 10;
+  const barW = withLabel ? fullBarW : Math.max(0, Math.min(8, room - 11));
   const nameW = Math.max(
-    10,
-    w - badge.t.length - 1 - label.length - 2 - barW - tail.length - 1,
+    0,
+    room - barW - (withLabel ? label.length + 2 : 1) - (withLabel ? 1 : 0),
   );
   return [
     badge,
     s(" "),
-    boldName(active.name, nameW),
-    s(` ${label} `, C.dim),
+    ...(nameW ? [boldName(active.name, nameW)] : []),
+    s(withLabel ? ` ${label} ` : " ", C.dim),
     ...bar(barW, pct),
     s(tail, C.text),
   ];

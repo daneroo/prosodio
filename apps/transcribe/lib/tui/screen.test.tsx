@@ -754,14 +754,13 @@ async function running(n: number, width = 80, height = 24) {
   const clock = fakeClock();
   const tx = fakeTranscription();
   const store = fakeStorage();
-  const t = await open(
-    width,
-    height,
-    fakeDeps(BOOKS, undefined, clock, tx, store),
-  );
+  // Queue at a full size: a too-small pane takes no keys but S.
+  const t = await open(80, 24, fakeDeps(BOOKS, undefined, clock, tx, store));
   for (let i = 0; i < n; i++) await press(t, enter(t));
   for (let i = 0; i < n; i++)
     await press(t, () => t.mockInput.pressArrow("up"));
+  if (width !== 80 || height !== 24)
+    await press(t, () => t.resize(width, height));
   return { t, clock, tx, calls: tx.calls, store };
 }
 const MATTER = "Iain M. Banks - Culture 08 - Matter";
@@ -1244,6 +1243,19 @@ describe("pasted text", () => {
   });
 });
 
+test("Queue numbers past 99 keep all their digits", async () => {
+  const many = Array.from({ length: 120 }, (_, i) =>
+    book(`Author - Book ${String(i + 1).padStart(3, "0")}`, "2024-01-01", MiB),
+  );
+  const t = await open(80, 24, fakeDeps(many));
+  await press(t, key(t, "o"), key(t, "o")); // a-z: Book 001 first
+  await press(t, key(t, "A"), enter(t), () => t.mockInput.pressTab());
+  let frame = t.captureCharFrame();
+  for (let i = 0; i < 10; i++)
+    frame = await press(t, () => t.mockInput.pressKey("\x1b[6~"));
+  expect(selectedLine(frame)).toStartWith("│▌101 Author - Book 101");
+});
+
 describe("small panes", () => {
   const booksLine = (frame: string) =>
     rows(frame).find((r) => r.startsWith("│ Books "));
@@ -1382,5 +1394,29 @@ describe("small panes", () => {
     frame = await press(t, key(t, "S"));
     expect(calls[0]!.signal.aborted).toBe(true);
     expect(rows(frame)[1]).toBe(" ■ STOPPED  2 waiting · S to start");
+  });
+
+  test("a too-small pane drops a confirmation it hides; ⏎ never answers it", async () => {
+    const { t, store } = await running(0);
+    let frame = await press(t, key(t, "X"));
+    expect(detailLine(frame)).toStartWith(" ? Delete cache");
+    await press(t, () => t.resize(MIN_PANE.width - 1, MIN_PANE.height - 1));
+    await press(t, enter(t));
+    frame = await press(t, () => t.resize(80, 24));
+    expect(store.cleans).toBe(0);
+    expect(detailLine(frame)).not.toStartWith(" ? ");
+  });
+
+  test("the tiny progress line keeps the percent and times when narrow", async () => {
+    const { t, clock, calls } = await running(1, MIN_PANE.width - 1, 11);
+    await press(t, key(t, "S"));
+    const frame = await press(t, () => {
+      clock.advance(40_000);
+      calls[0]!.progress({ step: "to-wav", percent: 40 });
+    });
+    const line = rows(frame)[1]!;
+    expect(line.length).toBeLessThanOrEqual(MIN_PANE.width - 1);
+    expect(line).toStartWith(" ▶ RUNNING ");
+    expect(line).toEndWith(" 40% 40s ~1m00s");
   });
 });

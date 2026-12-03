@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -160,6 +161,21 @@ describe("cleanStorage", () => {
 });
 
 describe("cleanBookRun", () => {
+  test("refuses a path that reaches outside through a symlinked folder", async () => {
+    const t = storageTree();
+    const outside = mkdtempSync(join(tmp, "outside-"));
+    const kept = join(outside, "matter.wav");
+    writeFileSync(kept, "x");
+    symlinkSync(outside, join(t.cacheDir, "linked"));
+    const run = {
+      ...matterRun(t),
+      wavCachePaths: [join(t.cacheDir, "linked", "matter.wav")],
+    };
+    await expect(cleanBookRun(run, t)).rejects.toThrow("refusing to clean");
+    expect(existsSync(kept)).toBe(true);
+    expect(existsSync(t.matterRun)).toBe(true);
+  });
+
   test("deletes the run's work folder and its WAVs, nothing else", async () => {
     const t = storageTree();
     await cleanBookRun(matterRun(t), t);

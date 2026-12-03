@@ -1,5 +1,8 @@
-import { createLibrary, type Library } from "./library.ts";
-import { type TranscribeBook, transcribeBook } from "./transcribe-book.ts";
+import { createLibrary, type Library, privateRoot } from "./library.ts";
+import {
+  createTranscribeBook,
+  type TranscribeBook,
+} from "./transcribe-book.ts";
 
 /** Run `fn` once after `ms` milliseconds; the returned function cancels it. */
 export type After = (ms: number, fn: () => void) => () => void;
@@ -19,9 +22,11 @@ export interface TranscribeTuiDeps {
 }
 
 export function createDeps(): TranscribeTuiDeps {
+  // Resolved now, so a missing root fails before the screen opens.
+  const root = privateRoot();
   return {
-    library: createLibrary(),
-    transcribeBook,
+    library: createLibrary(root),
+    transcribeBook: createTranscribeBook(root.transcriptionsDir),
     now: () => Date.now(),
     after: (ms, fn) => {
       const id = setTimeout(fn, ms);

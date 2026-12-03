@@ -45,53 +45,53 @@ export type TranscribeBook = (
   opts: { onProgress(p: Progress): void; signal: AbortSignal },
 ) => Promise<BookRun>;
 
-/** Transcribe one book as the CLI would with its defaults. Rejects with a
- * BookRunError, or with the abort's error when `signal` aborts. */
-export const transcribeBook: TranscribeBook = async (
-  book,
-  { onProgress, signal },
-) => {
-  const runWorkDir = createRunWorkDir({
-    workDirRoot: config.workDir,
-    inputPath: book.path,
-  });
-  const runConfig: RunConfig = {
-    input: book.path,
-    modelShortName: RUN_DEFAULTS.model,
-    threads: RUN_DEFAULTS.threads,
-    durationSec: 0,
-    outputDir: config.outputDir,
-    runWorkDir,
-    verbosity: 0,
-    dryRun: false,
-    wordTimestamps: false,
-    cache: RUN_DEFAULTS.cache,
-    segmentSec: 0,
-  };
-  // The engine measures the book first; ffmpeg's progress reads against it.
-  let durationSec: number | null = null;
-  try {
-    const result = await runWhisper(runConfig, {
-      reporter: progressReporter(onProgress, () => durationSec),
-      signal,
-      getAudioDurationSec: async (path) => {
-        const sec = await getAudioFileDuration(path);
-        durationSec = sec > 0 ? sec : null;
-        return sec;
-      },
+/** Transcribe one book as the CLI would with its defaults, writing its
+ * transcript to `outputDir` (the folder the library scans for VTTs). Rejects
+ * with a BookRunError, or with the abort's error when `signal` aborts. */
+export const createTranscribeBook =
+  (outputDir: string): TranscribeBook =>
+  async (book, { onProgress, signal }) => {
+    const runWorkDir = createRunWorkDir({
+      workDirRoot: config.workDir,
+      inputPath: book.path,
     });
-    const wavs = result.tasks.filter((t) => t.kind === "to-wav");
-    return {
-      // runWhisper may move the run to a fresh timestamp; its files tell.
-      workDir: wavs[0] ? dirname(wavs[0].outputPath) : runWorkDir,
-      outputPath: result.outputPath,
-      wavCachePaths: wavs.map((t) => t.cachePath),
+    const runConfig: RunConfig = {
+      input: book.path,
+      modelShortName: RUN_DEFAULTS.model,
+      threads: RUN_DEFAULTS.threads,
+      durationSec: 0,
+      outputDir,
+      runWorkDir,
+      verbosity: 0,
+      dryRun: false,
+      wordTimestamps: false,
+      cache: RUN_DEFAULTS.cache,
+      segmentSec: 0,
     };
-  } catch (error) {
-    if (signal.aborted) throw error;
-    throw new BookRunError(runWorkDir, error);
-  }
-};
+    // The engine measures the book first; ffmpeg's progress reads against it.
+    let durationSec: number | null = null;
+    try {
+      const result = await runWhisper(runConfig, {
+        reporter: progressReporter(onProgress, () => durationSec),
+        signal,
+        getAudioDurationSec: async (path) => {
+          const sec = await getAudioFileDuration(path);
+          durationSec = sec > 0 ? sec : null;
+          return sec;
+        },
+      });
+      const wavs = result.tasks.filter((t) => t.kind === "to-wav");
+      return {
+        // runWhisper may move the run to a fresh timestamp; its files tell.
+        workDir: wavs[0] ? dirname(wavs[0].outputPath) : runWorkDir,
+        outputPath: result.outputPath,
+        wavCachePaths: wavs.map((t) => t.cachePath),
+      };
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw new BookRunError(runWorkDir, error);
+    }
+  };
 
 /** A reporter that passes on the progress it can read, when it changes. */
 export function progressReporter(

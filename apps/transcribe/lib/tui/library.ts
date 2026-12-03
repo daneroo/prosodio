@@ -3,16 +3,23 @@
  * the corpus scan, and the disk used by the transcription cache and
  * transcription work, which it also cleans. No drawing.
  */
-import { resolveRoot } from "@prosodio/config";
+import { resolveRoot, type RootSet } from "@prosodio/config";
 import {
   type CorpusRoot,
   type MatchClass,
   probeFile,
   scanRoot,
 } from "@prosodio/corpus";
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, realpathSync, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "node:path";
 import { config } from "../config.ts";
 import type { BookRun } from "./transcribe-book.ts";
 
@@ -64,10 +71,8 @@ export interface StorageDirs {
   workDir: string;
 }
 
-/** The real library: the private root, and transcribe's cache and work.
- * Resolves the root now, so a missing one fails before the screen opens. */
-export function createLibrary(): Library {
-  const root = privateRoot();
+/** The real library: the private root, and transcribe's cache and work. */
+export function createLibrary(root: CorpusRoot): Library {
   const dirs: StorageDirs = {
     cacheDir: config.cacheDir,
     workDir: config.workDir,
@@ -82,8 +87,9 @@ export function createLibrary(): Library {
 }
 
 /** The private root, failing loudly when its folders are missing (an
- * unmounted volume must not look like an empty library). */
-function privateRoot(): CorpusRoot {
+ * unmounted volume must not look like an empty library). Its transcriptions
+ * folder is both where the scan looks for VTTs and where runs write them. */
+export function privateRoot(): RootSet {
   // The name is fixed, so resolveRoot's selection-variable message never shows.
   return resolveRoot(config.repoRoot, process.env, "private", "root");
 }
@@ -186,11 +192,31 @@ function checkedRoot(root: string): string {
   return root;
 }
 
-/** `path`, resolved, when it lies strictly inside `root`. Throws otherwise. */
+/** `path`, resolved, when it lies strictly inside `root`, both as written
+ * and through symlinks (its folder's real path inside the root's real path).
+ * Throws otherwise. Deleting a symlink removes the link, not its target. */
 function inside(root: string, path: string): string {
   const resolved = resolve(path);
-  const rel = relative(resolve(checkedRoot(root)), resolved);
-  if (!isAbsolute(path) || !rel || rel.startsWith("..") || isAbsolute(rel))
+  const real = join(realOr(dirname(resolved)), basename(resolved));
+  if (
+    !isAbsolute(path) ||
+    !strictlyInside(resolve(checkedRoot(root)), resolved) ||
+    !strictlyInside(realOr(resolve(root)), real)
+  )
     throw new Error(`refusing to clean "${path}": outside "${root}"`);
   return resolved;
+}
+
+function strictlyInside(root: string, path: string): boolean {
+  const rel = relative(root, path);
+  return !!rel && !rel.startsWith("..") && !isAbsolute(rel);
+}
+
+/** The real path of `path`, or `path` itself when it does not exist. */
+function realOr(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
 }
