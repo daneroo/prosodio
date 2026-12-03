@@ -13,12 +13,13 @@ import { preflightCheck } from "./lib/preflight.ts";
 import { parseDuration } from "./lib/duration.ts";
 import { config } from "./lib/config.ts";
 import { createProgressReporter } from "./lib/progress.ts";
+import { RUN_DEFAULTS } from "./lib/defaults.ts";
 
 // Configuration defaults
-const DEFAULT_MODEL = "tiny.en";
+const DEFAULT_MODEL = RUN_DEFAULTS.model;
 const DEFAULT_OUTPUT_DIR = config.outputDir;
 const DEFAULT_WORKDIR_ROOT = config.workDir;
-const DEFAULT_THREADS = 6;
+const DEFAULT_THREADS = RUN_DEFAULTS.threads;
 const DEFAULT_DURATION = "0s";
 const DEFAULT_ITERATIONS = 1;
 
@@ -36,7 +37,12 @@ if (import.meta.main) {
 }
 
 async function main(): Promise<void> {
-  const argv = await yargs(process.argv.slice(2))
+  const args = process.argv.slice(2);
+  if (args.some((a) => a === "--tui" || a.startsWith("--tui="))) {
+    return tui(args);
+  }
+
+  const argv = await yargs(args)
     .option("input", {
       alias: "i",
       type: "string",
@@ -92,7 +98,7 @@ async function main(): Promise<void> {
     })
     .option("cache", {
       type: "boolean",
-      default: true,
+      default: RUN_DEFAULTS.cache,
       describe: "Enable WAV and VTT caching (use --no-cache to disable)",
     })
     .option("tag", {
@@ -114,6 +120,10 @@ async function main(): Promise<void> {
         }
         return secs;
       },
+    })
+    .option("tui", {
+      type: "boolean",
+      describe: "Open the terminal app on the library (takes no other option)",
     })
     .count("verbose")
     .alias("v", "verbose")
@@ -231,6 +241,20 @@ async function main(): Promise<void> {
       }
     }
   }
+}
+
+/** `--tui`: exclusive of every other option, after the preflight check. */
+async function tui(args: string[]): Promise<void> {
+  if (args.length !== 1 || args[0] !== "--tui") {
+    throw new Error(`--tui takes no other option, got: ${args.join(" ")}`);
+  }
+  const { missing } = preflightCheck(getRequiredCommands());
+  if (missing.length > 0) {
+    throw new Error(`Required commands not found: ${missing.join(", ")}`);
+  }
+  // Loaded only here, so CLI runs never load OpenTUI.
+  const { runTui } = await import("./lib/tui/main.tsx");
+  await runTui();
 }
 
 function parseCliDurationWithUnit(

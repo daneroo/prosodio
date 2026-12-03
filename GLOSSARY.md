@@ -53,6 +53,29 @@ _Avoid_: coverage (unqualified), narration %
 measured from the ebook side: how much of what is written is heard.\
 _Avoid_: coverage (unqualified), book %
 
+## Transcription
+
+Terms of the transcribe app. Inside its TUI they may appear without the
+"transcription" prefix.
+
+**Untranscribed book**: An audiobook with no transcript yet: no VTT with its
+name among the transcripts.\
+_Avoid_: available, pending, todo
+
+**Transcription queue**: The ordered list of audiobooks waiting to be
+transcribed in the current TUI session. It is started or stopped independently
+of adding books; stopping lets the book being transcribed finish.\
+_Avoid_: queue (outside the TUI), batch, job list
+
+**Transcription cache**: Reusable intermediate results of earlier transcriptions
+(the audiobook converted to WAV, transcribed segments), so a repeated
+transcription can skip those steps.\
+_Avoid_: cache (outside the TUI)
+
+**Transcription work**: One folder per transcription run, holding that run's
+intermediate files and logs. Once the run ends it serves only for debugging.\
+_Avoid_: work (outside the TUI), scratch, temp
+
 ## Chapters
 
 **Ebook chapter**: One entry in the EPUB's table of contents: a label and a

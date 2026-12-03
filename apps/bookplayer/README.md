@@ -3,11 +3,10 @@
 Local-first web app: browse the audiobook library, read the EPUB while
 listening, follow the VTT transcript, and inspect the narration<->book alignment
 (word-level match runs via `@prosodio/align`, with the ebook linked to the
-audio). Design and decision records (worked exemplars, kept while backlog items
-reference them):
-[thoughts/plans/archive/bookplayer.md](../../thoughts/plans/archive/bookplayer.md)
+audio). Design and decision records, kept in git history:
+[bookplayer.md](https://github.com/daneroo/prosodio/blob/c57c97b7a92d9f8c0e425447f650e6d99796f974/thoughts/plans/archive/bookplayer.md)
 and
-[thoughts/plans/bookplayer-align.md](../../thoughts/plans/archive/bookplayer-align.md).
+[bookplayer-align.md](https://github.com/daneroo/prosodio/blob/210d7e6952698b33c1116dee9c0c85c15d6e4c59/thoughts/plans/archive/bookplayer-align.md).
 
 ## TODO
 

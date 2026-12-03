@@ -11,6 +11,7 @@ const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const DATA_DIR = join(REPO_ROOT, "data", "transcribe");
 
 export const config = {
+  repoRoot: REPO_ROOT,
   dataDir: DATA_DIR,
   cacheDir: join(DATA_DIR, "cache"),
   workDir: join(DATA_DIR, "work"),
