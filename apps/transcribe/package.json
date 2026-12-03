@@ -2,9 +2,7 @@
   "name": "@prosodio/transcribe",
   "version": "0.1.0",
   "type": "module",
-  "scripts": {
-    "prototype": "bun prototype/tui.tsx"
-  },
+  "scripts": {},
   "bin": {
     "transcribe": "./transcribe.ts"
   },
