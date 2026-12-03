@@ -13,6 +13,7 @@ import {
 } from "@opentui/react";
 import { useMemo, useState } from "react";
 import type { TranscribeTuiDeps } from "./deps.ts";
+import { detailSegs, useConfirmation, useMessage } from "./detail.ts";
 import { C, Line, Panel, s } from "./draw.tsx";
 import { useDurations } from "./durations.ts";
 import {
@@ -25,6 +26,16 @@ import {
 import { headerLines, LOGO, pickFit } from "./header.ts";
 import { legendItems, legendSegs } from "./legend.ts";
 import type { Book } from "./library.ts";
+import {
+  addable,
+  addAll,
+  EMPTY_QUEUE,
+  isQueued,
+  markOf,
+  remove,
+  toggle,
+} from "./queue.ts";
+import { runLines } from "./run.ts";
 import {
   bookRows,
   filterSegs,
@@ -53,6 +64,9 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   const [find, setFind] = useState(INITIAL_FIND);
   const [typing, setTyping] = useState(false);
   const [showDuration, setShowDuration] = useState(false);
+  const [queue, setQueue] = useState(EMPTY_QUEUE);
+  const [message, flash] = useMessage(deps.after);
+  const { confirmation, ask, answer } = useConfirmation();
 
   const shown = useMemo(() => findBooks(books, find), [books, find]);
   const shownPaths = useMemo(() => shown.map((b) => b.path), [shown]);
@@ -61,12 +75,11 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
     shownPaths,
     showDuration,
   );
-  // The transcription queue fills these (#89–#91).
-  const waiting: Book[] = [];
+  // Failed books come with #91.
   const failed: Book[] = [];
-  const rowsOf: Record<ViewId, Book[]> = {
+  const rowsOf: Record<ViewId, readonly Book[]> = {
     untranscribed: shown,
-    queue: waiting,
+    queue: queue.waiting,
     failed,
   };
   const list = rowsOf[view];
@@ -79,8 +92,32 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
 
   const quit = () => renderer.destroy();
 
+  /** ⏎ in Untranscribed: queue or unqueue, then move down, so ⏎ ⏎ ↓ ⏎ works. */
+  const toggleSelected = () => {
+    const b = shown[cur];
+    if (!b) return;
+    const queued = isQueued(queue, b.path);
+    setQueue((q) => toggle(q, b));
+    setCur(cur + 1);
+    flash(`${queued ? "Unqueued" : "Queued"} ${b.name}`);
+  };
+
+  /** A: queue every shown book not queued yet, once confirmed. */
+  const addAllShown = () => {
+    const add = addable(queue, shown);
+    if (!add.length) return flash("Nothing to add");
+    ask({
+      text: `Add ${add.length} books to the queue?`,
+      yes: () => {
+        setQueue((q) => addAll(q, add));
+        flash(`Queued ${add.length} books`);
+      },
+    });
+  };
+
   useKeyboard((key) => {
     if (key.ctrl && key.name === "c") return quit();
+    if (answer(key)) return;
     if (typing) {
       // Functional updates: keys typed fast arrive before the next render.
       if (endsTyping(key)) setTyping(false);
@@ -105,6 +142,15 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
         return setFind((f) => ({ ...f, ebookRequired: !f.ebookRequired }));
       if (ch === "o") return setFind((f) => ({ ...f, sort: nextSort(f.sort) }));
       if (ch === "d") return setShowDuration((x) => !x);
+      if (key.name === "return") return toggleSelected();
+      if (ch === "A") return addAllShown();
+    }
+    if (
+      view === "queue" &&
+      (key.name === "delete" || key.name === "backspace")
+    ) {
+      const b = queue.waiting[cur];
+      if (b) setQueue((q) => remove(q, b.path));
     }
   });
 
@@ -153,6 +199,7 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
               w: inner - 1,
               h: listH,
               durations: showDuration && view !== "failed" ? durations : null,
+              markOf: (path) => markOf(queue, path),
             })
           ) : (
             <Line
@@ -163,7 +210,11 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
       </Panel>
       <Line
         width={width}
-        segs={selected ? [s(" ", C.dim), s(selected.name, C.dim)] : []}
+        segs={detailSegs({
+          confirmation,
+          message,
+          selected: selected ? [s(" ", C.dim), s(selected.name, C.dim)] : [],
+        })}
       />
       <Panel
         width={width}
@@ -171,14 +222,19 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
         title={[s(" "), s(" ■ STOPPED ", C.text, true, C.faint), s(" ")]}
         right={[s(` done 0 · failed ${failed.length} `, C.dim)]}
       >
-        {Array.from({ length: runRows }, (_, i) => (
-          <Line key={i} width={inner} segs={[]} />
-        ))}
+        {runLines({ waiting: queue.waiting.length, rows: runRows }).map(
+          (segs, i) => (
+            <Line key={i} width={inner} segs={segs} />
+          ),
+        )}
       </Panel>
       <Line
         width={width}
         bg={C.bar}
-        segs={legendSegs(legendItems({ view, typing }), width)}
+        segs={legendSegs(
+          legendItems({ view, typing, confirming: !!confirmation }),
+          width,
+        )}
       />
     </box>
   );

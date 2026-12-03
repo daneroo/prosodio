@@ -15,6 +15,7 @@ import {
   shortenName,
 } from "./format.ts";
 import type { Book } from "./library.ts";
+import type { Mark } from "./queue.ts";
 
 export type ViewId = "untranscribed" | "queue" | "failed";
 
@@ -91,6 +92,14 @@ function durationCell(sec: number | null | undefined): Seg {
   );
 }
 
+/** A row's mark: `•` on a queued book, except in the Queue view, which
+ * numbers its rows instead. */
+function markSeg(view: ViewId, mark: Mark | null, i: number): Seg {
+  if (mark === "queued" && view !== "queue") return s(" • ", C.accent, true);
+  if (view === "queue") return s(alignRight(String(i + 1), 2) + " ", C.dim);
+  return s("   ");
+}
+
 /** The visible rows of a book list, `h` high and `w` wide, scrolled to keep
  * the selection a third of the way down. Durations show when given and the
  * list is wide enough. */
@@ -101,13 +110,15 @@ export function bookRows({
   w,
   h,
   durations,
+  markOf,
 }: {
   view: ViewId;
-  list: Book[];
+  list: readonly Book[];
   cur: number;
   w: number;
   h: number;
   durations: Durations | null;
+  markOf: (path: string) => Mark | null;
 }) {
   const start = Math.max(0, Math.min(cur - Math.floor(h / 3), list.length - h));
   const cols = {
@@ -123,10 +134,6 @@ export function bookRows({
   return list.slice(start, start + h).map((b, j) => {
     const i = start + j;
     const on = i === cur;
-    const mark =
-      view === "queue"
-        ? s(alignRight(String(i + 1), 2) + " ", C.dim)
-        : s("   ");
     return (
       <Line
         key={b.path}
@@ -134,7 +141,7 @@ export function bookRows({
         width={w}
         segs={[
           s(on ? "▌" : " ", C.accent),
-          mark,
+          markSeg(view, markOf(b.path), i),
           s(fit(shortenName(b.name, nameW), nameW), C.text, on),
           s(b.hasEbook ? " ◆" : "  ", C.accent),
           ...(cols.date ? [s(" " + formatIsoDate(b.mtimeMs), C.dim)] : []),

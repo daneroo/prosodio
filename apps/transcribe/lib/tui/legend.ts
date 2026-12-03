@@ -11,9 +11,11 @@ export type LegendItem = [key: string, label: string, priority: number];
 export function legendItems({
   view,
   typing,
+  confirming,
 }: {
   view: ViewId;
   typing: boolean;
+  confirming: boolean;
 }): LegendItem[] {
   if (typing)
     return [
@@ -21,15 +23,24 @@ export function legendItems({
       ["Esc", "done", 0],
       ["⌫", "erase", 0],
     ];
+  if (confirming)
+    return [
+      ["⏎", "yes", 0],
+      ["Esc", "no", 0],
+    ];
   const local: LegendItem[] =
     view === "untranscribed"
       ? [
+          ["⏎", "queue/unqueue", 0],
+          ["A", "add all", 1],
           ["/", "search", 1],
           ["e", "ebook", 2],
           ["o", "sort", 2],
           ["d", "duration", 4],
         ]
-      : [];
+      : view === "queue"
+        ? [["Del", "remove", 0]]
+        : [];
   return [...local, ["Tab", "view", 1], ["q", "quit", 2]];
 }
 

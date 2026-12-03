@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { testRender } from "@opentui/react/test-utils";
 import { act } from "react";
-import type { TranscribeTuiDeps } from "./deps.ts";
+import type { After, TranscribeTuiDeps } from "./deps.ts";
+import { MESSAGE_FADE_MS } from "./detail.ts";
 import type { Book, Storage } from "./library.ts";
 import { Screen } from "./screen.tsx";
 
@@ -51,12 +52,34 @@ function deferredProbe() {
   return { calls, probe };
 }
 
+/** Timers that fire only when the test advances the clock. */
+function fakeClock() {
+  let now = 0;
+  let timers: Array<{ at: number; fn: () => void }> = [];
+  const after: After = (ms, fn) => {
+    const timer = { at: now + ms, fn };
+    timers.push(timer);
+    return () => {
+      timers = timers.filter((x) => x !== timer);
+    };
+  };
+  const advance = (ms: number) => {
+    now += ms;
+    const due = timers.filter((x) => x.at <= now).sort((a, b) => a.at - b.at);
+    timers = timers.filter((x) => x.at > now);
+    for (const x of due) x.fn();
+  };
+  return { after, advance };
+}
+
 function fakeDeps(
   books: Book[] = BOOKS,
   probeDuration: (path: string) => Promise<number | null> = () =>
     new Promise(() => {}),
+  clock = fakeClock(),
 ): TranscribeTuiDeps {
   return {
+    after: clock.after,
     library: {
       load: () => ({
         books: books.map((b) => ({ ...b })),
@@ -83,9 +106,10 @@ async function open(width = 80, height = 24, deps = fakeDeps()) {
 
 /** The frame's rows, right-trimmed. */
 const rows = (frame: string) => frame.split("\n").map((r) => r.trimEnd());
-/** The views box rows that list books (they start with "│▌" or "│ "). */
+/** The views box rows that list books: the selection bar, a three-column
+ * mark (blank, `•`, or a Queue number), then the name. */
 const bookLines = (frame: string) =>
-  rows(frame).filter((r) => /^│[▌ ] {3}\S/.test(r));
+  rows(frame).filter((r) => /^│[▌ ][ \d][ \d•] \S/.test(r));
 
 /** Press keys, then return the frame (or "" once the screen has quit). */
 async function press(
@@ -112,8 +136,8 @@ const escape = (t: Awaited<ReturnType<typeof testRender>>) => async () => {
 const selectedLine = (frame: string) =>
   rows(frame).find((r) => r.startsWith("│▌"));
 
-// Matches the prototype's layout A, except the idle run box line and the
-// legend's ⏎, A and S, which come with the keys they name (#89, #90).
+// Matches the prototype's layout A, except the legend's S, which comes with
+// the key it names (#90). At 80 columns the legend drops d first.
 const FRAME_80x24 = [
   "╭─ ¶) Prosodio Transcribe ─────────────────────────────────────────────────────╮",
   "│ Books m4b 1,001  ·  epub 592  ·  vtt 284  ·  epub&!vtt 3                     │",
@@ -132,10 +156,10 @@ const FRAME_80x24 = [
   "╰──────────────────────────────────────────────────────────────────────────────╯",
   " Iain M. Banks - Culture 08 - Matter",
   "╭─  ■ STOPPED  ──────────────────────────────────────────── done 0 · failed 0 ─╮",
-  "│                                                                              │",
+  "│ queue empty · ⏎ queues the selected book                                     │",
   "│                                                                              │",
   "╰──────────────────────────────────────────────────────────────────────────────╯",
-  " / search  e ebook  o sort  d duration  Tab view  q quit",
+  " ⏎ queue/unqueue  A add all  / search  e ebook  o sort  Tab view  q quit",
   "",
 ];
 
@@ -382,7 +406,6 @@ describe("finding books", () => {
     expect(calls).toHaveLength(3);
     expect(filterLine(frame)).toContain("sort newest   duration probing 0/3");
     expect(bookLines(frame).every((r) => r.endsWith("  … │"))).toBe(true);
-    expect(legendLine(frame)).toContain("d duration");
 
     // the screen keeps working while probes are pending
     frame = await press(t, () => t.mockInput.pressArrow("down"));
@@ -443,4 +466,185 @@ describe("finding books", () => {
       expect(bookLines(frame)[0]).toContain("1.1G");
     },
   );
+});
+
+/** The line between the views box and the run box. */
+const detailLine = (frame: string) => {
+  const r = rows(frame);
+  return r[r.findIndex((x) => x.startsWith("╭─  ■")) - 1];
+};
+/** The run box's first inner line. */
+const runLine = (frame: string) => {
+  const r = rows(frame);
+  return r[r.findIndex((x) => x.startsWith("╭─  ■")) + 1];
+};
+const enter = (t: Awaited<ReturnType<typeof testRender>>) => () =>
+  t.mockInput.pressEnter();
+const key = (t: Awaited<ReturnType<typeof testRender>>, k: string) => () =>
+  t.mockInput.pressKey(k);
+
+describe("the transcription queue", () => {
+  test("⏎ queues the selected book, marks it •, says so and moves down", async () => {
+    const t = await open();
+    const frame = await press(t, enter(t));
+    expect(bookLines(frame)).toEqual([
+      "│  • Iain M. Banks - Culture 08 - Matter                    ◆ 2024-03-01  1.1G │",
+      "│▌   Alastair Reynolds - …ation Space 01 - Revelation Space ◆ 2023-11-20  1.9G │",
+      "│    Ursula K. Le Guin - The Dispossessed                   ◆ 2022-06-15  512M │",
+    ]);
+    expect(detailLine(frame)).toBe(
+      " · Queued Iain M. Banks - Culture 08 - Matter",
+    );
+    expect(tabsLine(frame)).toContain("─ Queue (1) ─");
+    expect(runLine(frame)).toBe(
+      "│ 1 waiting · S to start                                                       │",
+    );
+  });
+
+  test("⏎ ⏎ ↓ ⏎ queues the first, second and fourth books", async () => {
+    const many = Array.from({ length: 5 }, (_, i) =>
+      book(`Author ${i} - A Title`, `2020-01-0${9 - i}`, GiB),
+    );
+    const t = await open(80, 24, fakeDeps(many));
+    let frame = await press(
+      t,
+      enter(t),
+      enter(t),
+      () => t.mockInput.pressArrow("down"),
+      enter(t),
+    );
+    expect(bookLines(frame).map((r) => r.slice(0, 13))).toEqual([
+      "│  • Author 0",
+      "│  • Author 1",
+      "│    Author 2",
+      "│  • Author 3",
+      "│▌   Author 4",
+    ]);
+    expect(tabsLine(frame)).toContain("─ Queue (3) ─");
+    frame = await press(t, () => t.mockInput.pressTab());
+    expect(bookLines(frame).map((r) => r.slice(0, 13))).toEqual([
+      "│▌ 1 Author 0",
+      "│  2 Author 1",
+      "│  3 Author 3",
+    ]);
+  });
+
+  test("⏎ on a queued book unqueues it", async () => {
+    const t = await open();
+    const frame = await press(
+      t,
+      enter(t),
+      () => t.mockInput.pressArrow("up"),
+      enter(t),
+    );
+    expect(detailLine(frame)).toBe(
+      " · Unqueued Iain M. Banks - Culture 08 - Matter",
+    );
+    expect(frame).not.toContain(" • ");
+    expect(tabsLine(frame)).toContain("─ Queue (0) ─");
+    expect(runLine(frame)).toContain(
+      "│ queue empty · ⏎ queues the selected book ",
+    );
+  });
+
+  test("the Queue view numbers waiting books in order; Del and ⌫ remove the selected one", async () => {
+    const t = await open();
+    await press(t, key(t, "o"), key(t, "o")); // a-z: Alastair, Iain, Ursula
+    await press(t, enter(t), enter(t), enter(t));
+    let frame = await press(t, () => t.mockInput.pressTab());
+    expect(bookLines(frame)).toEqual([
+      "│▌ 1 Alastair Reynolds - …ation Space 01 - Revelation Space ◆ 2023-11-20  1.9G │",
+      "│  2 Iain M. Banks - Culture 08 - Matter                    ◆ 2024-03-01  1.1G │",
+      "│  3 Ursula K. Le Guin - The Dispossessed                   ◆ 2022-06-15  512M │",
+    ]);
+    expect(legendLine(frame)).toBe(" Del remove  Tab view  q quit");
+
+    frame = await press(t, () => t.mockInput.pressArrow("down"));
+    expect(selectedLine(frame)).toContain("Iain M. Banks");
+    frame = await press(t, () => t.mockInput.pressKey("\x1b[3~")); // Del
+    expect(bookLines(frame).map((r) => r.slice(0, 15))).toEqual([
+      "│  1 Alastair R",
+      "│▌ 2 Ursula K. ",
+    ]);
+    expect(tabsLine(frame)).toContain("─ Queue (2) ─");
+
+    // ⌫ on the last row: the selection moves up to the new last row
+    frame = await press(t, () => t.mockInput.pressBackspace());
+    expect(bookLines(frame).map((r) => r.slice(0, 15))).toEqual([
+      "│▌ 1 Alastair R",
+    ]);
+    expect(runLine(frame)).toContain("│ 1 waiting · S to start ");
+
+    // the removed books lose their mark in Untranscribed
+    frame = await press(t, () => t.mockInput.pressTab({ shift: true }));
+    expect(bookLines(frame).filter((r) => r.includes(" • "))).toHaveLength(1);
+  });
+
+  test("A asks first, with the count, then adds every shown book not queued", async () => {
+    const t = await open();
+    let frame = await press(t, enter(t), key(t, "A"));
+    expect(detailLine(frame)).toBe(" ? Add 2 books to the queue?");
+    expect(legendLine(frame)).toBe(" ⏎ yes  Esc no");
+
+    // other keys wait for the answer
+    frame = await press(t, () => t.mockInput.pressTab(), key(t, "q"));
+    expect(t.renderer.isDestroyed).toBe(false);
+    expect(tabsLine(frame)).toContain("─ Queue (1) ─");
+    expect(detailLine(frame)).toBe(" ? Add 2 books to the queue?");
+
+    frame = await press(t, enter(t));
+    expect(detailLine(frame)).toBe(" · Queued 2 books");
+    expect(tabsLine(frame)).toContain("─ Queue (3) ─");
+    expect(bookLines(frame).every((r) => r.includes(" • "))).toBe(true);
+    expect(legendLine(frame)).toContain("⏎ queue/unqueue");
+    // ⏎ answered the question; it did not also unqueue the selected book
+    expect(runLine(frame)).toContain("│ 3 waiting · S to start ");
+
+    frame = await press(t, key(t, "A"));
+    expect(detailLine(frame)).toBe(" · Nothing to add");
+  });
+
+  test("A then Esc adds nothing; A adds only the shown books", async () => {
+    const t = await open();
+    let frame = await press(t, key(t, "A"), escape(t));
+    expect(detailLine(frame)).toBe(" Iain M. Banks - Culture 08 - Matter");
+    expect(tabsLine(frame)).toContain("─ Queue (0) ─");
+    // Esc answered the question; it did not also clear the search
+    frame = await press(
+      t,
+      key(t, "/"),
+      () => t.mockInput.typeText("culture"),
+      enter(t),
+      key(t, "A"),
+    );
+    expect(detailLine(frame)).toBe(" ? Add 1 books to the queue?");
+    frame = await press(t, escape(t));
+    expect(filterLine(frame)).toContain("│ / culture   ebook");
+    frame = await press(t, key(t, "A"), enter(t));
+    expect(tabsLine(frame)).toContain("─ Queue (1) ─");
+  });
+
+  test("one-line run box below 18 rows", async () => {
+    const t = await open(80, 17);
+    const r = rows(t.captureCharFrame());
+    const top = r.findIndex((x) => x.startsWith("╭─  ■"));
+    expect(r[top + 1]).toContain("│ queue empty · ⏎ queues the selected book ");
+    expect(r[top + 2]).toMatch(/^╰─+╯$/);
+  });
+
+  test(`messages fade after ${MESSAGE_FADE_MS} ms; a newer one restarts the wait`, async () => {
+    const clock = fakeClock();
+    const t = await open(80, 24, fakeDeps(BOOKS, undefined, clock));
+    let frame = await press(t, enter(t));
+    expect(detailLine(frame)).toBe(
+      " · Queued Iain M. Banks - Culture 08 - Matter",
+    );
+    await press(t, () => clock.advance(MESSAGE_FADE_MS - 500));
+    frame = await press(t, enter(t));
+    expect(detailLine(frame)).toContain(" · Queued Alastair");
+    frame = await press(t, () => clock.advance(MESSAGE_FADE_MS - 1));
+    expect(detailLine(frame)).toContain(" · Queued Alastair");
+    frame = await press(t, () => clock.advance(1));
+    expect(detailLine(frame)).toBe(" Ursula K. Le Guin - The Dispossessed");
+  });
 });
