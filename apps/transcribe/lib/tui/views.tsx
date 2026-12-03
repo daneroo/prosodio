@@ -34,15 +34,33 @@ export const FIND_VIEWS: readonly FindView[] = ["untranscribed", "transcribed"];
 export const isFindView = (v: ViewId): v is FindView =>
   (FIND_VIEWS as readonly ViewId[]).includes(v);
 
-export const VIEWS: Array<{ id: ViewId; name: string; empty: string }> = [
-  { id: "untranscribed", name: "Untranscribed", empty: "No books match" },
+/** The views, in tab order. `short` names a tab that is not selected when
+ * the tabs do not fit. */
+export const VIEWS: Array<{
+  id: ViewId;
+  name: string;
+  short: string;
+  empty: string;
+}> = [
+  {
+    id: "untranscribed",
+    name: "Untranscribed",
+    short: "Untrn",
+    empty: "No books match",
+  },
   {
     id: "queue",
     name: "Queue",
+    short: "Q",
     empty: "Queue is empty · add books from Untranscribed",
   },
-  { id: "failed", name: "Failed", empty: "No failures" },
-  { id: "transcribed", name: "Transcribed", empty: "No books match" },
+  { id: "failed", name: "Failed", short: "F", empty: "No failures" },
+  {
+    id: "transcribed",
+    name: "Transcribed",
+    short: "Trn",
+    empty: "No books match",
+  },
 ];
 
 /** List widths (the pane less 3 columns) from which each row column shows,
@@ -125,20 +143,23 @@ export const TRANSCRIBED_COLUMNS: readonly Column<TranscribedBook>[] = (() => {
 
 /** Tabs as the views box's title: the selected one bold on a raised
  * background, each with its count. When they do not fit the box, the others
- * shrink to their initial and count (`U 331 ─ Q 0 ─ F 0 ─ Transcribed (261)`). */
+ * shrink to a short name and count (`Untrn 331 ─ Q 0 ─ F 0 ─ Transcribed (261)`),
+ * then the selected one too. */
 export function tabTitle(
   view: ViewId,
   countOf: (v: ViewId) => number,
   boxWidth: number,
 ): Seg[] {
-  const title = (short: boolean) =>
+  /** 0: every name in full; 1: the others short; 2: all short. */
+  const title = (level: 0 | 1 | 2) =>
     VIEWS.flatMap((v, i) => {
       const on = v.id === view;
       const n = countOf(v.id);
+      const short = level === 2 || (level === 1 && !on);
       return [
         ...(i ? [s("─", C.faint)] : []),
         s(
-          short && !on ? ` ${v.name[0]} ${n} ` : ` ${v.name} (${n}) `,
+          short ? ` ${v.short} ${n} ` : ` ${v.name} (${n}) `,
           on ? C.text : C.dim,
           on,
           on ? C.raised : undefined,
@@ -146,8 +167,8 @@ export function tabTitle(
       ];
     });
   // A box's top edge holds its title between "╭─" and at least "──╮".
-  const full = title(false);
-  return segLen(full) <= boxWidth - 5 ? full : title(true);
+  const fits = (segs: Seg[]) => segLen(segs) <= boxWidth - 5;
+  return [title(0), title(1)].find(fits) ?? title(2);
 }
 
 /** A filter line: search (with a cursor while typing), ebook filter, then

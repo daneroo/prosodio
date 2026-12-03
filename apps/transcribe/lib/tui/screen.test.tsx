@@ -1304,7 +1304,7 @@ test("Queue numbers past 99 keep all their digits", async () => {
 });
 
 describe("small panes", () => {
-  test("tabs that do not fit shrink the others to their initial and count", async () => {
+  test("tabs that do not fit shrink the others to a short name and count", async () => {
     const t = await open(80, 24);
     // the views box's top edge, under the 4-row header
     const tabs = (frame: string) => rows(frame)[4]!;
@@ -1314,14 +1314,24 @@ describe("small panes", () => {
     );
     frame = await press(t, () => t.resize(60, 24));
     expect(tabs(frame)).toMatch(
-      /^╭─ Untranscribed \(3\) ─ Q 0 ─ F 0 ─ T \d+ ─+╮$/,
+      /^╭─ Untranscribed \(3\) ─ Q 0 ─ F 0 ─ Trn \d+ ─+╮$/,
     );
     frame = await press(t, () => t.mockInput.pressTab({ shift: true }));
     expect(tabs(frame)).toMatch(
-      /^╭─ U 3 ─ Q 0 ─ F 0 ─ Transcribed \(\d+\) ─+╮$/,
+      /^╭─ Untrn 3 ─ Q 0 ─ F 0 ─ Transcribed \(\d+\) ─+╮$/,
     );
     frame = await press(t, () => t.resize(MIN_PANE.width, 24));
     expect(tabs(frame)).toMatch(/─╮$/);
+  });
+
+  test("tabs that still do not fit are all short, the selected one included", async () => {
+    const many = Array.from({ length: 331 }, (_, i) =>
+      book(`Author - Book ${i}`, "2024-01-01", MiB),
+    );
+    const t = await open(MIN_PANE.width, 24, fakeDeps(many));
+    expect(t.captureCharFrame().split("\n")[4]).toBe(
+      "╭─ Untrn 331 ─ Q 0 ─ F 0 ─ Trn 3 ──────╮",
+    );
   });
 
   const booksLine = (frame: string) =>
@@ -1440,7 +1450,8 @@ describe("small panes", () => {
       " ■ STOPPED  queue empty · add books with ⏎ or A",
     ]);
     frame = await press(t, () => t.resize(MIN_PANE.width, MIN_PANE.height));
-    expect(tabsLine(frame)).toContain("─ Untranscribed (3) ─");
+    // the screen is back, its tabs all short at this width
+    expect(rows(frame)[4]).toContain("─ Untrn 3 ─");
   });
 
   test("the progress line keeps the book being transcribed, and keys still work", async () => {
