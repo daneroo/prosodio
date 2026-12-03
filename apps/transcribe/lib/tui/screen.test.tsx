@@ -7,13 +7,14 @@ import { config } from "../config.ts";
 import type { After, TranscribeTuiDeps } from "./deps.ts";
 import { MESSAGE_FADE_MS } from "./detail.ts";
 import type { Book, Storage } from "./library.ts";
-import { Screen } from "./screen.tsx";
+import { MIN_PANE, RUN_BOX_TWO_LINES_MIN_HEIGHT, Screen } from "./screen.tsx";
 import {
   type BookRun,
   BookRunError,
   type Progress,
   type TranscribeBook,
 } from "./transcribe-book.ts";
+import { COLUMN_MIN_WIDTH } from "./views.tsx";
 
 const GiB = 2 ** 30;
 const MiB = 2 ** 20;
@@ -708,14 +709,6 @@ describe("the transcription queue", () => {
     expect(tabsLine(frame)).toContain("─ Queue (1) ─");
   });
 
-  test("one-line run box below 18 rows", async () => {
-    const t = await open(80, 17);
-    const r = rows(t.captureCharFrame());
-    const top = r.findIndex((x) => x.startsWith("╭─  ■"));
-    expect(r[top + 1]).toContain("│ queue empty · ⏎ queues the selected book ");
-    expect(r[top + 2]).toMatch(/^╰─+╯$/);
-  });
-
   test(`messages fade after ${MESSAGE_FADE_MS} ms; a newer one restarts the wait`, async () => {
     const clock = fakeClock();
     const t = await open(80, 24, fakeDeps(BOOKS, undefined, clock));
@@ -941,23 +934,6 @@ describe("running the transcription queue", () => {
     expect(t.renderer.isDestroyed).toBe(false);
     await press(t, () => t.mockInput.pressCtrlC());
     expect(t.renderer.isDestroyed).toBe(true);
-  });
-
-  test("one-line run box below 18 rows: name, bar, percent, time", async () => {
-    const { t, clock, calls } = await running(1, 80, 17);
-    await press(t, key(t, "S"));
-    await press(t, () =>
-      calls[0]!.progress({ step: "transcribe", percent: 0 }),
-    );
-    const frame = await press(t, () => {
-      clock.advance(40_000);
-      calls[0]!.progress({ step: "transcribe", percent: 40 });
-    });
-    const [, line, bottom] = runBox(frame);
-    expect(line).toBe(
-      `│ ${MATTER.padEnd(36)} ${"━".repeat(6)}${"─".repeat(9)}  40%  40s · ~1m00s left │`,
-    );
-    expect(bottom).toMatch(/^╰─+╯$/);
   });
 });
 
@@ -1265,5 +1241,146 @@ describe("pasted text", () => {
     );
     expect(t.renderer.isDestroyed).toBe(false);
     expect(filterLine(frame)).toContain("│ / culture q▌");
+  });
+});
+
+describe("small panes", () => {
+  const booksLine = (frame: string) =>
+    rows(frame).find((r) => r.startsWith("│ Books "));
+
+  test("columns drop as the pane narrows: duration, then size, then date", async () => {
+    // The list is the pane less its borders and the selection bar.
+    const { duration, size, date } = COLUMN_MIN_WIDTH;
+    const t = await open(
+      duration + 3,
+      24,
+      fakeDeps(BOOKS, async () => 61_320),
+    );
+    let frame = await press(t, key(t, "d"));
+    expect(filterLine(frame)).toContain("duration on");
+    const tail = async (width: number) =>
+      firstBook(await press(t, () => t.resize(width, 24)))!.replace(
+        /^.*Matter +/,
+        "",
+      );
+    expect(await tail(duration + 3)).toBe("◆ 2024-03-01  1.1G  17h02m │");
+    expect(await tail(duration + 2)).toBe("◆ 2024-03-01  1.1G │");
+    expect(await tail(size + 3)).toBe("◆ 2024-03-01  1.1G │");
+    expect(await tail(size + 2)).toBe("◆ 2024-03-01 │");
+    expect(await tail(date + 3)).toBe("◆ 2024-03-01 │");
+    expect(await tail(date + 2)).toBe("◆ │");
+    frame = await press(t, () => t.resize(MIN_PANE.width, 24));
+    expect(firstBook(frame)).toBe("│▌   Iain M. Banks - …re 08 - Matter ◆ │");
+  });
+
+  test("the header lines take their short forms when they do not fit", async () => {
+    const t = await open(85, 24);
+    let frame = t.captureCharFrame();
+    expect(cleanLine(frame)).toBe(
+      "│ Clean cache 110 files 67.5G  ·  work 14 runs 12.5G   X clean now   T auto-clean on│",
+    );
+    frame = await press(t, () => t.resize(84, 24));
+    expect(cleanLine(frame)).toBe(
+      `│ Clean 67.5G · 12.5G  X clean  T auto on${" ".repeat(42)}│`,
+    );
+    frame = await press(t, () => t.resize(59, 24));
+    expect(booksLine(frame)).toBe(
+      "│ Books m4b 1,001  ·  epub 592  ·  vtt 284  ·  epub&!vtt 3│",
+    );
+    frame = await press(t, () => t.resize(58, 24));
+    expect(booksLine(frame)).toBe(
+      `│ Books m4b 1,001  ·  epub 592${" ".repeat(27)}│`,
+    );
+  });
+
+  test("the legend drops its lowest-priority keys first, the last of a priority first", async () => {
+    const t = await open(100, 24);
+    const seen: string[] = [];
+    for (let width = 100; width >= MIN_PANE.width; width--) {
+      const legend = legendLine(await press(t, () => t.resize(width, 24)))!;
+      expect(legend.length).toBeLessThanOrEqual(width);
+      if (seen.at(-1) !== legend) seen.push(legend);
+    }
+    expect(seen).toEqual([
+      " ⏎ queue/unqueue  A add all  / search  e ebook  o sort  d duration  S start  Tab view  q quit",
+      " ⏎ queue/unqueue  A add all  / search  e ebook  o sort  S start  Tab view  q quit",
+      " ⏎ queue/unqueue  A add all  / search  e ebook  o sort  S start  Tab view",
+      " ⏎ queue/unqueue  A add all  / search  e ebook  S start  Tab view",
+      " ⏎ queue/unqueue  A add all  / search  S start  Tab view",
+      " ⏎ queue/unqueue  A add all  / search  S start",
+      " ⏎ queue/unqueue  A add all  S start",
+    ]);
+  });
+
+  test(`the run box shrinks to one line below ${RUN_BOX_TWO_LINES_MIN_HEIGHT} rows, with a book running`, async () => {
+    const { t, clock, calls } = await running(
+      1,
+      80,
+      RUN_BOX_TWO_LINES_MIN_HEIGHT,
+    );
+    await press(t, key(t, "S"));
+    let frame = await press(t, () => {
+      clock.advance(40_000);
+      calls[0]!.progress({ step: "to-wav", percent: 40 });
+    });
+    expect(runBox(frame).slice(1)).toEqual([
+      "│ Iain M. Banks - Culture 08 - Matter                    converting to WAV 1/1 │",
+      `│ ${"━".repeat(21)}${"─".repeat(31)}  40%  40s · ~1m00s left │`,
+    ]);
+    frame = await press(t, () =>
+      t.resize(80, RUN_BOX_TWO_LINES_MIN_HEIGHT - 1),
+    );
+    expect(runBox(frame).slice(1)).toEqual([
+      `│ ${MATTER.padEnd(36)} ${"━".repeat(6)}${"─".repeat(9)}  40%  40s · ~1m00s left │`,
+      `╰${"─".repeat(78)}╯`,
+    ]);
+    expect(legendLine(frame)).toStartWith(" ⏎ queue/unqueue");
+  });
+
+  test(`the smallest pane, ${MIN_PANE.width}×${MIN_PANE.height}, still has the run box and the legend`, async () => {
+    const { t, calls } = await running(1, MIN_PANE.width, MIN_PANE.height);
+    const frame = await press(t, key(t, "S"), () =>
+      calls[0]!.progress({ step: "transcribe", percent: 40 }),
+    );
+    const r = rows(frame);
+    expect(r).toHaveLength(13);
+    expect(r[8]).toStartWith("╭─  ▶ RUNNING  ─");
+    expect(r[9]).toBe("│ …Banks … ━━━────  40%  0s · ~0s left │");
+    expect(r[11]).toBe(" ⏎ queue/unqueue  A add all  S stop");
+  });
+
+  test(`below ${MIN_PANE.width} columns or ${MIN_PANE.height} rows: enlarge pane and the progress line`, async () => {
+    const t = await open(MIN_PANE.width - 1, 24);
+    expect(rows(t.captureCharFrame()).filter(Boolean)).toEqual([
+      " enlarge pane",
+      " ■ STOPPED  queue empty · add books",
+    ]);
+    let frame = await press(t, () => t.resize(80, MIN_PANE.height - 1));
+    expect(rows(frame).filter(Boolean)).toEqual([
+      " enlarge pane",
+      " ■ STOPPED  queue empty · add books with ⏎ or A",
+    ]);
+    frame = await press(t, () => t.resize(MIN_PANE.width, MIN_PANE.height));
+    expect(tabsLine(frame)).toContain("─ Untranscribed (3) ─");
+  });
+
+  test("the progress line keeps the book being transcribed, and keys still work", async () => {
+    const { t, clock, calls } = await running(2, 100, MIN_PANE.height - 1);
+    let frame = await press(t, key(t, "S"));
+    expect(rows(frame)[1]).toBe(
+      ` ▶ RUNNING  ${MATTER.padEnd(48)} to-wav 1/1 ${"─".repeat(18)}   0% 0s`,
+    );
+    frame = await press(t, () => {
+      clock.advance(40_000);
+      calls[0]!.progress({ step: "to-wav", percent: 40 });
+    });
+    expect(rows(frame)[1]).toBe(
+      ` ▶ RUNNING  ${MATTER.padEnd(40)} to-wav 1/1 ${"━".repeat(7)}${"─".repeat(11)}  40% 40s ~1m00s`,
+    );
+    frame = await press(t, key(t, "S"));
+    expect(rows(frame)[1]).toStartWith(" ■ STOPPING  Iain M. Banks");
+    frame = await press(t, key(t, "S"));
+    expect(calls[0]!.signal.aborted).toBe(true);
+    expect(rows(frame)[1]).toBe(" ■ STOPPED  2 waiting · S to start");
   });
 });

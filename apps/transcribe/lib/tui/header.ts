@@ -12,7 +12,7 @@ export const LOGO: Seg[] = [
   s("Prosodio Transcribe ", C.text, true),
 ];
 
-export const keySeg = (k: string) => s(k, C.key, true);
+const keySeg = (k: string) => s(k, C.key, true);
 const label = (t: string) => s(` ${t.padEnd(6)}`, C.dim, true);
 const count = (n: number) => s(formatCount(n), C.text, true);
 
@@ -69,8 +69,11 @@ export function headerLines({
     s(" auto ", C.dim),
     auto,
   ];
+  // Short: m4b and epub. (The prototype kept one more segment, the "vtt"
+  // label without its count.)
+  const booksShort = books.slice(0, 5);
   return [
-    [books, books.slice(0, 6)],
+    [books, booksShort],
     [clean, cleanShort],
   ];
 }

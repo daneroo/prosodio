@@ -3,7 +3,8 @@
  * status, the done and failed counts, and its lines. Idle, it says how many
  * books wait and that `S` starts, or how to queue a book. While a book is
  * transcribed: its name and step, a bar, the percent, the step's elapsed time
- * and, once past 3%, the time left.
+ * and, once past 3%, the time left. Also the progress line that stands in for
+ * the boxes when the pane is too small.
  */
 import { C, type Seg, s } from "./draw.tsx";
 import { alignRight, fit, formatHms, shortenName } from "./format.ts";
@@ -56,6 +57,26 @@ export function timeLeft(elapsedSec: number, percent: number | null) {
     : null;
 }
 
+/** The book's progress as shown: its step, the bar's percent, the percent
+ * text (`…` until known) right-aligned in 4, and elapsed and left times. */
+function progressOf(run: RunProgress, now: number) {
+  const { step, percent } = run.progress;
+  const elapsed = Math.max(0, now - run.stepStartedAt) / 1000;
+  return {
+    step,
+    pct: percent ?? 0,
+    shownPercent: alignRight(
+      percent === null ? "…" : `${Math.floor(percent)}%`,
+      4,
+    ),
+    elapsed,
+    left: timeLeft(elapsed, percent),
+  };
+}
+
+const boldName = (name: string, w: number) =>
+  s(fit(shortenName(name, w), w), C.text, true);
+
 export function runLines({
   queue,
   run,
@@ -81,26 +102,75 @@ export function runLines({
       ...Array.from({ length: rows - 1 }, () => []),
     ];
   }
-  const { step, percent } = run.progress;
-  const pct = percent ?? 0;
-  const elapsed = Math.max(0, now - run.stepStartedAt) / 1000;
-  const left = timeLeft(elapsed, percent);
-  const shownPercent = percent === null ? "…" : `${Math.floor(percent)}%`;
-  const tail = ` ${alignRight(shownPercent, 4)}  ${formatHms(elapsed)}${left !== null ? ` · ~${formatHms(left)} left` : ""} `;
-  const name = (w: number) =>
-    s(fit(shortenName(active.name, w), w), C.text, true);
+  const { step, pct, shownPercent, elapsed, left } = progressOf(run, now);
+  const tail = ` ${shownPercent}  ${formatHms(elapsed)}${left !== null ? ` · ~${formatHms(left)} left` : ""} `;
   if (rows === 1) {
     const barW = Math.max(6, Math.floor(inner * 0.2));
     const nameW = Math.max(8, inner - 2 - barW - tail.length);
-    return [[s(" "), name(nameW), s(" "), ...bar(barW, pct), s(tail, C.text)]];
+    return [
+      [
+        s(" "),
+        boldName(active.name, nameW),
+        s(" "),
+        ...bar(barW, pct),
+        s(tail, C.text),
+      ],
+    ];
   }
   const nameW = Math.max(8, inner - 2 - STEP[step].length);
   return [
-    [s(" "), name(nameW), s(STEP[step], C.dim)],
+    [s(" "), boldName(active.name, nameW), s(STEP[step], C.dim)],
     [
       s(" "),
       ...bar(Math.max(4, inner - 1 - tail.length), pct),
       s(tail, C.text),
     ],
+  ];
+}
+
+/** The step, as the progress line names it. */
+const SHORT_STEP = { "to-wav": "to-wav 1/1", transcribe: "transcribe 1/1" };
+
+/** The progress line, kept under "enlarge pane" when the pane is too small
+ * for the boxes: the status badge, then what the queue waits for, or the
+ * book's name, step, bar, percent, elapsed time and estimate. `w` wide. */
+export function progressLine({
+  queue,
+  run,
+  now,
+  w,
+}: {
+  queue: Queue;
+  run: RunProgress | null;
+  now: number;
+  w: number;
+}): Seg[] {
+  const badge = BADGE[queue.status];
+  const { active } = queue;
+  if (!active || !run) {
+    const waiting = queue.waiting.length;
+    const what =
+      queue.status !== "stopped"
+        ? "starting…"
+        : waiting
+          ? `${waiting} waiting · S to start`
+          : "queue empty · add books with ⏎ or A";
+    return [badge, s(" "), s(what, C.dim)];
+  }
+  const { step, pct, shownPercent, elapsed, left } = progressOf(run, now);
+  const tail = ` ${shownPercent} ${formatHms(elapsed)}${left !== null ? ` ~${formatHms(left)}` : ""} `;
+  const label = SHORT_STEP[step];
+  const barW = Math.max(8, Math.min(30, Math.floor(w * 0.18)));
+  const nameW = Math.max(
+    10,
+    w - badge.t.length - 1 - label.length - 2 - barW - tail.length - 1,
+  );
+  return [
+    badge,
+    s(" "),
+    boldName(active.name, nameW),
+    s(` ${label} `, C.dim),
+    ...bar(barW, pct),
+    s(tail, C.text),
   ];
 }

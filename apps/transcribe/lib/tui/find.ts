@@ -1,6 +1,6 @@
 /**
  * Finding books in the Untranscribed view: search, ebook filter and sort.
- * Pure rules, no drawing (spec #86, ticket #88).
+ * Pure rules, no drawing (spec #86).
  */
 import type { Book } from "./library.ts";
 
@@ -26,8 +26,7 @@ export const INITIAL_FIND: Find = {
 export const nextSort = (sort: Sort): Sort =>
   SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length]!;
 
-/** Each word of the search must appear in the path, ignoring case (as
- * `do-series.sh -s` did). */
+/** Each word of the search must appear in the path, ignoring case. */
 export function matchesSearch(path: string, search: string): boolean {
   const lower = path.toLowerCase();
   return search

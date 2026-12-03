@@ -43,7 +43,13 @@ import {
   workCleaned,
 } from "./queue.ts";
 import { type BookEnd, useQueueRun } from "./queue-run.ts";
-import { RUN_COLOR, runCounts, runLines, runTitle } from "./run.ts";
+import {
+  progressLine,
+  RUN_COLOR,
+  runCounts,
+  runLines,
+  runTitle,
+} from "./run.ts";
 import {
   bookRows,
   failedDetail,
@@ -58,7 +64,13 @@ import {
 const PAGE = 10;
 
 /** Height from which the run box has two lines instead of one. */
-const RUN_BOX_TWO_LINES_MIN_HEIGHT = 18;
+export const RUN_BOX_TWO_LINES_MIN_HEIGHT = 18;
+
+/** The smallest pane the boxes fit: narrower or shorter shows "enlarge pane"
+ * and the progress line. 12 rows is the boxes with no list row (header 4,
+ * views box 3 with the filter line, detail 1, one-line run box 3, legend 1).
+ * The prototype said 40×8, but its boxes crashed from 8 to 11 rows. */
+export const MIN_PANE = { width: 40, height: 12 };
 
 /** What the detail line says after `S`. */
 const PRESSED_MESSAGE: Partial<Record<Pressed, string>> = {
@@ -285,11 +297,19 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
     setSel((x) => ({ ...x, untranscribed: 0 }));
   });
 
+  if (width < MIN_PANE.width || height < MIN_PANE.height)
+    return (
+      <box flexDirection="column">
+        <Line segs={[s(" enlarge pane ", C.yellow, true)]} />
+        <Line segs={progressLine({ queue, run, now: deps.now(), w: width })} />
+      </box>
+    );
+
   const inner = width - 2;
   const runRows = height >= RUN_BOX_TWO_LINES_MIN_HEIGHT ? 2 : 1;
   const filterH = view === "untranscribed" ? 1 : 0;
   // header 4, views box edges 2, detail 1, run box 2 + rows, legend 1
-  const listH = Math.max(0, height - 4 - 2 - filterH - 1 - (2 + runRows) - 1);
+  const listH = height - 4 - 2 - filterH - 1 - (2 + runRows) - 1;
   const header = headerLines({
     // The vtt total grows as books finish.
     totals: { ...totals, vtt: totals.vtt + queue.done },

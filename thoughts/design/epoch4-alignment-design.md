@@ -322,8 +322,8 @@ pairing. Every whitespace-delimited query term must occur in the combined
 relative corpus path and basename; the filter never changes pairing or guesses
 at an unmatched title.
 
-`apps/transcribe/scripts/many/do-series.sh` is the usage reference for this
-multi-term filter and its CLI examples. The alignment command intentionally
+The search of the transcribe TUI (`bun run transcribe.ts --tui`, key `/`) is the
+usage reference for this multi-term filter. The alignment command intentionally
 differs by making search optional and processing all matches when it is absent;
 it does not require an interactive picker.
 

@@ -25,13 +25,31 @@ bun run transcribe.ts -h
 # Demo script (full + segmented runs w/wo cache)
 ./scripts/demo/demo.sh
 
-# Batch transcribe audiobooks (search, pick, skips existing .vtt)
-./scripts/many/do-series.sh -h
-./scripts/many/do-series.sh -n -s "culture banks"
+# Batch transcribe audiobooks: full-screen TUI (see below)
+bun run transcribe.ts --tui
 
 # Performance chart (scatter plot derived from .vtt provenance headers)
 ./scripts/many/show-performance.sh -o /tmp/perf.png
 ```
+
+### TUI
+
+`bun run transcribe.ts --tui` (no other option) lists the untranscribed books of
+the private corpus, queues them, and transcribes one at a time with the CLI's
+defaults. The queue starts stopped and lasts for the session.
+
+| Key             | Does                                                 |
+| --------------- | ---------------------------------------------------- |
+| `⏎`             | queue / unqueue the selected book                    |
+| `A`             | queue every shown book (asks first)                  |
+| `/` `e` `o` `d` | search, ebook required/any, sort, duration column    |
+| `Del` `⌫`       | remove a waiting book (Queue view)                   |
+| `S`             | start; stop after this book; again: stop now         |
+| `X` `T`         | clean cache and work (asks first); toggle auto-clean |
+| `Tab` `⇧Tab`    | cycle views: Untranscribed, Queue, Failed            |
+| `↑` `↓` `PgUp`… | move the selection                                   |
+| `q`             | quit (refused while a book runs)                     |
+| `Ctrl+C`        | like `S` until the queue is stopped, then quit       |
 
 ---
 
@@ -168,10 +186,11 @@ apps/transcribe/
 │   ├── duration.ts           # Time parsing/formatting
 │   ├── progress.ts           # Progress reporting
 │   ├── preflight.ts          # Dependency checks
+│   ├── tui/                  # --tui: library, queue, screen (OpenTUI)
 │   └── simpler-recursive.ts  # Prototype: simplified segmentation
 └── scripts/
     ├── demo/                 # End-to-end demo
-    ├── many/                 # Batch transcription + show-performance
+    ├── many/                 # show-performance
     └── tools/                # VTT compare / monotonicity
 ```
 
