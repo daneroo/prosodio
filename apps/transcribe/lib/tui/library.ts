@@ -4,7 +4,12 @@
  * transcription work. No drawing.
  */
 import { resolveRoot } from "@prosodio/config";
-import { type CorpusRoot, type MatchClass, scanRoot } from "@prosodio/corpus";
+import {
+  type CorpusRoot,
+  type MatchClass,
+  probeFile,
+  scanRoot,
+} from "@prosodio/corpus";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { config } from "../config.ts";
@@ -41,6 +46,8 @@ export interface Storage {
 
 export interface Library {
   load(): { books: Book[]; totals: LibraryTotals };
+  /** The audiobook's duration in seconds, or null when it cannot be read. */
+  probeDuration(path: string): Promise<number | null>;
   storage(): Storage;
 }
 
@@ -50,6 +57,7 @@ export function createLibrary(): Library {
   const root = privateRoot();
   return {
     load: () => loadLibrary(root),
+    probeDuration: async (path) => (await probeFile(path)).durationSec,
     storage: () =>
       measureStorage({ cacheDir: config.cacheDir, workDir: config.workDir }),
   };
