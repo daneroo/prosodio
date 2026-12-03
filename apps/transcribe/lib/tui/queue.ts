@@ -9,7 +9,8 @@ import type { Book } from "./library.ts";
  * Stopping: the book being transcribed finishes, then the queue stops. */
 export type Status = "stopped" | "running" | "stopping";
 
-/** A book that failed this session, with its kept transcription work. */
+/** A book that failed this session, with its kept transcription work ("" when
+ * the failure left none known). */
 export interface Failure {
   book: Book;
   workDir: string;
@@ -23,6 +24,7 @@ export interface Queue {
   readonly active: Book | null;
   /** Books transcribed this session. */
   readonly done: number;
+  /** Books that failed this session, one per book, latest failure last. */
   readonly failed: readonly Failure[];
 }
 
@@ -112,7 +114,9 @@ export function advance(q: Queue): Queue {
 export type Ending = { ok: true } | { ok: false; workDir: string };
 
 /** The book being transcribed ended: done or failed; stopping becomes
- * stopped. A book no longer being transcribed (stopped now) changes nothing. */
+ * stopped. A book that fails again keeps one Failure, moved last with the
+ * new run's work. A book no longer being transcribed (stopped now) changes
+ * nothing. */
 export function finish(q: Queue, path: string, ending: Ending): Queue {
   if (!isActive(q, path)) return q;
   return {
@@ -122,13 +126,25 @@ export function finish(q: Queue, path: string, ending: Ending): Queue {
     done: ending.ok ? q.done + 1 : q.done,
     failed: ending.ok
       ? q.failed
-      : [...q.failed, { book: q.active!, workDir: ending.workDir }],
+      : [
+          ...q.failed.filter((f) => f.book.path !== path),
+          { book: q.active!, workDir: ending.workDir },
+        ],
   };
 }
 
-/** A book's state in the queue, as lists mark it. Failed books (#91) join
- * these. */
-export type Mark = "active" | "queued";
+export const hasFailed = (q: Queue, path: string) =>
+  q.failed.some((f) => f.book.path === path);
 
-export const markOf = (q: Queue, path: string): Mark | null =>
-  isActive(q, path) ? "active" : isQueued(q, path) ? "queued" : null;
+/** A book's states in the queue, as lists mark them (▶ • ✗). */
+export type Mark = "active" | "queued" | "failed";
+
+/** The book's marks, in the order lists prefer them: being transcribed,
+ * queued, failed. A failed book queued again is both queued and failed. */
+export function marksOf(q: Queue, path: string): Mark[] {
+  const marks: Mark[] = [];
+  if (isActive(q, path)) marks.push("active");
+  if (isQueued(q, path)) marks.push("queued");
+  if (hasFailed(q, path)) marks.push("failed");
+  return marks;
+}

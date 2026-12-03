@@ -6,7 +6,7 @@ import {
   advance,
   EMPTY_QUEUE,
   finish,
-  markOf,
+  marksOf,
   pressS,
   type Queue,
   remove,
@@ -45,10 +45,10 @@ describe("transcription queue", () => {
     expect(remove(q, "/elsewhere.m4b")).toBe(q);
   });
 
-  test("markOf: queued while waiting, else nothing", () => {
+  test("marksOf: queued while waiting, else nothing", () => {
     const q = toggle(EMPTY_QUEUE, a);
-    expect(markOf(q, a.path)).toBe("queued");
-    expect(markOf(q, b.path)).toBeNull();
+    expect(marksOf(q, a.path)).toEqual(["queued"]);
+    expect(marksOf(q, b.path)).toEqual([]);
   });
 
   test("changes keep the queue's other fields", () => {
@@ -118,10 +118,42 @@ describe("transcription queue: running", () => {
 
   test("the book being transcribed is marked ▶ and cannot be queued", () => {
     const [q] = s(queued(a, b));
-    expect(markOf(q, a.path)).toBe("active");
-    expect(markOf(q, b.path)).toBe("queued");
+    expect(marksOf(q, a.path)).toEqual(["active"]);
+    expect(marksOf(q, b.path)).toEqual(["queued"]);
     expect(toggle(q, a)).toBe(q);
     expect(addable(q, [a, b, c])).toEqual([c]);
     expect(names(addAll(q, [a, c]))).toEqual(["b", "c"]);
+  });
+
+  test("a failed book is marked failed, and still so once queued again", () => {
+    let [q] = s(queued(a));
+    q = advance(finish(q, a.path, { ok: false, workDir: "/work/a-1" }));
+    expect(q).toMatchObject({ status: "stopped", active: null });
+    expect(marksOf(q, a.path)).toEqual(["failed"]);
+    q = toggle(q, a);
+    expect(marksOf(q, a.path)).toEqual(["queued", "failed"]);
+    [q] = s(q);
+    expect(marksOf(q, a.path)).toEqual(["active", "failed"]);
+  });
+
+  test("a book failing again keeps one Failure, moved last with the new work", () => {
+    let [q] = s(queued(a, b, a));
+    q = advance(finish(q, a.path, { ok: false, workDir: "/work/a-1" }));
+    q = advance(
+      finish(toggle(q, a), b.path, { ok: false, workDir: "/work/b" }),
+    );
+    q = advance(finish(q, a.path, { ok: false, workDir: "/work/a-2" }));
+    expect(q.failed).toEqual([
+      { book: b, workDir: "/work/b" },
+      { book: a, workDir: "/work/a-2" },
+    ]);
+  });
+
+  test("a failed book that later succeeds stays in failed", () => {
+    let [q] = s(queued(a));
+    q = advance(finish(q, a.path, { ok: false, workDir: "/work/a" }));
+    [q] = s(toggle(q, a));
+    q = advance(finish(q, a.path, { ok: true }));
+    expect(q).toMatchObject({ done: 1, failed: [{ book: a }] });
   });
 });

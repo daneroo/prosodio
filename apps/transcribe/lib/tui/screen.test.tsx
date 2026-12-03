@@ -1,7 +1,9 @@
 /** @jsxImportSource @opentui/react */
 import { afterEach, describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import { testRender } from "@opentui/react/test-utils";
 import { act } from "react";
+import { config } from "../config.ts";
 import type { After, TranscribeTuiDeps } from "./deps.ts";
 import { MESSAGE_FADE_MS } from "./detail.ts";
 import type { Book, Storage } from "./library.ts";
@@ -79,7 +81,8 @@ function fakeClock() {
 }
 
 /** A transcription that reports progress, then succeeds or fails when the
- * test says, or waits until aborted. */
+ * test says, or waits until aborted. `fail` rejects as the book transcription
+ * adapter does, with the run's work; `crash` with an error from elsewhere. */
 function fakeTranscription() {
   const calls: Array<{
     book: Book;
@@ -87,6 +90,7 @@ function fakeTranscription() {
     progress: (p: Progress) => void;
     succeed: () => void;
     fail: (workDir: string) => void;
+    crash: () => void;
   }> = [];
   const transcribeBook: TranscribeBook = (book, { onProgress, signal }) =>
     new Promise<BookRun>((resolve, reject) => {
@@ -102,6 +106,7 @@ function fakeTranscription() {
             wavCachePaths: [`/cache/${book.name}.wav`],
           }),
         fail: (workDir) => reject(new BookRunError(workDir, new Error("x"))),
+        crash: () => reject(new Error("no run")),
       });
     });
   return { calls, transcribeBook };
@@ -150,9 +155,9 @@ async function open(width = 80, height = 24, deps = fakeDeps()) {
 /** The frame's rows, right-trimmed. */
 const rows = (frame: string) => frame.split("\n").map((r) => r.trimEnd());
 /** The views box rows that list books: the selection bar, a three-column
- * mark (blank, `▶`, `•`, or a Queue number), then the name. */
+ * mark (blank, `▶`, `•`, `✗`, or a Queue number), then the name. */
 const bookLines = (frame: string) =>
-  rows(frame).filter((r) => /^│[▌ ][ \d][ \d•▶] \S/.test(r));
+  rows(frame).filter((r) => /^│[▌ ][ \d][ \d•▶✗] \S/.test(r));
 
 /** Press keys, then return the frame (or "" once the screen has quit). */
 async function press(
@@ -803,16 +808,6 @@ describe("running the transcription queue", () => {
     expect(runBox(frame)[1]).toContain("Alastair Reynolds");
   });
 
-  test("a failed book counts as failed and the next starts", async () => {
-    const { t, calls } = await running(2);
-    await press(t, key(t, "S"));
-    const frame = await press(t, () => calls[0]!.fail("/work/matter"));
-    expect(runBox(frame)[0]).toContain("▶ RUNNING");
-    expect(runBox(frame)[0]).toContain(" done 0 · failed 1 ");
-    expect(runBox(frame)[1]).toContain("Alastair Reynolds");
-    expect(frame).toContain("vtt 284");
-  });
-
   test("the queue stops by itself when it empties", async () => {
     const { t, calls } = await running(1);
     await press(t, key(t, "S"));
@@ -918,6 +913,133 @@ describe("running the transcription queue", () => {
       `│ ${MATTER.padEnd(36)} ${"━".repeat(6)}${"─".repeat(9)}  40%  40s · ~1m00s left │`,
     );
     expect(bottom).toMatch(/^╰─+╯$/);
+  });
+});
+
+describe("failures", () => {
+  const tab = (t: Awaited<ReturnType<typeof testRender>>) => () =>
+    t.mockInput.pressTab();
+
+  test("a failure: counted, ✗ in Untranscribed, the next book starts", async () => {
+    const { t, calls } = await running(2);
+    await press(t, key(t, "S"));
+    const frame = await press(t, () => calls[0]!.fail("/work/matter"));
+    expect(detailLine(frame)).toBe(" · Book failed · next book");
+    expect(runBox(frame)[0]).toContain("▶ RUNNING");
+    expect(runBox(frame)[0]).toContain(" done 0 · failed 1 ");
+    expect(runBox(frame)[1]).toContain("Alastair Reynolds");
+    expect(calls.map((c) => c.book.name)).toEqual([MATTER, REVELATION]);
+    expect(tabsLine(frame)).toContain(
+      "─ Untranscribed (3) ─ Queue (0) ─ Failed (1) ─",
+    );
+    expect(bookLines(frame).map((r) => r.slice(0, 20))).toEqual([
+      "│▌ ✗ Iain M. Banks -",
+      "│  ▶ Alastair Reynol",
+      "│    Ursula K. Le Gu",
+    ]);
+    expect(frame).toContain("vtt 284");
+  });
+
+  test("the Failed view lists ✗ and the name; the detail line shows the kept work", async () => {
+    const { t, clock, calls } = await running(2);
+    await press(t, key(t, "S"), () => calls[0]!.fail("/work/matter-run"));
+    let frame = await press(t, () => calls[1]!.fail("/work/revelation-run"));
+    expect(detailLine(frame)).toBe(" · Book failed");
+    expect(runBox(frame)[0]).toContain("■ STOPPED");
+    frame = await press(t, tab(t), tab(t));
+    expect(tabsLine(frame)).toContain("─ Failed (2) ─");
+    expect(bookLines(frame)).toEqual([
+      `│▌ ✗ ${MATTER.padEnd(72)}  │`,
+      `│  ✗ ${REVELATION.padEnd(72)}  │`,
+    ]);
+    // the message comes first, then the selected failure's work
+    expect(detailLine(frame)).toBe(" · Book failed");
+    frame = await press(t, () => clock.advance(MESSAGE_FADE_MS));
+    expect(detailLine(frame)).toBe(" work /work/matter-run");
+    frame = await press(t, () => t.mockInput.pressArrow("down"));
+    expect(detailLine(frame)).toBe(" work /work/revelation-run");
+    expect(legendLine(frame)).toBe(" S start  Tab view  q quit");
+  });
+
+  test("Failed rows shorten names to the width", async () => {
+    const { t, calls } = await running(2, 50, 24);
+    await press(t, key(t, "S"), () => calls[0]!.fail("/work/matter"));
+    await press(t, () => calls[1]!.fail("/work/revelation"));
+    const frame = await press(t, tab(t), tab(t));
+    expect(bookLines(frame)).toEqual([
+      "│▌ ✗ Iain M. Banks - Culture 08 - Matter         │",
+      "│  ✗ …Reynolds - …ce 01 - Revelation Space       │",
+    ]);
+  });
+
+  test("a work folder inside the repository shows relative to its root", async () => {
+    const { t, clock, calls } = await running(1);
+    const workDir = join(config.repoRoot, "data/transcribe/work/matter-run");
+    await press(t, key(t, "S"), () => calls[0]!.fail(workDir));
+    const frame = await press(t, tab(t), tab(t), () =>
+      clock.advance(MESSAGE_FADE_MS),
+    );
+    expect(detailLine(frame)).toBe(" work data/transcribe/work/matter-run");
+  });
+
+  test("a failure from outside the engine has no known work", async () => {
+    const { t, clock, calls } = await running(1);
+    await press(t, key(t, "S"), () => calls[0]!.crash());
+    const frame = await press(t, tab(t), tab(t), () =>
+      clock.advance(MESSAGE_FADE_MS),
+    );
+    expect(tabsLine(frame)).toContain("─ Failed (1) ─");
+    expect(detailLine(frame)).toBe(" work unknown");
+  });
+
+  test("a failed book is queued again with ⏎: • while queued, ✗ once unqueued", async () => {
+    const { t, calls } = await running(1);
+    await press(t, key(t, "S"), () => calls[0]!.fail("/work/matter-1"));
+    let frame = await press(t, enter(t));
+    expect(detailLine(frame)).toBe(" · Queued " + MATTER);
+    expect(bookLines(frame)[0]).toStartWith("│  • Iain M. Banks");
+    // the Queue view marks it ✗ instead of its number, as the prototype does
+    frame = await press(t, tab(t));
+    expect(bookLines(frame)).toEqual([
+      "│▌ ✗ Iain M. Banks - Culture 08 - Matter  ◆ 2024-03-01  1.1G                   │",
+    ]);
+    frame = await press(t, tab(t), tab(t), () => t.mockInput.pressArrow("up"));
+    expect(selectedLine(frame)).toStartWith("│▌ • Iain M. Banks");
+    frame = await press(t, enter(t));
+    expect(detailLine(frame)).toBe(" · Unqueued " + MATTER);
+    expect(bookLines(frame)[0]).toStartWith("│  ✗ Iain M. Banks");
+    expect(tabsLine(frame)).toContain("─ Queue (0) ─ Failed (1) ─");
+  });
+
+  test("a book failing again keeps one Failed row, with the latest work", async () => {
+    const { t, clock, calls } = await running(1);
+    await press(t, key(t, "S"), () => calls[0]!.fail("/work/matter-1"));
+    await press(t, enter(t), key(t, "S"));
+    let frame = await press(t, () => calls[1]!.fail("/work/matter-2"));
+    expect(runBox(frame)[0]).toContain(" done 0 · failed 1 ");
+    frame = await press(t, tab(t), tab(t), () =>
+      clock.advance(MESSAGE_FADE_MS),
+    );
+    expect(tabsLine(frame)).toContain("─ Failed (1) ─");
+    expect(bookLines(frame)).toHaveLength(1);
+    expect(detailLine(frame)).toBe(" work /work/matter-2");
+  });
+
+  test("a failure, then a success: the failed book stays, the next one leaves", async () => {
+    const { t, calls } = await running(2);
+    await press(t, key(t, "S"), () => calls[0]!.fail("/work/matter"));
+    let frame = await press(t, () => calls[1]!.succeed());
+    expect(detailLine(frame)).toBe(" · Transcript written");
+    expect(runBox(frame)[0]).toContain(" done 1 · failed 1 ");
+    expect(frame).toContain("vtt 285");
+    expect(bookLines(frame).map((r) => r.slice(0, 20))).toEqual([
+      "│▌ ✗ Iain M. Banks -",
+      "│    Ursula K. Le Gu",
+    ]);
+    frame = await press(t, tab(t), tab(t));
+    expect(bookLines(frame).map((r) => r.slice(0, 20))).toEqual([
+      "│▌ ✗ Iain M. Banks -",
+    ]);
   });
 });
 

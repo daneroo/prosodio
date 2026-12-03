@@ -35,7 +35,7 @@ import {
   addAll,
   isActive,
   isQueued,
-  markOf,
+  marksOf,
   type Pressed,
   remove,
   toggle,
@@ -44,6 +44,8 @@ import { type BookEnd, useQueueRun } from "./queue-run.ts";
 import { RUN_COLOR, runCounts, runLines, runTitle } from "./run.ts";
 import {
   bookRows,
+  failedDetail,
+  failedRows,
   filterSegs,
   tabTitle,
   type ViewId,
@@ -62,9 +64,6 @@ const PRESSED_MESSAGE: Partial<Record<Pressed, string>> = {
   stopping: "Stopping after this book · S again stops now",
   "stopped-now": "Stopped now · interrupted book is back in the queue",
 };
-
-// Failed books come with #91.
-const FAILED: readonly Book[] = [];
 
 export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   const renderer = useRenderer();
@@ -89,7 +88,10 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   const { queue, getQueue, run, update, press } = useQueueRun(
     deps,
     (book: Book, end: BookEnd) => {
-      if (!end.ok) return; // failures come with #91
+      if (!end.ok)
+        return flash(
+          getQueue().active ? "Book failed · next book" : "Book failed",
+        );
       setBooks((bs) => bs.filter((b) => b.path !== book.path));
       flash("Transcript written");
     },
@@ -105,7 +107,7 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   const rowsOf: Record<ViewId, readonly Book[]> = {
     untranscribed: shown,
     queue: queue.waiting,
-    failed: FAILED,
+    failed: queue.failed.map((f) => f.book),
   };
   const list = rowsOf[view];
   const cur = Math.min(sel[view], Math.max(0, list.length - 1));
@@ -118,7 +120,7 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
         ? findBooks(getBooks(), getFind())
         : v === "queue"
           ? getQueue().waiting
-          : FAILED;
+          : getQueue().failed.map((f) => f.book);
     const i = Math.min(getSel()[v], Math.max(0, rows.length - 1));
     return { v, rows, i };
   };
@@ -256,7 +258,9 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
           />
         ) : null}
         <box flexDirection="column" height={listH}>
-          {list.length ? (
+          {view === "failed" && list.length ? (
+            failedRows({ list: queue.failed, cur, w: inner - 1, h: listH })
+          ) : list.length ? (
             bookRows({
               view,
               list,
@@ -264,7 +268,7 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
               w: inner - 1,
               h: listH,
               durations: showDuration && view !== "failed" ? durations : null,
-              markOf: (path) => markOf(queue, path),
+              marksOf: (path) => marksOf(queue, path),
             })
           ) : (
             <Line
@@ -278,7 +282,12 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
         segs={detailSegs({
           confirmation,
           message,
-          selected: selected ? [s(" ", C.dim), s(selected.name, C.dim)] : [],
+          selected:
+            view === "failed" && queue.failed[cur]
+              ? failedDetail(queue.failed[cur])
+              : selected
+                ? [s(" ", C.dim), s(selected.name, C.dim)]
+                : [],
         })}
       />
       <Panel
