@@ -13,7 +13,7 @@ import {
   useRenderer,
   useTerminalDimensions,
 } from "@opentui/react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { TranscribeTuiDeps } from "./deps.ts";
 import { detailSegs, useConfirmation, useMessage } from "./detail.ts";
 import { C, Line, Panel, s } from "./draw.tsx";
@@ -26,6 +26,7 @@ import {
   nextSort,
   pasteSearch,
 } from "./find.ts";
+import { formatSize } from "./format.ts";
 import { headerLines, LOGO, pickFit } from "./header.ts";
 import { useLatest } from "./latest.ts";
 import { legendItems, legendSegs } from "./legend.ts";
@@ -39,6 +40,7 @@ import {
   type Pressed,
   remove,
   toggle,
+  workCleaned,
 } from "./queue.ts";
 import { type BookEnd, useQueueRun } from "./queue-run.ts";
 import { RUN_COLOR, runCounts, runLines, runTitle } from "./run.ts";
@@ -65,6 +67,10 @@ const PRESSED_MESSAGE: Partial<Record<Pressed, string>> = {
   "stopped-now": "Stopped now · interrupted book is back in the queue",
 };
 
+/** What the detail line says when a book is transcribed. */
+const WRITTEN = "Transcript written";
+const WRITTEN_CLEANED = `${WRITTEN} · work and cached WAV removed`;
+
 export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   const renderer = useRenderer();
   const { width, height } = useTerminalDimensions();
@@ -73,7 +79,16 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   // Key handlers read state through the getters: keys can arrive faster
   // than renders, and each must see the previous key's effect.
   const [books, setBooks, getBooks] = useLatest<readonly Book[]>(loaded.books);
-  const [storage] = useState(() => deps.library.storage());
+  const [storage, setStorage] = useState(() => deps.library.storage());
+  /** Measure the transcription cache and transcription work again. */
+  const measure = () => {
+    const now = deps.library.storage();
+    setStorage(now);
+    return now;
+  };
+  const [autoClean, setAutoClean, getAutoClean] = useLatest(true);
+  // A book must not start while X deletes the cache under it.
+  const cleaning = useRef(false);
   const [view, setView, getView] = useLatest<ViewId>("untranscribed");
   const [sel, setSel, getSel] = useLatest<Record<ViewId, number>>({
     untranscribed: 0,
@@ -88,12 +103,28 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   const { queue, getQueue, run, update, press } = useQueueRun(
     deps,
     (book: Book, end: BookEnd) => {
-      if (!end.ok)
+      if (!end.ok) {
+        measure();
         return flash(
           getQueue().active ? "Book failed · next book" : "Book failed",
         );
+      }
       setBooks((bs) => bs.filter((b) => b.path !== book.path));
-      flash("Transcript written");
+      if (!getAutoClean()) {
+        measure();
+        return flash(WRITTEN);
+      }
+      // Auto-clean: only a successful run, never a failed one.
+      deps.library.cleanRun(end.run).then(
+        () => {
+          measure();
+          flash(WRITTEN_CLEANED);
+        },
+        () => {
+          measure();
+          flash(`${WRITTEN} · auto-clean failed`);
+        },
+      );
     },
   );
 
@@ -136,6 +167,8 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
 
   /** S: start, stop after this book, or stop now. */
   const pressS = () => {
+    if (cleaning.current && getQueue().status === "stopped")
+      return flash("Cleaning · start once it is done");
     const say = PRESSED_MESSAGE[press()];
     if (say) flash(say);
   };
@@ -168,6 +201,36 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
     });
   };
 
+  /** X: delete the transcription cache and transcription work, once
+   * confirmed with their counts and sizes; refused while a book runs. */
+  const cleanAll = () => {
+    if (getQueue().active) return flash("Clean when the queue is idle");
+    if (cleaning.current) return flash("Already cleaning");
+    const { cache, work } = measure();
+    ask({
+      text: `Delete cache ${cache.count} files ${formatSize(cache.bytes)} and work ${work.count} runs ${formatSize(work.bytes)}?`,
+      yes: () => {
+        cleaning.current = true;
+        deps.library
+          .clean()
+          .then(
+            () => {
+              update(workCleaned);
+              flash("Cache and work cleaned");
+            },
+            (error: unknown) =>
+              flash(
+                `Clean failed · ${error instanceof Error ? error.message : String(error)}`,
+              ),
+          )
+          .finally(() => {
+            cleaning.current = false;
+            measure();
+          });
+      },
+    });
+  };
+
   useKeyboard((key) => {
     if (key.ctrl && key.name === "c")
       return getQueue().status === "stopped" ? quit() : pressS();
@@ -190,6 +253,8 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
     if (key.name === "pagedown") return move(PAGE);
     const ch = key.sequence;
     if (ch === "S") return pressS();
+    if (ch === "T") return setAutoClean((a) => !a);
+    if (ch === "X") return cleanAll();
     if (ch === "q")
       return getQueue().active
         ? flash("A book is running · stop the queue first (S)")
@@ -230,7 +295,7 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
     totals: { ...totals, vtt: totals.vtt + queue.done },
     untranscribedWithEbook: books.filter((b) => b.hasEbook).length,
     storage,
-    autoClean: true,
+    autoClean,
   });
   const selected = list[cur];
 

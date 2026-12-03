@@ -201,9 +201,11 @@ export function failedRows({
 }
 
 /** The detail line for a failed book: where its transcription work was kept,
- * for its logs. */
+ * for its logs, or that cleaning deleted it. */
 export function failedDetail(f: Failure): Seg[] {
-  return [s(" work ", C.dim), s(shownPath(f.workDir) || "unknown", C.dim)];
+  const where =
+    f.workDir === null ? "work cleaned" : shownPath(f.workDir) || "unknown";
+  return [s(" work ", C.dim), s(where, C.dim)];
 }
 
 /** A path inside the repository relative to its root, as the prototype shows

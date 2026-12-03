@@ -11,6 +11,7 @@ import {
   type Queue,
   remove,
   toggle,
+  workCleaned,
 } from "./queue.ts";
 
 const book = (name: string): Book => ({
@@ -155,5 +156,24 @@ describe("transcription queue: running", () => {
     [q] = s(toggle(q, a));
     q = advance(finish(q, a.path, { ok: true }));
     expect(q).toMatchObject({ done: 1, failed: [{ book: a }] });
+  });
+});
+
+describe("cleaning", () => {
+  test("failures keep no work once cleaned; a later failure keeps its own", () => {
+    let [q] = s(queued(a, b));
+    q = advance(finish(q, a.path, { ok: false, workDir: "/work/a" }));
+    q = workCleaned(q);
+    expect(q.failed).toEqual([{ book: a, workDir: null }]);
+    q = advance(finish(q, b.path, { ok: false, workDir: "/work/b" }));
+    expect(q.failed).toEqual([
+      { book: a, workDir: null },
+      { book: b, workDir: "/work/b" },
+    ]);
+  });
+
+  test("without failures, cleaning leaves the queue as it was", () => {
+    const [q] = s(queued(a));
+    expect(workCleaned(q)).toBe(q);
   });
 });

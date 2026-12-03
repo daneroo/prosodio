@@ -112,12 +112,50 @@ function fakeTranscription() {
   return { calls, transcribeBook };
 }
 
+const NO_STORAGE: Storage = {
+  cache: { count: 0, bytes: 0 },
+  work: { count: 0, bytes: 0 },
+};
+
+/** The transcription cache and transcription work as the fake library
+ * measures them (a test sets `usage` to stand for files coming and going),
+ * and the cleaning it was asked to do. With `holdClean`, cleaning waits until
+ * the test calls `finishClean`. */
+function fakeStorage() {
+  const store = {
+    usage: STORAGE,
+    measured: 0,
+    cleans: 0,
+    cleanedRuns: [] as BookRun[],
+    holdClean: false,
+    finishClean: () => {},
+    storage: () => {
+      store.measured++;
+      return store.usage;
+    },
+    clean: () =>
+      new Promise<void>((resolve) => {
+        store.cleans++;
+        store.finishClean = () => {
+          store.usage = NO_STORAGE;
+          resolve();
+        };
+        if (!store.holdClean) store.finishClean();
+      }),
+    cleanRun: async (run: BookRun) => {
+      store.cleanedRuns.push(run);
+    },
+  };
+  return store;
+}
+
 function fakeDeps(
   books: Book[] = BOOKS,
   probeDuration: (path: string) => Promise<number | null> = () =>
     new Promise(() => {}),
   clock = fakeClock(),
   transcription = fakeTranscription(),
+  store = fakeStorage(),
 ): TranscribeTuiDeps {
   return {
     now: clock.now,
@@ -129,7 +167,9 @@ function fakeDeps(
         totals: { m4b: 1001, epub: 592, vtt: 284 },
       }),
       probeDuration,
-      storage: () => STORAGE,
+      storage: store.storage,
+      clean: store.clean,
+      cleanRun: store.cleanRun,
     },
   };
 }
@@ -720,11 +760,16 @@ const runBorder = (t: Awaited<ReturnType<typeof testRender>>) => {
 async function running(n: number, width = 80, height = 24) {
   const clock = fakeClock();
   const tx = fakeTranscription();
-  const t = await open(width, height, fakeDeps(BOOKS, undefined, clock, tx));
+  const store = fakeStorage();
+  const t = await open(
+    width,
+    height,
+    fakeDeps(BOOKS, undefined, clock, tx, store),
+  );
   for (let i = 0; i < n; i++) await press(t, enter(t));
   for (let i = 0; i < n; i++)
     await press(t, () => t.mockInput.pressArrow("up"));
-  return { t, clock, tx, calls: tx.calls };
+  return { t, clock, tx, calls: tx.calls, store };
 }
 const MATTER = "Iain M. Banks - Culture 08 - Matter";
 /** A run box line after its progress bar. */
@@ -798,7 +843,7 @@ describe("running the transcription queue", () => {
     const { t, calls } = await running(2);
     await press(t, key(t, "S"));
     const frame = await press(t, () => calls[0]!.succeed());
-    expect(detailLine(frame)).toBe(" · Transcript written");
+    expect(detailLine(frame)).toBe(WRITTEN_CLEANED);
     expect(frame).toContain("vtt 285");
     expect(frame).toContain("epub&!vtt 2");
     expect(tabsLine(frame)).toContain("Untranscribed (2) ─ Queue (0) ─");
@@ -1029,7 +1074,7 @@ describe("failures", () => {
     const { t, calls } = await running(2);
     await press(t, key(t, "S"), () => calls[0]!.fail("/work/matter"));
     let frame = await press(t, () => calls[1]!.succeed());
-    expect(detailLine(frame)).toBe(" · Transcript written");
+    expect(detailLine(frame)).toBe(WRITTEN_CLEANED);
     expect(runBox(frame)[0]).toContain(" done 1 · failed 1 ");
     expect(frame).toContain("vtt 285");
     expect(bookLines(frame).map((r) => r.slice(0, 20))).toEqual([
@@ -1040,6 +1085,141 @@ describe("failures", () => {
     expect(bookLines(frame).map((r) => r.slice(0, 20))).toEqual([
       "│▌ ✗ Iain M. Banks -",
     ]);
+  });
+});
+
+const WRITTEN_CLEANED = " · Transcript written · work and cached WAV removed";
+/** The header's Clean line. */
+const cleanLine = (frame: string) =>
+  rows(frame).find((r) => r.startsWith("│ Clean "));
+/** The colour of the Clean line's auto-clean state, the line's last word. */
+const autoCleanColor = (t: Awaited<ReturnType<typeof testRender>>) => {
+  const line = t.captureSpans().lines[2]!.spans;
+  const word = line.findLast((sp) => /^(on|off)$/.test(sp.text.trim()))!;
+  return [word.text.trim(), hexOf(word.fg)];
+};
+
+describe("cleaning", () => {
+  const tab = (t: Awaited<ReturnType<typeof testRender>>) => () =>
+    t.mockInput.pressTab();
+
+  test("X asks with the counts and sizes measured now; Esc keeps everything", async () => {
+    const { t, store } = await running(0, 100);
+    store.usage = {
+      cache: { count: 112, bytes: 68 * GiB },
+      work: { count: 15, bytes: 512 * MiB },
+    };
+    let frame = await press(t, key(t, "X"));
+    expect(detailLine(frame)).toBe(
+      " ? Delete cache 112 files 68.0G and work 15 runs 512M?",
+    );
+    expect(legendLine(frame)).toBe(" ⏎ yes  Esc no");
+    // the Clean line shows the numbers asked about
+    expect(cleanLine(frame)).toContain(
+      "cache 112 files 68.0G  ·  work 15 runs 512M",
+    );
+    frame = await press(t, escape(t));
+    expect(store.cleans).toBe(0);
+    expect(detailLine(frame)).toBe(" " + MATTER);
+  });
+
+  test("X then ⏎ cleans, then the Clean line is measured again", async () => {
+    const { t, store } = await running(0, 100);
+    await press(t, key(t, "X"));
+    const frame = await press(t, enter(t));
+    expect(store.cleans).toBe(1);
+    expect(detailLine(frame)).toBe(" · Cache and work cleaned");
+    expect(cleanLine(frame)).toContain("cache 0 files 0M  ·  work 0 runs 0M");
+  });
+
+  test("X is refused while a book is transcribed, and while stopping with one", async () => {
+    const { t, store } = await running(1);
+    await press(t, key(t, "S"));
+    let frame = await press(t, key(t, "X"));
+    expect(detailLine(frame)).toBe(" · Clean when the queue is idle");
+    expect(legendLine(frame)).not.toContain("yes");
+    frame = await press(t, key(t, "S"), key(t, "X"));
+    expect(runBox(frame)[0]).toContain("■ STOPPING");
+    expect(detailLine(frame)).toBe(" · Clean when the queue is idle");
+    await press(t, enter(t));
+    expect(store.cleans).toBe(0);
+  });
+
+  test("S does not start a book while cleaning", async () => {
+    const { t, store, calls } = await running(1);
+    store.holdClean = true;
+    await press(t, key(t, "X"), enter(t));
+    let frame = await press(t, key(t, "S"));
+    expect(detailLine(frame)).toBe(" · Cleaning · start once it is done");
+    expect(calls).toHaveLength(0);
+    frame = await press(t, () => store.finishClean());
+    expect(detailLine(frame)).toBe(" · Cache and work cleaned");
+    await press(t, key(t, "S"));
+    expect(calls).toHaveLength(1);
+  });
+
+  test("after X, a failed book's detail line reads work cleaned", async () => {
+    const { t, clock, calls } = await running(1);
+    await press(t, key(t, "S"), () => calls[0]!.fail("/work/matter-run"));
+    await press(t, key(t, "X"), enter(t));
+    const frame = await press(t, tab(t), tab(t), () =>
+      clock.advance(MESSAGE_FADE_MS),
+    );
+    expect(tabsLine(frame)).toContain("─ Failed (1) ─");
+    expect(detailLine(frame)).toBe(" work work cleaned");
+  });
+
+  test("T toggles auto-clean: on (green) by default, off (yellow)", async () => {
+    const t = await open(100, 24);
+    expect(autoCleanColor(t)).toEqual(["on", "#9ece6a"]);
+    let frame = await press(t, key(t, "T"));
+    expect(cleanLine(frame)).toContain("T auto-clean off");
+    expect(autoCleanColor(t)).toEqual(["off", "#e0af68"]);
+    frame = await press(t, key(t, "T"));
+    expect(cleanLine(frame)).toContain("T auto-clean on");
+  });
+
+  test("auto-clean on: a successful run is cleaned, a failed one never", async () => {
+    const { t, calls, store } = await running(2, 100);
+    await press(t, key(t, "S"), () => calls[0]!.fail("/work/matter"));
+    expect(store.cleanedRuns).toEqual([]);
+    store.usage = {
+      cache: { count: 3, bytes: 3 * GiB },
+      work: { count: 1, bytes: 1 * MiB },
+    };
+    const frame = await press(t, () => calls[1]!.succeed());
+    expect(store.cleanedRuns).toEqual([
+      {
+        workDir: `/work/${REVELATION}`,
+        outputPath: `/output/${REVELATION}.vtt`,
+        wavCachePaths: [`/cache/${REVELATION}.wav`],
+      },
+    ]);
+    expect(detailLine(frame)).toBe(WRITTEN_CLEANED);
+    expect(cleanLine(frame)).toContain("cache 3 files 3.0G  ·  work 1 runs 1M");
+  });
+
+  test("auto-clean off: nothing is cleaned; the Clean line is measured after each book", async () => {
+    const { t, calls, store } = await running(2, 100);
+    await press(t, key(t, "T"), key(t, "S"));
+    store.usage = {
+      cache: { count: 111, bytes: 68 * GiB },
+      work: { count: 15, bytes: 13 * GiB },
+    };
+    let frame = await press(t, () => calls[0]!.succeed());
+    expect(detailLine(frame)).toBe(" · Transcript written");
+    expect(cleanLine(frame)).toContain(
+      "cache 111 files 68.0G  ·  work 15 runs 13.0G",
+    );
+    store.usage = {
+      cache: { count: 112, bytes: 69 * GiB },
+      work: { count: 16, bytes: 14 * GiB },
+    };
+    frame = await press(t, () => calls[1]!.fail("/work/revelation"));
+    expect(cleanLine(frame)).toContain(
+      "cache 112 files 69.0G  ·  work 16 runs 14.0G",
+    );
+    expect(store.cleanedRuns).toEqual([]);
   });
 });
 

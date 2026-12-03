@@ -10,10 +10,10 @@ import type { Book } from "./library.ts";
 export type Status = "stopped" | "running" | "stopping";
 
 /** A book that failed this session, with its kept transcription work ("" when
- * the failure left none known). */
+ * the failure left none known, null once cleaning deleted it). */
 export interface Failure {
   book: Book;
-  workDir: string;
+  workDir: string | null;
 }
 
 export interface Queue {
@@ -148,3 +148,9 @@ export function marksOf(q: Queue, path: string): Mark[] {
   if (hasFailed(q, path)) marks.push("failed");
   return marks;
 }
+
+/** Cleaning deleted the transcription work: failures no longer keep any. */
+export const workCleaned = (q: Queue): Queue =>
+  q.failed.length
+    ? { ...q, failed: q.failed.map((f) => ({ ...f, workDir: null })) }
+    : q;

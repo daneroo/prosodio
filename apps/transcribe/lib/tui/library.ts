@@ -1,7 +1,7 @@
 /**
  * The transcribe TUI's library: untranscribed books and library totals from
  * the corpus scan, and the disk used by the transcription cache and
- * transcription work. No drawing.
+ * transcription work, which it also cleans. No drawing.
  */
 import { resolveRoot } from "@prosodio/config";
 import {
@@ -11,8 +11,10 @@ import {
   scanRoot,
 } from "@prosodio/corpus";
 import { readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { config } from "../config.ts";
+import type { BookRun } from "./transcribe-book.ts";
 
 /** An untranscribed book: an audiobook with no transcript yet. */
 export interface Book {
@@ -49,17 +51,33 @@ export interface Library {
   /** The audiobook's duration in seconds, or null when it cannot be read. */
   probeDuration(path: string): Promise<number | null>;
   storage(): Storage;
+  /** Delete everything in the transcription cache and transcription work. */
+  clean(): Promise<void>;
+  /** Delete one successful run's transcription work folder and its book's
+   * cached WAVs. */
+  cleanRun(run: BookRun): Promise<void>;
+}
+
+/** The transcription cache and transcription work folders. */
+export interface StorageDirs {
+  cacheDir: string;
+  workDir: string;
 }
 
 /** The real library: the private root, and transcribe's cache and work.
  * Resolves the root now, so a missing one fails before the screen opens. */
 export function createLibrary(): Library {
   const root = privateRoot();
+  const dirs: StorageDirs = {
+    cacheDir: config.cacheDir,
+    workDir: config.workDir,
+  };
   return {
     load: () => loadLibrary(root),
     probeDuration: async (path) => (await probeFile(path)).durationSec,
-    storage: () =>
-      measureStorage({ cacheDir: config.cacheDir, workDir: config.workDir }),
+    storage: () => measureStorage(dirs),
+    clean: () => cleanStorage(dirs),
+    cleanRun: (run) => cleanBookRun(run, dirs),
   };
 }
 
@@ -98,10 +116,7 @@ export function loadLibrary(root: CorpusRoot): {
 
 /** Cache: every file, at any depth. Work: one run per top-level folder. A
  * missing folder measures zero. */
-export function measureStorage(dirs: {
-  cacheDir: string;
-  workDir: string;
-}): Storage {
+export function measureStorage(dirs: StorageDirs): Storage {
   return {
     cache: filesUnder(dirs.cacheDir),
     work: {
@@ -134,4 +149,48 @@ function entries(dir: string) {
   } catch {
     return [];
   }
+}
+
+/** Delete everything inside the cache and work folders, keeping the folders
+ * themselves. A missing folder has nothing to delete. */
+export async function cleanStorage(dirs: StorageDirs): Promise<void> {
+  const paths = [dirs.cacheDir, dirs.workDir].flatMap((dir) =>
+    entries(checkedRoot(dir)).map((e) => inside(dir, join(dir, e.name))),
+  );
+  await removeAll(paths);
+}
+
+/** Delete one successful run: its work folder and its book's cached WAVs,
+ * nothing else. Refuses, deleting nothing, when any of them lies outside the
+ * work or cache folder. */
+export async function cleanBookRun(
+  run: BookRun,
+  dirs: StorageDirs,
+): Promise<void> {
+  const paths = [
+    inside(dirs.workDir, run.workDir),
+    ...run.wavCachePaths.map((p) => inside(dirs.cacheDir, p)),
+  ];
+  await removeAll(paths);
+}
+
+async function removeAll(paths: string[]) {
+  for (const path of paths) await rm(path, { recursive: true, force: true });
+}
+
+/** `root`, when it can hold what cleaning deletes: an absolute path that is
+ * not a filesystem root. Throws otherwise (an empty or wrong setting). */
+function checkedRoot(root: string): string {
+  if (!isAbsolute(root) || dirname(resolve(root)) === resolve(root))
+    throw new Error(`refusing to clean: unsafe folder "${root}"`);
+  return root;
+}
+
+/** `path`, resolved, when it lies strictly inside `root`. Throws otherwise. */
+function inside(root: string, path: string): string {
+  const resolved = resolve(path);
+  const rel = relative(resolve(checkedRoot(root)), resolved);
+  if (!isAbsolute(path) || !rel || rel.startsWith("..") || isAbsolute(rel))
+    throw new Error(`refusing to clean "${path}": outside "${root}"`);
+  return resolved;
 }

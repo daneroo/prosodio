@@ -1,9 +1,21 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { config } from "../config.ts";
-import { loadLibrary, measureStorage } from "./library.ts";
+import {
+  cleanBookRun,
+  cleanStorage,
+  loadLibrary,
+  measureStorage,
+} from "./library.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "transcribe-tui-library-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -73,5 +85,118 @@ describe("measureStorage", () => {
         workDir: join(tmp, "missing-work"),
       }),
     ).toEqual({ cache: { count: 0, bytes: 0 }, work: { count: 0, bytes: 0 } });
+  });
+});
+
+/** A cache and work tree in a fresh temporary folder, with a file beside
+ * them that cleaning must never touch. */
+function storageTree() {
+  const base = mkdtempSync(join(tmp, "storage-"));
+  const cacheDir = join(base, "cache");
+  const workDir = join(base, "work");
+  const file = (path: string, size = 1) => {
+    mkdirSync(join(path, ".."), { recursive: true });
+    writeFileSync(path, "x".repeat(size));
+    return path;
+  };
+  const tree = {
+    base,
+    cacheDir,
+    workDir,
+    matterWav: file(join(cacheDir, "wav", "matter.wav"), 100),
+    otherWav: file(join(cacheDir, "wav", "other.wav"), 50),
+    matterVtt: file(join(cacheDir, "vtt", "matter-mtiny-en-wt0.vtt"), 10),
+    matterRun: join(workDir, "matter-2026-12-02T10-00-00Z"),
+    otherRun: join(workDir, "other-2026-12-01T10-00-00Z"),
+    beside: file(join(base, "beside.txt")),
+  };
+  file(join(tree.matterRun, "logs", "whisper.log"), 7);
+  file(join(tree.otherRun, "logs", "whisper.log"), 3);
+  return tree;
+}
+
+const matterRun = (t: ReturnType<typeof storageTree>) => ({
+  workDir: t.matterRun,
+  outputPath: join(t.base, "output", "matter.vtt"),
+  wavCachePaths: [t.matterWav],
+});
+
+describe("cleanStorage", () => {
+  test("empties the cache and work folders, keeping them and what is beside", async () => {
+    const t = storageTree();
+    await cleanStorage(t);
+    expect(readdirSync(t.cacheDir)).toEqual([]);
+    expect(readdirSync(t.workDir)).toEqual([]);
+    expect(existsSync(t.beside)).toBe(true);
+    expect(measureStorage(t)).toEqual({
+      cache: { count: 0, bytes: 0 },
+      work: { count: 0, bytes: 0 },
+    });
+  });
+
+  test("missing folders have nothing to clean", async () => {
+    const t = storageTree();
+    rmSync(t.cacheDir, { recursive: true });
+    await cleanStorage(t);
+    expect(readdirSync(t.workDir)).toEqual([]);
+    expect(existsSync(t.cacheDir)).toBe(false);
+  });
+
+  test("refuses an empty, relative or root folder, deleting nothing", async () => {
+    const t = storageTree();
+    for (const bad of ["", "relative/cache", "/"]) {
+      await expect(
+        cleanStorage({ cacheDir: bad, workDir: t.workDir }),
+      ).rejects.toThrow("refusing to clean");
+      await expect(
+        cleanStorage({ cacheDir: t.cacheDir, workDir: bad }),
+      ).rejects.toThrow("refusing to clean");
+    }
+    expect(measureStorage(t)).toEqual({
+      cache: { count: 3, bytes: 160 },
+      work: { count: 2, bytes: 10 },
+    });
+  });
+});
+
+describe("cleanBookRun", () => {
+  test("deletes the run's work folder and its WAVs, nothing else", async () => {
+    const t = storageTree();
+    await cleanBookRun(matterRun(t), t);
+    expect(existsSync(t.matterRun)).toBe(false);
+    expect(existsSync(t.matterWav)).toBe(false);
+    expect(readdirSync(t.workDir)).toEqual(["other-2026-12-01T10-00-00Z"]);
+    expect(existsSync(t.otherWav)).toBe(true);
+    expect(existsSync(t.matterVtt)).toBe(true);
+    expect(existsSync(t.beside)).toBe(true);
+  });
+
+  test("a run already gone cleans without error", async () => {
+    const t = storageTree();
+    await cleanBookRun(matterRun(t), t);
+    await cleanBookRun(matterRun(t), t);
+    expect(existsSync(t.otherRun)).toBe(true);
+  });
+
+  test("refuses paths outside the work and cache folders, deleting nothing", async () => {
+    const t = storageTree();
+    const run = matterRun(t);
+    const bad = [
+      { ...run, workDir: t.workDir },
+      { ...run, workDir: "" },
+      { ...run, workDir: join(t.workDir, "..", "beside.txt") },
+      { ...run, workDir: t.matterWav },
+      { ...run, wavCachePaths: [t.matterWav, t.beside] },
+      { ...run, wavCachePaths: [t.cacheDir] },
+      { ...run, wavCachePaths: ["wav/matter.wav"] },
+    ];
+    for (const r of bad)
+      await expect(cleanBookRun(r, t)).rejects.toThrow("refusing to clean");
+    await expect(cleanBookRun(run, { ...t, workDir: "" })).rejects.toThrow(
+      "refusing to clean",
+    );
+    expect(existsSync(t.matterRun)).toBe(true);
+    expect(existsSync(t.matterWav)).toBe(true);
+    expect(existsSync(t.beside)).toBe(true);
   });
 });
