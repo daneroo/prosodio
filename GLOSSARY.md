@@ -85,6 +85,15 @@ _Avoid_: cache (outside the TUI)
 intermediate files and logs. Once the run ends it serves only for debugging.\
 _Avoid_: work (outside the TUI), scratch, temp
 
+**English-only model**: Whisper weights trained on English alone; their names
+end in `.en`. The default for every transcription.\
+_Avoid_: en model
+
+**Multilingual model**: Whisper weights that transcribe many languages; their
+names have no `.en`. Used for the rare audiobook not in English; with no
+language given, the language is detected.\
+_Avoid_: intl, auto model, non-en model
+
 ## Chapters
 
 **Ebook chapter**: One entry in the EPUB's table of contents: a label and a
