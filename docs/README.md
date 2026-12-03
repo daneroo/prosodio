@@ -51,6 +51,6 @@ invariants. Grows by harvesting settled `thoughts/design/` docs.
   sweep verifies; what an `ok` means
 - [bookplayer/reader-iframe.md](bookplayer/reader-iframe.md) — reader iframe
   event gating (WebKit 218086) and the EPUB script posture
-- [transcribe/](transcribe/) — transcription performance
+- [transcribe/](transcribe/) — multilingual transcription and performance
 - [../packages/logo/README.md](../packages/logo/README.md) — the Prosodio logo:
   meaning, sizes, visual rules
