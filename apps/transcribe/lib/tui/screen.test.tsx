@@ -6,7 +6,7 @@ import { act } from "react";
 import { config } from "../config.ts";
 import type { After, TranscribeTuiDeps } from "./deps.ts";
 import { MESSAGE_FADE_MS } from "./detail.ts";
-import type { Book, Storage } from "./library.ts";
+import type { Book, Storage, Transcript, TranscribedBook } from "./library.ts";
 import { MIN_PANE, RUN_BOX_TWO_LINES_MIN_HEIGHT, Screen } from "./screen.tsx";
 import {
   type BookRun,
@@ -14,7 +14,7 @@ import {
   type Progress,
   type TranscribeBook,
 } from "./transcribe-book.ts";
-import { COLUMN_MIN_WIDTH } from "./views.tsx";
+import { COLUMN_MIN_WIDTH, TRANSCRIBED_COLUMN_MIN_WIDTH } from "./views.tsx";
 
 const GiB = 2 ** 30;
 const MiB = 2 ** 20;
@@ -42,6 +42,39 @@ const BOOKS: Book[] = [
   book("Anonymous - No Ebook Here", "2025-01-01", 300 * MiB, false),
   book("Ursula K. Le Guin - The Dispossessed", "2022-06-15", 512 * MiB),
 ];
+const transcribedBook = (
+  name: string,
+  generated: string | null,
+  audioSec: number | null,
+  elapsedSec: number | null,
+  hasEbook = true,
+): TranscribedBook => ({
+  ...book(name, "2020-01-01", GiB, hasEbook),
+  transcript: {
+    generatedMs: generated === null ? null : Date.parse(generated),
+    audioSec,
+    elapsedSec,
+  },
+});
+
+const TAO = "Terence Tao - Six Math Essentials";
+const BAILEY = "Elisabeth Tova Bailey - The Sound of a Wild Snail Eating";
+const PHLEBAS = "Iain M. Banks - Culture 01 - Consider Phlebas";
+/** The library's transcribed books, not in order: Tao newest, then Bailey,
+ * the one without an ebook, and one whose provenance cannot be read. */
+const TRANSCRIBED: TranscribedBook[] = [
+  transcribedBook(BAILEY, "2026-12-03T01:30:00Z", 11_400, 158),
+  transcribedBook(PHLEBAS, null, null, null),
+  transcribedBook(TAO, "2026-12-03T02:07:14.949Z", 6157.154558, 91.825),
+  transcribedBook("Anonymous - Demo", "2026-12-02T10:00:00Z", 3600, 60, false),
+];
+/** What a run in this session reports by default: 17h02m in 14m, 73×. */
+const SESSION_TRANSCRIPT: Transcript = {
+  generatedMs: Date.parse("2026-12-03T12:00:00Z"),
+  audioSec: 61_320,
+  elapsedSec: 840,
+};
+
 const STORAGE: Storage = {
   cache: { count: 110, bytes: 67.5 * GiB },
   work: { count: 14, bytes: 12.5 * GiB },
@@ -89,7 +122,7 @@ function fakeTranscription() {
     book: Book;
     signal: AbortSignal;
     progress: (p: Progress) => void;
-    succeed: () => void;
+    succeed: (transcript?: Transcript) => void;
     fail: (workDir: string) => void;
     crash: () => void;
   }> = [];
@@ -100,11 +133,12 @@ function fakeTranscription() {
         book,
         signal,
         progress: onProgress,
-        succeed: () =>
+        succeed: (transcript = SESSION_TRANSCRIPT) =>
           resolve({
             workDir: `/work/${book.name}`,
             outputPath: `/output/${book.name}.vtt`,
             wavCachePaths: [`/cache/${book.name}.wav`],
+            transcript,
           }),
         fail: (workDir) => reject(new BookRunError(workDir, new Error("x"))),
         crash: () => reject(new Error("no run")),
@@ -157,6 +191,7 @@ function fakeDeps(
   clock = fakeClock(),
   transcription = fakeTranscription(),
   store = fakeStorage(),
+  transcribed: TranscribedBook[] = TRANSCRIBED,
 ): TranscribeTuiDeps {
   return {
     now: clock.now,
@@ -165,6 +200,7 @@ function fakeDeps(
     library: {
       load: () => ({
         books: books.map((b) => ({ ...b })),
+        transcribed: transcribed.map((b) => ({ ...b })),
         totals: { m4b: 1001, epub: 592, vtt: 284 },
       }),
       probeDuration,
@@ -231,7 +267,7 @@ const FRAME_80x24 = [
   "│ Books m4b 1,001  ·  epub 592  ·  vtt 284  ·  epub&!vtt 3                     │",
   "│ Clean 67.5G · 12.5G  X clean  T auto on                                      │",
   "╰──────────────────────────────────────────────────────────────────────────────╯",
-  "╭─ Untranscribed (3) ─ Queue (0) ─ Failed (0) ─────────────────────────────────╮",
+  "╭─ Untranscribed (3) ─ Queue (0) ─ Failed (0) ─ Transcribed (3) ───────────────╮",
   "│ / search   ebook required   sort newest                                      │",
   "│▌   Iain M. Banks - Culture 08 - Matter                    ◆ 2024-03-01  1.1G │",
   "│    Alastair Reynolds - …ation Space 01 - Revelation Space ◆ 2023-11-20  1.9G │",
@@ -293,7 +329,13 @@ describe("transcribe TUI screen", () => {
     frame = await press(t, () => t.mockInput.pressTab());
     expect(frame).toContain("No failures");
     frame = await press(t, () => t.mockInput.pressTab());
+    expect(tabsLine(frame)).toContain("─ Transcribed (3) ─");
+    expect(firstBook(frame)).toContain(TAO);
+    frame = await press(t, () => t.mockInput.pressTab());
     expect(bookLines(frame)).toHaveLength(3);
+    expect(firstBook(frame)).toContain("Matter");
+    frame = await press(t, () => t.mockInput.pressTab({ shift: true }));
+    expect(firstBook(frame)).toContain(TAO);
     frame = await press(t, () => t.mockInput.pressTab({ shift: true }));
     expect(frame).toContain("No failures");
   });
@@ -1023,7 +1065,11 @@ describe("failures", () => {
     expect(bookLines(frame)).toEqual([
       "│▌ ✗ Iain M. Banks - Culture 08 - Matter  ◆ 2024-03-01  1.1G                   │",
     ]);
-    frame = await press(t, tab(t), tab(t), () => t.mockInput.pressArrow("up"));
+    frame = await press(
+      t,
+      () => t.mockInput.pressTab({ shift: true }),
+      () => t.mockInput.pressArrow("up"),
+    );
     expect(selectedLine(frame)).toStartWith("│▌ • Iain M. Banks");
     frame = await press(t, enter(t));
     expect(detailLine(frame)).toBe(" · Unqueued " + MATTER);
@@ -1168,6 +1214,7 @@ describe("cleaning", () => {
         workDir: `/work/${REVELATION}`,
         outputPath: `/output/${REVELATION}.vtt`,
         wavCachePaths: [`/cache/${REVELATION}.wav`],
+        transcript: SESSION_TRANSCRIPT,
       },
     ]);
     expect(detailLine(frame)).toBe(WRITTEN_CLEANED);
@@ -1257,6 +1304,26 @@ test("Queue numbers past 99 keep all their digits", async () => {
 });
 
 describe("small panes", () => {
+  test("tabs that do not fit shrink the others to their initial and count", async () => {
+    const t = await open(80, 24);
+    // the views box's top edge, under the 4-row header
+    const tabs = (frame: string) => rows(frame)[4]!;
+    let frame = t.captureCharFrame();
+    expect(tabs(frame)).toContain(
+      "─ Untranscribed (3) ─ Queue (0) ─ Failed (0) ─ Transcribed (",
+    );
+    frame = await press(t, () => t.resize(60, 24));
+    expect(tabs(frame)).toMatch(
+      /^╭─ Untranscribed \(3\) ─ Q 0 ─ F 0 ─ T \d+ ─+╮$/,
+    );
+    frame = await press(t, () => t.mockInput.pressTab({ shift: true }));
+    expect(tabs(frame)).toMatch(
+      /^╭─ U 3 ─ Q 0 ─ F 0 ─ Transcribed \(\d+\) ─+╮$/,
+    );
+    frame = await press(t, () => t.resize(MIN_PANE.width, 24));
+    expect(tabs(frame)).toMatch(/─╮$/);
+  });
+
   const booksLine = (frame: string) =>
     rows(frame).find((r) => r.startsWith("│ Books "));
 
@@ -1418,5 +1485,153 @@ describe("small panes", () => {
     expect(line.length).toBeLessThanOrEqual(MIN_PANE.width - 1);
     expect(line).toStartWith(" ▶ RUNNING ");
     expect(line).toEndWith(" 40% 40s ~1m00s");
+  });
+});
+
+describe("the Transcribed view", () => {
+  const toTranscribed = (t: Awaited<ReturnType<typeof testRender>>) => () =>
+    t.mockInput.pressTab({ shift: true });
+  const toUntranscribed = (t: Awaited<ReturnType<typeof testRender>>) => () =>
+    t.mockInput.pressTab();
+
+  test("newest transcript first, ebook required: ◆, date, duration, time, rate; the shown books' rate; the detail line", async () => {
+    const t = await open();
+    const frame = await press(t, toTranscribed(t));
+    expect(tabsLine(frame)).toContain("─ Transcribed (3) ─");
+    expect(filterLine(frame)).toBe(
+      `│ / search   ebook required   rate 70×${" ".repeat(41)}│`,
+    );
+    expect(bookLines(frame)).toEqual([
+      "│▌   Terence Tao - Six Math Essentials     ◆ 2026-12-03   1h43m    1m31s   67× │",
+      "│    …Bailey - The Sound of a Wild Snail … ◆ 2026-12-03   3h10m    2m38s   72× │",
+      // provenance unreadable: unknown values, dated by the file in the library
+      "│    …M. Banks - …re 01 - Consider Phlebas ◆ ?                ?        ?     ? │",
+    ]);
+    expect(detailLine(frame)).toBe(` ${TAO} · 2026-12-03T02:07Z`);
+    const end = await press(
+      t,
+      () => t.mockInput.pressArrow("down"),
+      () => t.mockInput.pressArrow("down"),
+    );
+    expect(detailLine(end)).toBe(` ${PHLEBAS} · ?`);
+    expect(legendLine(end)).toBe(
+      " / search  e ebook  S start  Tab view  q quit",
+    );
+  });
+
+  test("its search and ebook filter are its own; the count and the rate follow them", async () => {
+    const t = await open();
+    let frame = await press(
+      t,
+      toTranscribed(t),
+      key(t, "/"),
+      () => t.mockInput.typeText("culture"),
+      enter(t),
+    );
+    expect(filterLine(frame)).toContain(
+      "│ / culture   ebook required   rate ?",
+    );
+    expect(bookLines(frame)).toHaveLength(1);
+    expect(firstBook(frame)).toContain("Consider Phlebas");
+    expect(tabsLine(frame)).toContain(
+      "╭─ Untranscribed (3) ─ Queue (0) ─ Failed (0) ─ Transcribed (1) ─",
+    );
+
+    // Untranscribed keeps its own: no search, ebook required
+    frame = await press(t, toUntranscribed(t));
+    expect(filterLine(frame)).toContain(
+      "│ / search   ebook required   sort newest",
+    );
+    expect(bookLines(frame)).toHaveLength(3);
+    frame = await press(t, key(t, "e"));
+    expect(tabsLine(frame)).toContain("Untranscribed (4)");
+    expect(tabsLine(frame)).toContain("Transcribed (1)");
+
+    // back in Transcribed: its search kept, its filter still required
+    frame = await press(t, toTranscribed(t), escape(t));
+    expect(filterLine(frame)).toContain(
+      "│ / search   ebook required   rate 70×",
+    );
+    frame = await press(t, key(t, "e"));
+    expect(filterLine(frame)).toContain("│ / search   ebook any   rate 68×");
+    expect(tabsLine(frame)).toContain("Transcribed (4)");
+
+    // a paste goes into the search being typed, Transcribed's
+    frame = await press(t, key(t, "/"), () =>
+      t.mockInput.pasteBracketedText("tao"),
+    );
+    expect(filterLine(frame)).toContain("│ / tao▌   ebook any   rate 67×");
+    frame = await press(t, enter(t), toUntranscribed(t));
+    expect(filterLine(frame)).toContain("│ / search   ebook any   sort newest");
+  });
+
+  test("⏎ A o d Del do nothing", async () => {
+    const tx = fakeTranscription();
+    const t = await open(80, 24, fakeDeps(BOOKS, undefined, fakeClock(), tx));
+    const before = await press(t, toTranscribed(t));
+    for (const k of [
+      enter(t),
+      key(t, "A"),
+      key(t, "o"),
+      key(t, "d"),
+      () => t.mockInput.pressKey("\x1b[3~"),
+      () => t.mockInput.pressBackspace(),
+    ])
+      expect(await press(t, k)).toBe(before);
+    expect(await press(t, key(t, "S"))).toContain("Queue is empty");
+    expect(tx.calls).toHaveLength(0);
+  });
+
+  const tail = (line: string) => line.replace(/^.*Essentials +/, "");
+  test.each([
+    [
+      TRANSCRIBED_COLUMN_MIN_WIDTH.time,
+      "◆ 2026-12-03   1h43m    1m31s   67× │",
+    ],
+    [TRANSCRIBED_COLUMN_MIN_WIDTH.time - 1, "◆ 2026-12-03   1h43m   67× │"],
+    [TRANSCRIBED_COLUMN_MIN_WIDTH.duration - 1, "◆ 2026-12-03   67× │"],
+    [TRANSCRIBED_COLUMN_MIN_WIDTH.date - 1, "◆   67× │"],
+    [TRANSCRIBED_COLUMN_MIN_WIDTH.rate - 1, "◆ │"],
+  ])(
+    "a list %p wide: columns drop time, duration, date, then the rate",
+    async (listWidth, expected) => {
+      // The list is the pane less its borders and the selection bar.
+      const t = await open(listWidth + 3, 24);
+      const frame = await press(t, toTranscribed(t));
+      expect(tail(firstBook(frame)!)).toBe(expected);
+    },
+  );
+
+  test("a book transcribed in this session goes to the top at once, with its run's values", async () => {
+    const { t, calls } = await running(1);
+    let frame = await press(t, key(t, "S"), toTranscribed(t));
+    expect(tabsLine(frame)).toContain("Transcribed (3)");
+    frame = await press(t, () => calls[0]!.succeed());
+    expect(tabsLine(frame)).toContain("─ Transcribed (4) ─");
+    expect(tabsLine(frame)).toContain("Untranscribed (2)");
+    expect(bookLines(frame)[0]).toBe(
+      "│▌   Iain M. Banks - Culture 08 - Matter   ◆ 2026-12-03  17h02m   14m00s   73× │",
+    );
+    expect(bookLines(frame)[1]).toContain(TAO);
+    // the shown books' rate counts it
+    expect(filterLine(frame)).toContain("rate 72×");
+  });
+
+  test("a run whose transcript has unknown values still goes to the top, with ?", async () => {
+    const { t, calls } = await running(1);
+    await press(t, key(t, "S"));
+    const frame = await press(
+      t,
+      () =>
+        calls[0]!.succeed({
+          generatedMs: Date.parse("2026-12-03T12:00:00Z"),
+          audioSec: null,
+          elapsedSec: null,
+        }),
+      toTranscribed(t),
+    );
+    expect(bookLines(frame)[0]).toBe(
+      "│▌   Iain M. Banks - Culture 08 - Matter   ◆ 2026-12-03       ?        ?     ? │",
+    );
   });
 });

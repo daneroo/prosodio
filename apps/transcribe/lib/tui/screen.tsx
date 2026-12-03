@@ -21,8 +21,11 @@ import { useDurations } from "./durations.ts";
 import {
   editSearch,
   endsTyping,
+  type Filter,
   findBooks,
-  INITIAL_FIND,
+  findTranscribed,
+  INITIAL_FILTER,
+  INITIAL_SORT,
   nextSort,
   pasteSearch,
 } from "./find.ts";
@@ -30,7 +33,7 @@ import { formatSize } from "./format.ts";
 import { headerLines, LOGO, pickFit } from "./header.ts";
 import { useLatest } from "./latest.ts";
 import { legendItems, legendSegs } from "./legend.ts";
-import type { Book } from "./library.ts";
+import type { Book, TranscribedBook } from "./library.ts";
 import {
   addable,
   addAll,
@@ -43,6 +46,7 @@ import {
   workCleaned,
 } from "./queue.ts";
 import { type BookEnd, useQueueRun } from "./queue-run.ts";
+import { totalRate } from "./rate.ts";
 import {
   progressLine,
   RUN_COLOR,
@@ -51,11 +55,18 @@ import {
   runTitle,
 } from "./run.ts";
 import {
+  bookColumns,
   bookRows,
   failedDetail,
   failedRows,
+  type FindView,
   filterSegs,
+  isFindView,
+  rateSegs,
+  sortSegs,
+  TRANSCRIBED_COLUMNS,
   tabTitle,
+  transcribedDetail,
   type ViewId,
   VIEWS,
 } from "./views.tsx";
@@ -91,6 +102,9 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   // Key handlers read state through the getters: keys can arrive faster
   // than renders, and each must see the previous key's effect.
   const [books, setBooks, getBooks] = useLatest<readonly Book[]>(loaded.books);
+  const [transcribed, setTranscribed, getTranscribed] = useLatest<
+    readonly TranscribedBook[]
+  >(loaded.transcribed);
   const [storage, setStorage] = useState(() => deps.library.storage());
   /** Measure the transcription cache and transcription work again. */
   const measure = () => {
@@ -108,9 +122,17 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
     untranscribed: 0,
     queue: 0,
     failed: 0,
+    transcribed: 0,
   });
-  const [find, setFind, getFind] = useLatest(INITIAL_FIND);
-  const [typing, setTyping, getTyping] = useLatest(false);
+  // Each finding view keeps its own search and ebook filter.
+  const [filters, setFilters, getFilters] = useLatest<Record<FindView, Filter>>(
+    { untranscribed: INITIAL_FILTER, transcribed: INITIAL_FILTER },
+  );
+  const setFilter = (v: FindView, change: (f: Filter) => Filter) =>
+    setFilters((fs) => ({ ...fs, [v]: change(fs[v]) }));
+  const [sort, setSort, getSort] = useLatest(INITIAL_SORT);
+  /** The view whose search is being typed. */
+  const [typing, setTyping, getTyping] = useLatest<FindView | null>(null);
   const [showDuration, setShowDuration] = useState(false);
   const [message, flash] = useMessage(deps.after);
   const { confirmation, ask, answer } = useConfirmation();
@@ -124,6 +146,12 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
         );
       }
       setBooks((bs) => bs.filter((b) => b.path !== book.path));
+      // Into Transcribed with its run's values, no rescan; being the newest
+      // transcript, it shows on top.
+      setTranscribed((ts) => [
+        { ...book, transcript: end.run.transcript },
+        ...ts.filter((t) => t.path !== book.path),
+      ]);
       if (!getAutoClean()) {
         measure();
         return flash(WRITTEN);
@@ -142,7 +170,14 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
     },
   );
 
-  const shown = useMemo(() => findBooks(books, find), [books, find]);
+  const shown = useMemo(
+    () => findBooks(books, filters.untranscribed, sort),
+    [books, filters.untranscribed, sort],
+  );
+  const shownTranscribed = useMemo(
+    () => findTranscribed(transcribed, filters.transcribed),
+    [transcribed, filters.transcribed],
+  );
   const shownPaths = useMemo(() => shown.map((b) => b.path), [shown]);
   const { durations, pending } = useDurations(
     deps.library,
@@ -153,6 +188,7 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
     untranscribed: shown,
     queue: queue.waiting,
     failed: queue.failed.map((f) => f.book),
+    transcribed: shownTranscribed,
   };
   const list = rowsOf[view];
   const cur = Math.min(sel[view], Math.max(0, list.length - 1));
@@ -160,12 +196,15 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   /** The current view, its rows and selection, as of the last key. */
   const current = () => {
     const v = getView();
-    const rows =
-      v === "untranscribed"
-        ? findBooks(getBooks(), getFind())
-        : v === "queue"
-          ? getQueue().waiting
-          : getQueue().failed.map((f) => f.book);
+    const rowsFor: Record<ViewId, () => readonly Book[]> = {
+      untranscribed: () =>
+        findBooks(getBooks(), getFilters().untranscribed, getSort()),
+      queue: () => getQueue().waiting,
+      failed: () => getQueue().failed.map((f) => f.book),
+      transcribed: () =>
+        findTranscribed(getTranscribed(), getFilters().transcribed),
+    };
+    const rows = rowsFor[v]();
     const i = Math.min(getSel()[v], Math.max(0, rows.length - 1));
     return { v, rows, i };
   };
@@ -259,10 +298,12 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
       return;
     }
     if (answer(key)) return;
-    if (getTyping()) {
-      if (endsTyping(key)) setTyping(false);
-      else setFind((f) => ({ ...f, search: editSearch(f.search, key) }));
-      return setSel((x) => ({ ...x, untranscribed: 0 }));
+    const typed = getTyping();
+    if (typed) {
+      if (endsTyping(key)) setTyping(null);
+      else
+        setFilter(typed, (f) => ({ ...f, search: editSearch(f.search, key) }));
+      return setSel((x) => ({ ...x, [typed]: 0 }));
     }
     if (key.name === "tab") {
       const step = key.shift ? VIEWS.length - 1 : 1;
@@ -284,12 +325,15 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
         ? flash("A book is running · stop the queue first (S)")
         : quit();
     const { v, rows, i } = current();
-    if (v === "untranscribed") {
-      if (ch === "/") return setTyping(true);
-      if (key.name === "escape") return setFind((f) => ({ ...f, search: "" }));
+    if (isFindView(v)) {
+      if (ch === "/") return setTyping(v);
+      if (key.name === "escape")
+        return setFilter(v, (f) => ({ ...f, search: "" }));
       if (ch === "e")
-        return setFind((f) => ({ ...f, ebookRequired: !f.ebookRequired }));
-      if (ch === "o") return setFind((f) => ({ ...f, sort: nextSort(f.sort) }));
+        return setFilter(v, (f) => ({ ...f, ebookRequired: !f.ebookRequired }));
+    }
+    if (v === "untranscribed") {
+      if (ch === "o") return setSort(nextSort);
       if (ch === "d") return setShowDuration((x) => !x);
       if (key.name === "return") return toggleSelected();
       if (ch === "A") return addAllShown();
@@ -303,10 +347,11 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
   // A paste is text, never keys: it goes into the search while typing one,
   // and is ignored otherwise.
   usePaste((event) => {
-    if (!getTyping()) return;
+    const typed = getTyping();
+    if (!typed) return;
     const text = stripAnsiSequences(decodePasteBytes(event.bytes));
-    setFind((f) => ({ ...f, search: pasteSearch(f.search, text) }));
-    setSel((x) => ({ ...x, untranscribed: 0 }));
+    setFilter(typed, (f) => ({ ...f, search: pasteSearch(f.search, text) }));
+    setSel((x) => ({ ...x, [typed]: 0 }));
   });
 
   tooSmall.current = width < MIN_PANE.width || height < MIN_PANE.height;
@@ -320,7 +365,7 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
 
   const inner = width - 2;
   const runRows = height >= RUN_BOX_TWO_LINES_MIN_HEIGHT ? 2 : 1;
-  const filterH = view === "untranscribed" ? 1 : 0;
+  const filterH = isFindView(view) ? 1 : 0;
   // header 4, views box edges 2, detail 1, run box 2 + rows, legend 1
   const listH = height - 4 - 2 - filterH - 1 - (2 + runRows) - 1;
   const header = headerLines({
@@ -343,21 +388,44 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
         width={width}
         height={listH + filterH + 2}
         color={C.faint}
-        title={tabTitle(view, (v) => rowsOf[v].length)}
+        title={tabTitle(view, (v) => rowsOf[v].length, width)}
       >
-        {filterH ? (
+        {isFindView(view) ? (
           <Line
             width={inner}
             segs={filterSegs({
-              find,
-              typing,
-              duration: { shown: showDuration, pending, total: shown.length },
+              filter: filters[view],
+              typing: typing === view,
+              settings:
+                view === "untranscribed"
+                  ? sortSegs({
+                      sort,
+                      duration: {
+                        shown: showDuration,
+                        pending,
+                        total: shown.length,
+                      },
+                    })
+                  : rateSegs(
+                      totalRate(shownTranscribed.map((b) => b.transcript)),
+                    ),
             })}
           />
         ) : null}
         <box flexDirection="column" height={listH}>
           {view === "failed" && list.length ? (
             failedRows({ list: queue.failed, cur, w: inner - 1, h: listH })
+          ) : view === "transcribed" && list.length ? (
+            bookRows({
+              view,
+              list: shownTranscribed,
+              cur,
+              w: inner - 1,
+              h: listH,
+              columns: TRANSCRIBED_COLUMNS,
+              // Queue marks never apply to a transcribed book.
+              marksOf: () => [],
+            })
           ) : list.length ? (
             bookRows({
               view,
@@ -365,7 +433,7 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
               cur,
               w: inner - 1,
               h: listH,
-              durations: showDuration && view !== "failed" ? durations : null,
+              columns: bookColumns(showDuration ? durations : null),
               marksOf: (path) => marksOf(queue, path),
             })
           ) : (
@@ -383,9 +451,11 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
           selected:
             view === "failed" && queue.failed[cur]
               ? failedDetail(queue.failed[cur])
-              : selected
-                ? [s(" ", C.dim), s(selected.name, C.dim)]
-                : [],
+              : view === "transcribed" && shownTranscribed[cur]
+                ? transcribedDetail(shownTranscribed[cur])
+                : selected
+                  ? [s(" ", C.dim), s(selected.name, C.dim)]
+                  : [],
         })}
       />
       <Panel
@@ -407,7 +477,7 @@ export function Screen({ deps }: { deps: TranscribeTuiDeps }) {
           legendItems({
             view,
             status: queue.status,
-            typing,
+            typing: !!typing,
             confirming: !!confirmation,
           }),
           width,

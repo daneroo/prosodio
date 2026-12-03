@@ -6,6 +6,7 @@ import {
   readdirSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +17,7 @@ import {
   cleanStorage,
   loadLibrary,
   measureStorage,
+  readTranscript,
 } from "./library.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "transcribe-tui-library-"));
@@ -56,6 +58,116 @@ describe("loadLibrary", () => {
     );
     expect(alice.hasEbook).toBe(true);
     expect(alice.sizeBytes).toBeGreaterThan(0);
+  });
+});
+
+const ALICE = "Lewis Carroll - Alices Adventures in Wonderland";
+const PETER = "Beatrix Potter - Fixture Rabbits 01 - The Tale of Peter Rabbit";
+const provenance = (fields: object) =>
+  `NOTE Provenance\n${JSON.stringify({
+    input: "x.m4b",
+    model: "tiny.en",
+    wordTimestamps: false,
+    segments: 1,
+    ...fields,
+  })}\n`;
+const CUE = "00:00:00.000 --> 00:00:02.000\nDown the rabbit hole.\n";
+/** A file's modification time, for transcripts dated by the file. */
+const FILE_DATE = Date.parse("2026-11-02T08:00:00Z");
+
+/** A transcriptions folder of its own, holding these VTTs. */
+function transcriptions(vtts: Record<string, string>) {
+  const dir = mkdtempSync(join(tmp, "transcriptions-"));
+  for (const [name, text] of Object.entries(vtts)) {
+    const path = join(dir, `${name}.vtt`);
+    writeFileSync(path, text);
+    utimesSync(path, FILE_DATE / 1000, FILE_DATE / 1000);
+  }
+  return dir;
+}
+
+describe("loadLibrary: transcribed books", () => {
+  test("each book with a VTT, with its ebook and its transcript's provenance; a VTT with no audiobook is left out", () => {
+    const dir = transcriptions({
+      [ALICE]: `WEBVTT\n\n${provenance({
+        generated: "2026-12-03T02:07:14.949Z",
+        elapsedMs: 91825,
+        durationSec: 6157.154558,
+      })}\n${provenance({ generated: "2026-01-01T00:00:00.000Z", elapsedMs: 1 })}\n${CUE}`,
+      [PETER]: `WEBVTT\n\n${CUE}`,
+      "Demo - No Such Audiobook": `WEBVTT\n\n${provenance({
+        generated: "2026-12-01T00:00:00.000Z",
+        elapsedMs: 1000,
+        durationSec: 60,
+      })}`,
+    });
+    const { books, transcribed, totals } = loadLibrary({
+      name: "fixtures",
+      corporaDir,
+      transcriptionsDir: dir,
+    });
+    expect(totals).toEqual({ m4b: 4, epub: 4, vtt: 2 });
+    expect(books).toHaveLength(2);
+    expect(transcribed.map((b) => b.name).sort()).toEqual([PETER, ALICE]);
+    const alice = transcribed.find((b) => b.name === ALICE)!;
+    expect(alice.path).toBe(join(corporaDir, ALICE, `${ALICE}.m4b`));
+    expect(alice.hasEbook).toBe(true);
+    // the first provenance note is the whole book's
+    expect(alice.transcript).toEqual({
+      generatedMs: Date.parse("2026-12-03T02:07:14.949Z"),
+      audioSec: 6157.154558,
+      elapsedSec: 91.825,
+    });
+    // without provenance: unknown values, dated by the file
+    expect(transcribed.find((b) => b.name === PETER)!.transcript).toEqual({
+      generatedMs: FILE_DATE,
+      audioSec: null,
+      elapsedSec: null,
+    });
+  });
+});
+
+describe("readTranscript", () => {
+  const read = (text: string) =>
+    readTranscript(join(transcriptions({ book: text }), "book.vtt"));
+  const UNKNOWN = { generatedMs: FILE_DATE, audioSec: null, elapsedSec: null };
+
+  test.each([
+    ["no provenance", `WEBVTT\n\n${CUE}`],
+    [
+      "a provenance note after a cue",
+      `WEBVTT\n\n${CUE}\n${provenance({ generated: "2026-12-03T02:07:14.949Z", elapsedMs: 1000, durationSec: 60 })}`,
+    ],
+    ["unreadable JSON", 'WEBVTT\n\nNOTE Provenance\n{"generated":\n'],
+    ["not a VTT", provenance({ generated: "2026-12-03T02:07:14.949Z" })],
+    ["an empty file", ""],
+  ])("%s: unknown values, dated by the file", (_, text) => {
+    expect(read(text)).toEqual(UNKNOWN);
+  });
+
+  test("each value missing or invalid is unknown on its own; a bad date falls back to the file's", () => {
+    expect(
+      read(
+        `WEBVTT\n\n${provenance({ generated: "soon", elapsedMs: 0, durationSec: 60 })}`,
+      ),
+    ).toEqual({ generatedMs: FILE_DATE, audioSec: 60, elapsedSec: null });
+  });
+
+  test("a long transcript: its provenance is at the start", () => {
+    const long = `WEBVTT\n\n${provenance({ generated: "2026-12-03T02:07:14.949Z", elapsedMs: 2000, durationSec: 120 })}\n${CUE.repeat(100_000)}`;
+    expect(read(long)).toEqual({
+      generatedMs: Date.parse("2026-12-03T02:07:14.949Z"),
+      audioSec: 120,
+      elapsedSec: 2,
+    });
+  });
+
+  test("a missing file: every value unknown", () => {
+    expect(readTranscript(join(tmp, "missing.vtt"))).toEqual({
+      generatedMs: null,
+      audioSec: null,
+      elapsedSec: null,
+    });
   });
 });
 
@@ -120,6 +232,7 @@ const matterRun = (t: ReturnType<typeof storageTree>) => ({
   workDir: t.matterRun,
   outputPath: join(t.base, "output", "matter.vtt"),
   wavCachePaths: [t.matterWav],
+  transcript: { generatedMs: null, audioSec: null, elapsedSec: null },
 });
 
 describe("cleanStorage", () => {

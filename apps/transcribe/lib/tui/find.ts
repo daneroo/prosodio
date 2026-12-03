@@ -1,27 +1,27 @@
 /**
- * Finding books in the Untranscribed view: search, ebook filter and sort.
- * Pure rules, no drawing (spec #86).
+ * Finding books: the search and ebook filter each finding view keeps, the
+ * Untranscribed sort, and the Transcribed order. Pure rules, no drawing
+ * (specs #86, #95).
  */
-import type { Book } from "./library.ts";
+import type { Book, TranscribedBook } from "./library.ts";
 
 export type Sort = "newest" | "oldest" | "a-z" | "z-a";
 
 /** The order `o` cycles through; the first is the default. */
 export const SORTS: readonly Sort[] = ["newest", "oldest", "a-z", "z-a"];
 
-export interface Find {
+/** What a view's list is narrowed to; each finding view keeps its own. */
+export interface Filter {
   /** Words typed after `/`. */
   search: string;
   /** Only books with a matching ebook. */
   ebookRequired: boolean;
-  sort: Sort;
 }
 
-export const INITIAL_FIND: Find = {
-  search: "",
-  ebookRequired: true,
-  sort: "newest",
-};
+export const INITIAL_FILTER: Filter = { search: "", ebookRequired: true };
+
+/** The Untranscribed sort's default. */
+export const INITIAL_SORT: Sort = SORTS[0]!;
 
 export const nextSort = (sort: Sort): Sort =>
   SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length]!;
@@ -43,16 +43,35 @@ const ORDER: Record<Sort, (a: Book, b: Book) => number> = {
   "z-a": (a, b) => b.name.localeCompare(a.name),
 };
 
-/** The books shown: filtered by search and ebook, then sorted. */
-export function findBooks(books: readonly Book[], find: Find): Book[] {
-  return books
-    .filter(
-      (b) =>
-        (!find.ebookRequired || b.hasEbook) &&
-        matchesSearch(b.path, find.search),
-    )
-    .sort(ORDER[find.sort]);
-}
+/** The books passing the filter: search and ebook, in their order. */
+export const filterBooks = <B extends Book>(
+  books: readonly B[],
+  filter: Filter,
+): B[] =>
+  books.filter(
+    (b) =>
+      (!filter.ebookRequired || b.hasEbook) &&
+      matchesSearch(b.path, filter.search),
+  );
+
+/** The Untranscribed books shown: filtered, then sorted. */
+export const findBooks = (
+  books: readonly Book[],
+  filter: Filter,
+  sort: Sort,
+): Book[] => filterBooks(books, filter).sort(ORDER[sort]);
+
+/** The Transcribed books shown: filtered, newest transcript first, unknown
+ * dates last. */
+export const findTranscribed = (
+  books: readonly TranscribedBook[],
+  filter: Filter,
+): TranscribedBook[] =>
+  filterBooks(books, filter).sort(
+    (a, b) =>
+      (b.transcript.generatedMs ?? -Infinity) -
+        (a.transcript.generatedMs ?? -Infinity) || 0,
+  );
 
 type Key = { name: string; sequence: string };
 

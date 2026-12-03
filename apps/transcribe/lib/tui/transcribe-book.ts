@@ -10,7 +10,7 @@ import { config } from "../config.ts";
 import { RUN_DEFAULTS } from "../defaults.ts";
 import type { ProgressReporter } from "../progress.ts";
 import { createRunWorkDir, type RunConfig, runWhisper } from "../runners.ts";
-import type { Book } from "./library.ts";
+import { type Book, type Transcript, transcriptOf } from "./library.ts";
 
 export type Step = "to-wav" | "transcribe";
 
@@ -20,7 +20,8 @@ export interface Progress {
   percent: number | null;
 }
 
-/** A successful run: what auto-clean needs to remove it. */
+/** A successful run: what auto-clean needs to remove it, and the written
+ * transcript's values for the Transcribed view. */
 export interface BookRun {
   /** The run's transcription work folder. */
   workDir: string;
@@ -28,6 +29,8 @@ export interface BookRun {
   outputPath: string;
   /** The book's WAVs in the transcription cache. */
   wavCachePaths: string[];
+  /** From the written transcript's provenance, dated now when it has none. */
+  transcript: Transcript;
 }
 
 /** A failed run, with the transcription work folder kept for its logs. */
@@ -86,6 +89,10 @@ export const createTranscribeBook =
         workDir: wavs[0] ? dirname(wavs[0].outputPath) : runWorkDir,
         outputPath: result.outputPath,
         wavCachePaths: wavs.map((t) => t.cachePath),
+        transcript: transcriptOf(
+          result.vttResult?.value.provenance ?? null,
+          Date.now(),
+        ),
       };
     } catch (error) {
       if (signal.aborted) throw error;

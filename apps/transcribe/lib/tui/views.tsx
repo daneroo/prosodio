@@ -1,25 +1,38 @@
 /** @jsxImportSource @opentui/react */
 /**
- * The views box's contents: the tabs in its top edge, the filter line and the
- * book rows, with the responsive column rules.
+ * The views box's contents: the tabs in its top edge, the filter line, the
+ * book rows with the responsive column rules, and what the detail line says
+ * of a Failed or Transcribed row.
  */
 import { isAbsolute, relative } from "node:path";
 import { config } from "../config.ts";
-import { C, Line, type Seg, s } from "./draw.tsx";
+import { C, Line, type Seg, s, segLen } from "./draw.tsx";
 import type { Durations } from "./durations.ts";
-import type { Find } from "./find.ts";
+import type { Filter, Sort } from "./find.ts";
 import {
   alignRight,
   fit,
   formatHm,
+  formatHms,
   formatIsoDate,
+  formatIsoMinute,
   formatSize,
   shortenName,
 } from "./format.ts";
-import type { Book } from "./library.ts";
+import type { Book, TranscribedBook } from "./library.ts";
 import type { Failure, Mark } from "./queue.ts";
+import { bookRate, formatRate } from "./rate.ts";
 
-export type ViewId = "untranscribed" | "queue" | "failed";
+export type ViewId = "untranscribed" | "queue" | "failed" | "transcribed";
+
+/** The views with a filter line: each keeps its own search and ebook
+ * filter. */
+export type FindView = Extract<ViewId, "untranscribed" | "transcribed">;
+
+export const FIND_VIEWS: readonly FindView[] = ["untranscribed", "transcribed"];
+
+export const isFindView = (v: ViewId): v is FindView =>
+  (FIND_VIEWS as readonly ViewId[]).includes(v);
 
 export const VIEWS: Array<{ id: ViewId; name: string; empty: string }> = [
   { id: "untranscribed", name: "Untranscribed", empty: "No books match" },
@@ -29,49 +42,149 @@ export const VIEWS: Array<{ id: ViewId; name: string; empty: string }> = [
     empty: "Queue is empty · add books from Untranscribed",
   },
   { id: "failed", name: "Failed", empty: "No failures" },
+  { id: "transcribed", name: "Transcribed", empty: "No books match" },
 ];
 
-/** List widths (the pane less 3 columns) from which each row column shows. */
+/** List widths (the pane less 3 columns) from which each row column shows,
+ * in Untranscribed and Queue. */
 export const COLUMN_MIN_WIDTH = { duration: 70, size: 62, date: 52 };
 
-/** Tabs as the views box's title: the selected one bold on a raised
- * background, each with its count. */
-export function tabTitle(view: ViewId, countOf: (v: ViewId) => number): Seg[] {
-  return VIEWS.flatMap((v, i) => {
-    const on = v.id === view;
-    return [
-      ...(i ? [s("─", C.faint)] : []),
-      s(
-        ` ${v.name} (${countOf(v.id)}) `,
-        on ? C.text : C.dim,
-        on,
-        on ? C.raised : undefined,
-      ),
-    ];
-  });
+/** The same in Transcribed: the time drops first, the rate last. */
+export const TRANSCRIBED_COLUMN_MIN_WIDTH = {
+  time: 77,
+  duration: 68,
+  date: 60,
+  rate: 44,
+};
+
+/** A row column after the name and `◆`: its cell, `width` wide, shown from
+ * a list `minWidth` wide. */
+export interface Column<B extends Book> {
+  minWidth: number;
+  width: number;
+  cell: (b: B) => Seg;
 }
 
-/** The Untranscribed filter line: search (with a cursor while typing), ebook
- * filter, sort, and the duration column's probing progress when shown. */
+const dateCell = (ms: number | null) =>
+  s(" " + (ms === null ? "?".padEnd(10) : formatIsoDate(ms)), C.dim);
+
+/** Untranscribed and Queue columns: date, size, and the duration when
+ * durations are given. */
+export function bookColumns(durations: Durations | null): Column<Book>[] {
+  const { date, size, duration } = COLUMN_MIN_WIDTH;
+  return [
+    { minWidth: date, width: 11, cell: (b) => dateCell(b.mtimeMs) },
+    {
+      minWidth: size,
+      width: 6,
+      cell: (b) => s(alignRight(formatSize(b.sizeBytes), 6), C.dim),
+    },
+    ...(durations
+      ? [
+          {
+            minWidth: duration,
+            width: 8,
+            cell: (b: Book) => durationCell(durations.get(b.path)),
+          },
+        ]
+      : []),
+  ];
+}
+
+/** Transcribed columns: date transcribed, audio duration, transcription
+ * time and rate, `?` where the transcript's provenance does not say. */
+export const TRANSCRIBED_COLUMNS: readonly Column<TranscribedBook>[] = (() => {
+  const { date, duration, time, rate } = TRANSCRIBED_COLUMN_MIN_WIDTH;
+  const known = (x: number | null, f: (x: number) => string) =>
+    x === null ? "?" : f(x);
+  return [
+    {
+      minWidth: date,
+      width: 11,
+      cell: (b) => dateCell(b.transcript.generatedMs),
+    },
+    {
+      minWidth: duration,
+      width: 8,
+      cell: (b) =>
+        s(alignRight(known(b.transcript.audioSec, formatHm), 8), C.dim),
+    },
+    {
+      minWidth: time,
+      width: 9,
+      cell: (b) =>
+        s(alignRight(known(b.transcript.elapsedSec, formatHms), 9), C.dim),
+    },
+    {
+      minWidth: rate,
+      width: 6,
+      cell: (b) => s(alignRight(formatRate(bookRate(b.transcript)), 6)),
+    },
+  ];
+})();
+
+/** Tabs as the views box's title: the selected one bold on a raised
+ * background, each with its count. When they do not fit the box, the others
+ * shrink to their initial and count (`U 331 ─ Q 0 ─ F 0 ─ Transcribed (261)`). */
+export function tabTitle(
+  view: ViewId,
+  countOf: (v: ViewId) => number,
+  boxWidth: number,
+): Seg[] {
+  const title = (short: boolean) =>
+    VIEWS.flatMap((v, i) => {
+      const on = v.id === view;
+      const n = countOf(v.id);
+      return [
+        ...(i ? [s("─", C.faint)] : []),
+        s(
+          short && !on ? ` ${v.name[0]} ${n} ` : ` ${v.name} (${n}) `,
+          on ? C.text : C.dim,
+          on,
+          on ? C.raised : undefined,
+        ),
+      ];
+    });
+  // A box's top edge holds its title between "╭─" and at least "──╮".
+  const full = title(false);
+  return segLen(full) <= boxWidth - 5 ? full : title(true);
+}
+
+/** A filter line: search (with a cursor while typing), ebook filter, then
+ * the view's own settings. */
 export function filterSegs({
-  find,
+  filter,
   typing,
-  duration,
+  settings,
 }: {
-  find: Find;
+  filter: Filter;
   typing: boolean;
-  duration: { shown: boolean; pending: number; total: number };
+  settings: Seg[];
 }): Seg[] {
-  const { search } = find;
+  const { search } = filter;
   return [
     s(" / ", C.key, true),
     typing
       ? s(search + "▌", C.text, true)
       : s(search || "search", search ? C.text : C.dim),
     s("   ebook ", C.dim),
-    s(find.ebookRequired ? "required" : "any", C.text),
+    s(filter.ebookRequired ? "required" : "any", C.text),
+    ...settings,
+  ];
+}
+
+/** Untranscribed's filter line settings: sort, and the duration column's
+ * probing progress when shown. */
+export function sortSegs({
+  sort,
+  duration,
+}: {
+  sort: Sort;
+  duration: { shown: boolean; pending: number; total: number };
+}): Seg[] {
+  return [
     s("   sort ", C.dim),
-    s(find.sort, C.text),
+    s(sort, C.text),
     ...(duration.shown
       ? [
           s("   duration ", C.dim),
@@ -122,39 +235,36 @@ const markWidth = (view: ViewId, n: number) =>
 const firstRow = (cur: number, n: number, h: number) =>
   Math.max(0, Math.min(cur - Math.floor(h / 3), n - h));
 
+/** Transcribed's filter line setting: the rate of the shown books. */
+export const rateSegs = (rate: number | null): Seg[] => [
+  s("   rate ", C.dim),
+  s(formatRate(rate), C.text),
+];
+
 /** The visible rows of a book list, `h` high and `w` wide, scrolled to keep
- * the selection a third of the way down. Durations show when given and the
- * list is wide enough. */
-export function bookRows({
+ * the selection a third of the way down. The columns show from their list
+ * widths. */
+export function bookRows<B extends Book>({
   view,
   list,
   cur,
   w,
   h,
-  durations,
+  columns,
   marksOf,
 }: {
   view: ViewId;
-  list: readonly Book[];
+  list: readonly B[];
   cur: number;
   w: number;
   h: number;
-  durations: Durations | null;
+  columns: readonly Column<B>[];
   marksOf: (path: string) => Mark[];
 }) {
   const start = firstRow(cur, list.length, h);
-  const cols = {
-    duration: durations !== null && w >= COLUMN_MIN_WIDTH.duration,
-    size: w >= COLUMN_MIN_WIDTH.size,
-    date: w >= COLUMN_MIN_WIDTH.date,
-  };
+  const cols = columns.filter((c) => w >= c.minWidth);
   const markW = markWidth(view, list.length);
-  const fixed =
-    3 +
-    markW +
-    (cols.date ? 11 : 0) +
-    (cols.size ? 6 : 0) +
-    (cols.duration ? 8 : 0);
+  const fixed = 3 + markW + cols.reduce((n, c) => n + c.width, 0);
   // Keep the columns next to the names instead of at the far edge.
   const longest = Math.max(20, ...list.map((b) => b.name.length));
   const nameW = Math.max(8, Math.min(w - fixed, longest + 1));
@@ -171,11 +281,7 @@ export function bookRows({
           markSeg(view, marksOf(b.path), i, markW),
           s(fit(shortenName(b.name, nameW), nameW), C.text, on),
           s(b.hasEbook ? " ◆" : "  ", C.accent),
-          ...(cols.date ? [s(" " + formatIsoDate(b.mtimeMs), C.dim)] : []),
-          ...(cols.size
-            ? [s(alignRight(formatSize(b.sizeBytes), 6), C.dim)]
-            : []),
-          ...(cols.duration ? [durationCell(durations!.get(b.path))] : []),
+          ...cols.map((c) => c.cell(b)),
         ]}
       />
     );
@@ -220,6 +326,20 @@ export function failedDetail(f: Failure): Seg[] {
     f.workDir === null ? "work cleaned" : shownPath(f.workDir) || "unknown";
   return [s(" work ", C.dim), s(where, C.dim)];
 }
+
+/** The detail line for a transcribed book: its full name and the time its
+ * transcript was made. */
+export const transcribedDetail = (b: TranscribedBook): Seg[] => [
+  s(" ", C.dim),
+  s(b.name, C.dim),
+  s(" · ", C.dim),
+  s(
+    b.transcript.generatedMs === null
+      ? "?"
+      : formatIsoMinute(b.transcript.generatedMs),
+    C.dim,
+  ),
+];
 
 /** A path inside the repository relative to its root, as the prototype shows
  * work folders (`data/transcribe/work/…`); any other path as is. */
