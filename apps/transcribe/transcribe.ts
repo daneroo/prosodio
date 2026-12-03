@@ -36,7 +36,12 @@ if (import.meta.main) {
 }
 
 async function main(): Promise<void> {
-  const argv = await yargs(process.argv.slice(2))
+  const args = process.argv.slice(2);
+  if (args.some((a) => a === "--tui" || a.startsWith("--tui="))) {
+    return tui(args);
+  }
+
+  const argv = await yargs(args)
     .option("input", {
       alias: "i",
       type: "string",
@@ -114,6 +119,10 @@ async function main(): Promise<void> {
         }
         return secs;
       },
+    })
+    .option("tui", {
+      type: "boolean",
+      describe: "Open the terminal app on the library (takes no other option)",
     })
     .count("verbose")
     .alias("v", "verbose")
@@ -231,6 +240,20 @@ async function main(): Promise<void> {
       }
     }
   }
+}
+
+/** `--tui`: exclusive of every other option, after the preflight check. */
+async function tui(args: string[]): Promise<void> {
+  if (args.length !== 1 || args[0] !== "--tui") {
+    throw new Error(`--tui takes no other option, got: ${args.join(" ")}`);
+  }
+  const { missing } = preflightCheck(getRequiredCommands());
+  if (missing.length > 0) {
+    throw new Error(`Required commands not found: ${missing.join(", ")}`);
+  }
+  // Loaded only here, so CLI runs never load OpenTUI.
+  const { runTui } = await import("./lib/tui/main.tsx");
+  await runTui();
 }
 
 function parseCliDurationWithUnit(
