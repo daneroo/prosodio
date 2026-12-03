@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   createRunWorkDir,
   createUniqueRunWorkDir,
+  languageFor,
   type RunConfig,
   type RunDeps,
   runWhisper,
@@ -153,5 +154,20 @@ describe("runWhisper task generation", () => {
     expect(transcribeTasks).toHaveLength(3);
     expect(transcribeTasks[0]?.label).toBe("transcribe[seg:1 of 3]");
     expect(transcribeTasks[2]?.label).toBe("transcribe[seg:3 of 3]");
+  });
+});
+
+describe("languageFor", () => {
+  test("English-only model without a language passes none", () => {
+    expect(languageFor("tiny.en")).toBeUndefined();
+  });
+
+  test("multilingual model without a language detects it", () => {
+    expect(languageFor("small")).toBe("auto");
+  });
+
+  test("an explicit language passes through", () => {
+    expect(languageFor("base", "it")).toBe("it");
+    expect(languageFor("tiny.en", "en")).toBe("en");
   });
 });

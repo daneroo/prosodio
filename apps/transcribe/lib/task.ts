@@ -134,6 +134,7 @@ export interface TranscribeTask extends TaskBase {
   vttPath: string;
   model: string; // Short name (e.g., "tiny.en")
   modelPath: string; // Full path to model file
+  language?: string;
   threads: number;
   durationSec: number; // Input sentinel: 0 = transcribe full WAV (no --duration arg).
   // Returned TranscribeTask always has the actual measured duration.
@@ -274,6 +275,7 @@ async function executeTranscribe(
       "--print-progress",
       "--threads",
       String(task.threads),
+      ...(task.language ? ["--language", task.language] : []),
       ...durationArgs,
       ...wordTimestampArgs,
     ],
