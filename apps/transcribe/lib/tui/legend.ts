@@ -50,7 +50,12 @@ export function legendItems({
         ]
       : view === "queue"
         ? [["Del", "remove", 0]]
-        : [];
+        : view === "transcribed"
+          ? [
+              ["/", "search", 1],
+              ["e", "ebook", 2],
+            ]
+          : [];
   return [
     ...local,
     ["S", S_LABEL[status], 0],

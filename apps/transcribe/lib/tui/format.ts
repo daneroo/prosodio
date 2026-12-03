@@ -70,6 +70,12 @@ export function formatIsoDate(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
+/** ISO 8601 time (UTC) of an epoch-ms time, to the minute:
+ * `2026-12-03T02:07Z`. */
+export function formatIsoMinute(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 16) + "Z";
+}
+
 /** Go-style duration without seconds, rounded to the minute: `12h23m`, `45m`. */
 export function formatHm(sec: number): string {
   const m = Math.round(sec / 60);

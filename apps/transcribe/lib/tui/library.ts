@@ -1,7 +1,8 @@
 /**
- * The transcribe TUI's library: untranscribed books and library totals from
- * the corpus scan, and the disk used by the transcription cache and
- * transcription work, which it also cleans. No drawing.
+ * The transcribe TUI's library: untranscribed and transcribed books and
+ * library totals from the corpus scan, each transcript's provenance, and the
+ * disk used by the transcription cache and transcription work, which it also
+ * cleans. No drawing.
  */
 import { resolveRoot, type RootSet } from "@prosodio/config";
 import {
@@ -10,7 +11,14 @@ import {
   probeFile,
   scanRoot,
 } from "@prosodio/corpus";
-import { readdirSync, realpathSync, statSync } from "node:fs";
+import {
+  closeSync,
+  openSync,
+  readdirSync,
+  readSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { rm } from "node:fs/promises";
 import {
   basename,
@@ -23,7 +31,7 @@ import {
 import { config } from "../config.ts";
 import type { BookRun } from "./transcribe-book.ts";
 
-/** An untranscribed book: an audiobook with no transcript yet. */
+/** A library audiobook. */
 export interface Book {
   /** The m4b's basename, without extension. */
   name: string;
@@ -33,6 +41,22 @@ export interface Book {
   sizeBytes: number;
   /** An ebook matches the audiobook (exact or near name). */
   hasEbook: boolean;
+}
+
+/** What a transcript's provenance says of its run; null when unknown. */
+export interface Transcript {
+  /** When the transcript was made (epoch ms): its provenance's date, else
+   * the VTT's modification time. */
+  generatedMs: number | null;
+  /** The audio's duration, in seconds. */
+  audioSec: number | null;
+  /** How long the transcription took, in seconds. */
+  elapsedSec: number | null;
+}
+
+/** A transcribed book: an audiobook with a transcript. */
+export interface TranscribedBook extends Book {
+  transcript: Transcript;
 }
 
 /** Whole-library totals: every m4b, those with an ebook, those with a VTT. */
@@ -53,8 +77,15 @@ export interface Storage {
   work: Usage;
 }
 
+/** The library as loaded: untranscribed books, transcribed books, totals. */
+export interface LoadedLibrary {
+  books: Book[];
+  transcribed: TranscribedBook[];
+  totals: LibraryTotals;
+}
+
 export interface Library {
-  load(): { books: Book[]; totals: LibraryTotals };
+  load(): LoadedLibrary;
   /** The audiobook's duration in seconds, or null when it cannot be read. */
   probeDuration(path: string): Promise<number | null>;
   storage(): Storage;
@@ -97,26 +128,98 @@ export function privateRoot(): RootSet {
 /** The ebook match rule shared with the bookplayer. */
 const hasEbook = (match: MatchClass) => match === "exact" || match === "near";
 
-export function loadLibrary(root: CorpusRoot): {
-  books: Book[];
-  totals: LibraryTotals;
-} {
+/** The library's books, split by transcript. A VTT with no audiobook (a
+ * demo output, a removed book) is left out. */
+export function loadLibrary(root: CorpusRoot): LoadedLibrary {
   const all = scanRoot(root).books;
+  const book = (b: (typeof all)[number]): Book => ({
+    name: b.basename,
+    path: join(root.corporaDir, b.m4bRelPath),
+    mtimeMs: b.fingerprint.mtimeMs,
+    sizeBytes: b.fingerprint.size,
+    hasEbook: hasEbook(b.epubMatch),
+  });
+  const { transcriptionsDir } = root;
   return {
-    books: all
-      .filter((b) => !b.hasVtt)
-      .map((b) => ({
-        name: b.basename,
-        path: join(root.corporaDir, b.m4bRelPath),
-        mtimeMs: b.fingerprint.mtimeMs,
-        sizeBytes: b.fingerprint.size,
-        hasEbook: hasEbook(b.epubMatch),
-      })),
+    books: all.filter((b) => !b.hasVtt).map(book),
+    transcribed: transcriptionsDir
+      ? all
+          .filter((b) => b.hasVtt)
+          .map((b) => ({
+            ...book(b),
+            transcript: readTranscript(
+              join(transcriptionsDir, `${b.basename}.vtt`),
+            ),
+          }))
+      : [],
     totals: {
       m4b: all.length,
       epub: all.filter((b) => hasEbook(b.epubMatch)).length,
       vtt: all.filter((b) => b.hasVtt).length,
     },
+  };
+}
+
+/** Bytes read from the start of a VTT: its header and first provenance
+ * note, never the whole transcript. */
+const VTT_HEAD_BYTES = 16 * 1024;
+
+/** The transcript at `vttPath`, from its first provenance note. Without a
+ * readable one its values are unknown and it is dated by the file. */
+export function readTranscript(vttPath: string): Transcript {
+  let head = "";
+  let mtimeMs: number | null = null;
+  try {
+    const fd = openSync(vttPath, "r");
+    try {
+      mtimeMs = statSync(vttPath).mtimeMs;
+      const buf = Buffer.alloc(VTT_HEAD_BYTES);
+      head = buf.toString("utf8", 0, readSync(fd, buf, 0, buf.length, 0));
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    // Unreadable: every value unknown.
+  }
+  return transcriptOf(firstProvenance(head), mtimeMs);
+}
+
+/** The JSON of the first `NOTE Provenance` before any cue, or null. */
+function firstProvenance(head: string): unknown {
+  const lines = head.split(/\r?\n/);
+  if (!lines[0]?.startsWith("WEBVTT")) return null;
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i]!.includes("-->")) return null;
+    if (lines[i]!.trim() === "NOTE Provenance") {
+      try {
+        return JSON.parse(lines[i + 1] ?? "");
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+/** A transcript's values from its provenance (`generated`, `durationSec`,
+ * `elapsedMs`), each unknown when missing or invalid; an unknown date falls
+ * back to `fallbackMs`. */
+export function transcriptOf(
+  provenance: unknown,
+  fallbackMs: number | null,
+): Transcript {
+  const p = (
+    provenance && typeof provenance === "object" ? provenance : {}
+  ) as Record<string, unknown>;
+  const positive = (x: unknown) =>
+    typeof x === "number" && Number.isFinite(x) && x > 0 ? x : null;
+  const generated =
+    typeof p.generated === "string" ? Date.parse(p.generated) : NaN;
+  const elapsedMs = positive(p.elapsedMs);
+  return {
+    generatedMs: Number.isNaN(generated) ? fallbackMs : generated,
+    audioSec: positive(p.durationSec),
+    elapsedSec: elapsedMs === null ? null : elapsedMs / 1000,
   };
 }
 

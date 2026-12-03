@@ -6,6 +6,7 @@ import {
   formatHm,
   formatHms,
   formatIsoDate,
+  formatIsoMinute,
   formatSize,
   shortenName,
 } from "./format.ts";
@@ -85,6 +86,12 @@ describe("formats", () => {
 
   test("formatIsoDate is the UTC calendar date", () => {
     expect(formatIsoDate(Date.UTC(2024, 2, 1, 23, 59))).toBe("2024-03-01");
+  });
+
+  test("formatIsoMinute is the UTC time to the minute", () => {
+    expect(formatIsoMinute(Date.parse("2026-12-03T02:07:14.949Z"))).toBe(
+      "2026-12-03T02:07Z",
+    );
   });
 
   test("formatCount groups thousands", () => {

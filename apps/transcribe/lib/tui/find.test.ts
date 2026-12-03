@@ -3,12 +3,14 @@ import {
   editSearch,
   endsTyping,
   findBooks,
-  INITIAL_FIND,
+  findTranscribed,
+  INITIAL_FILTER,
+  INITIAL_SORT,
   matchesSearch,
   nextSort,
   SORTS,
 } from "./find.ts";
-import type { Book } from "./library.ts";
+import type { Book, TranscribedBook } from "./library.ts";
 
 const book = (path: string, mtimeMs: number, hasEbook = true): Book => ({
   name: path
@@ -49,20 +51,24 @@ describe("matchesSearch", () => {
 
 describe("findBooks", () => {
   test("ebook required by default, newest first", () => {
-    expect(names(findBooks(BOOKS, INITIAL_FIND))).toEqual([
+    expect(names(findBooks(BOOKS, INITIAL_FILTER, INITIAL_SORT))).toEqual([
       "Alastair Reynolds - Chasm City",
       "Iain M. Banks - Culture 08 - Matter",
     ]);
   });
 
   test("ebook any shows every book", () => {
-    const all = findBooks(BOOKS, { ...INITIAL_FIND, ebookRequired: false });
+    const all = findBooks(
+      BOOKS,
+      { ...INITIAL_FILTER, ebookRequired: false },
+      INITIAL_SORT,
+    );
     expect(all).toHaveLength(3);
   });
 
   test("a search word may match a folder", () => {
-    const find = { ...INITIAL_FIND, ebookRequired: false, search: "culture" };
-    expect(names(findBooks(BOOKS, find))).toEqual([
+    const filter = { ebookRequired: false, search: "culture" };
+    expect(names(findBooks(BOOKS, filter, INITIAL_SORT))).toEqual([
       "Iain M. Banks - Culture 08 - Matter",
       "Zed - Anthology",
     ]);
@@ -74,23 +80,62 @@ describe("findBooks", () => {
     ["a-z", ["Alastair", "Iain", "Zed"]],
     ["z-a", ["Zed", "Iain", "Alastair"]],
   ] as const)("sort %p", (sort, firstWords) => {
-    const found = findBooks(BOOKS, {
-      ...INITIAL_FIND,
-      ebookRequired: false,
+    const found = findBooks(
+      BOOKS,
+      { ...INITIAL_FILTER, ebookRequired: false },
       sort,
-    });
+    );
     expect(found.map((b) => b.name.split(" ")[0])).toEqual([...firstWords]);
   });
 
   test("does not reorder its input", () => {
     const input = [...BOOKS];
-    findBooks(input, { ...INITIAL_FIND, sort: "a-z" });
+    findBooks(input, INITIAL_FILTER, "a-z");
     expect(input).toEqual(BOOKS);
   });
 });
 
+describe("findTranscribed", () => {
+  const transcribed = (
+    b: Book,
+    generatedMs: number | null,
+  ): TranscribedBook => ({
+    ...b,
+    transcript: { generatedMs, audioSec: null, elapsedSec: null },
+  });
+  // Transcript dates differ from the audiobooks' modification times.
+  const TRANSCRIBED = [
+    transcribed(BOOKS[0]!, 30),
+    transcribed(BOOKS[1]!, null),
+    transcribed(BOOKS[2]!, 40),
+  ];
+
+  test("newest transcript first, unknown dates last, ebook required", () => {
+    expect(names(findTranscribed(TRANSCRIBED, INITIAL_FILTER))).toEqual([
+      "Iain M. Banks - Culture 08 - Matter",
+      "Alastair Reynolds - Chasm City",
+    ]);
+    const any = { ...INITIAL_FILTER, ebookRequired: false };
+    expect(names(findTranscribed(TRANSCRIBED, any))).toEqual([
+      "Zed - Anthology",
+      "Iain M. Banks - Culture 08 - Matter",
+      "Alastair Reynolds - Chasm City",
+    ]);
+  });
+
+  test("searches as Untranscribed does, without reordering its input", () => {
+    const input = [...TRANSCRIBED];
+    const filter = { ebookRequired: false, search: "culture" };
+    expect(names(findTranscribed(input, filter))).toEqual([
+      "Zed - Anthology",
+      "Iain M. Banks - Culture 08 - Matter",
+    ]);
+    expect(input).toEqual(TRANSCRIBED);
+  });
+});
+
 test("o cycles newest, oldest, a-z, z-a, then newest again", () => {
-  const seen = [INITIAL_FIND.sort];
+  const seen = [INITIAL_SORT];
   for (let i = 0; i < SORTS.length; i++) seen.push(nextSort(seen.at(-1)!));
   expect(seen).toEqual(["newest", "oldest", "a-z", "z-a", "newest"]);
 });
