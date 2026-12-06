@@ -80,6 +80,11 @@ vtt/alignment.
 
 ## corpus quality
 
+- [ ] recover-chapter-marks — refine the AI-assisted EPUB/VTT workflow for
+      Audiobookshelf chapter marks, possibly as a skill. Use the previous
+      chapter's ending and the next chapter's opening prose to locate optional
+      spoken headings. See
+      [chapter mark recovery](research/chapter-mark-recovery.md).
 - [ ] book-metadata-identity — possibly use canonical metadata as the bookId
       (suffixed with a short sha digest, 5-7 hex). Gate CLEARED 2026-07-19:
       `metadata-canonical-from-tags` closed, tag reliability proven (952/952
