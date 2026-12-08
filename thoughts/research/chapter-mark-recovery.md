@@ -5,6 +5,23 @@ VTT and EPUB alignment to estimate chapter starts, checked them against pauses
 in the M4B, and wrote a copy of Audiobookshelf's `metadata.json`. Spot checks
 against the M4B helped resolve ambiguous boundaries.
 
+## Verify the recording first
+
+Replacing the narration under the same basename can return an old transcription
+cache entry. A fresh top-level VTT provenance note can record the new M4B's
+duration while the segment note and cues still describe the old recording.
+Bookplayer then correctly rebuilds its alignment from those old cues.
+
+- Compare the VTT segment provenance and final cue with the intended M4B.
+  Compare the served alignment's provenance and final cue with the published VTT
+  before applying chapter marks. When the segment's origin is unclear,
+  regenerate it from the intended M4B with the transcription cache bypassed.
+- If regenerating through the TUI, move the stale published VTT aside and reopen
+  the TUI so the book appears as untranscribed. Make sure the old transcription
+  cache entries are out of the way. The transcription CLI can bypass both the
+  WAV and VTT caches with `--no-cache`. Bookplayer will rebuild its alignment
+  when the published VTT changes.
+
 ## Map the chapter starts
 
 - Read the EPUB table of contents (NCX or EPUB 3 navigation document). Resolve
@@ -31,12 +48,20 @@ against the M4B helped resolve ambiguous boundaries.
   aligned word near the heading. Chapter navigation unlinks the ebook from the
   audio. Clicking the word seeks and relinks it.
 
+The two ElevenReader replacements had a distinct pause of just over two seconds
+at each numbered chapter transition after Chapter 1. An alignment match on
+either side let us distinguish these chapter transitions from pauses within a
+chapter. Short M4B clips on both sides confirmed the spoken text, including the
+transition from a narrated frontmatter excerpt into Chapter 1. The marks used
+about 150 ms of lead-in before speech resumed. The pause length and lead-in are
+observations from these recordings.
+
 ## Convert VTT time to M4B playback time
 
 Compare the VTT segment's WAV duration in its provenance with the M4B audio
-stream duration. In the repair, some AAC packets advanced the M4B clock by more
-than their decoded samples advanced the WAV clock. The offset accumulated
-throughout the book. Measure it at each boundary.
+stream duration. In the earlier repair, some AAC packets advanced the M4B clock
+by more than their decoded samples advanced the WAV clock. The offset
+accumulated throughout the book. Measure it at each boundary.
 
 ```bash
 ffprobe -v error -select_streams a:0 -show_entries packet=pts,duration -of csv=p=0 "$m4b"
@@ -54,8 +79,9 @@ beginning, middle, and end.
 
 ## Write and validate the copy
 
-- Use `Frontmatter` at zero when the recording starts with credits before
-  Chapter 1. Put the Chapter 1 mark at the spoken heading.
+- Use `Frontmatter` at zero when the recording starts with credits or an excerpt
+  before Chapter 1. Put the Chapter 1 mark before the heading if spoken, or
+  before its opening prose.
 - Replace the `chapters` array in a separate copy. Each entry has `id`, `title`,
   `start`, and `end`. Start IDs at zero and increment by one. Times are in
   seconds. Set each end to the next start and the final end to the M4B audio
@@ -66,6 +92,18 @@ beginning, middle, and end.
 
 Keep book-specific inputs and generated copies in gitignored `data/`. Temporary
 copies can be removed after the installed chapter arrays have been verified.
+
+## Consolidation candidate
+
+- Start with the intended M4B, EPUB and Audiobookshelf `metadata.json`. Bind the
+  transcription cache and VTT provenance to a source fingerprint, then verify
+  the VTT and alignment belong to that recording or regenerate them.
+- Generate a chapter list and a review view from the same boundary evidence.
+  Show both matched passages, the pause, and the proposed mark. Use brief audio
+  checks where the evidence is ambiguous.
+- Apply the reviewed list to the JSON and embed the same list in the M4B. Probe
+  the output chapter table and tags, and compare the timestamps at the
+  container's precision before promoting the pair.
 
 ## What to tune on the next book
 
