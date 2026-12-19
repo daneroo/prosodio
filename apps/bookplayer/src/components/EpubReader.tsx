@@ -460,6 +460,23 @@ function fontRule(themeClass: string): Record<string, Record<string, string>> {
   };
 }
 
+/** The light/dark color rule, same reasoning as `fontRule`: the body color
+ * alone loses to any book rule on the element itself (e.g. Keynes' General
+ * Theory sets `color: black` on its paragraph classes, unreadable on dark).
+ * Every non-link element inherits instead, so the body color flows down and
+ * link descendants take the link color. Backgrounds go transparent with it,
+ * or a book's light boxes (#eee asides, white table cells: 187 of 664 corpus
+ * books) would hold light text on dark. Readium CSS's pattern:
+ * https://github.com/readium/readium-css/blob/develop/css/src/modules/user-settings-submodules/ReadiumCSS-customColors_pref.css
+ * Word/search highlights are SVG overlays outside the content document, so
+ * this can't reach them. */
+function colorRule(themeClass: string): Record<string, Record<string, string>> {
+  return {
+    [`body.${themeClass} *:not(a)`]: { color: "inherit !important" },
+    [`body.${themeClass} *`]: { "background-color": "transparent !important" },
+  };
+}
+
 // Toolbar display label per face (plan T2): the user is on an iPad with no
 // tooltip, so the toolbar button must show the current pick as visible text.
 export const FONT_LABELS: Record<FontName, string> = {
@@ -1047,6 +1064,7 @@ export function EpubReader({
             "body.light a, body.light a:link, body.light a:visited": {
               color: "#0e7490 !important",
             },
+            ...colorRule("light"),
             ...fontRule("light"),
           },
           dark: {
@@ -1057,6 +1075,7 @@ export function EpubReader({
             "body.dark a, body.dark a:link, body.dark a:visited": {
               color: "#22d3ee !important",
             },
+            ...colorRule("dark"),
             ...fontRule("dark"),
           },
         });
