@@ -17,7 +17,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type {
-  FollowStatus,
+  FollowReport,
   StatusIconName,
   StatusTone,
 } from "#/lib/follow-status";
@@ -42,7 +42,7 @@ const TONES: Record<StatusTone, string> = {
   error: "text-error",
 };
 
-export function FollowIcons({ status }: { status: FollowStatus }) {
+export function FollowIcons({ status }: { status: FollowReport }) {
   return (
     <KeyLink needed={status.needsKey}>
       <span className="flex items-center gap-1">
@@ -62,7 +62,7 @@ export function FollowIcons({ status }: { status: FollowStatus }) {
   );
 }
 
-export function FollowMessage({ status }: { status: FollowStatus }) {
+export function FollowMessage({ status }: { status: FollowReport }) {
   if (!status.message) return null;
   const { text, tone } = status.message;
   return (

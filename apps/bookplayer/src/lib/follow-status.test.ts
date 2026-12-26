@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
 import { followStatus, formatTickAge } from "./follow-status.ts";
-import type { FollowStatus as SessionStatus } from "./follow-session.ts";
+import type { FollowStatus } from "./follow-session.ts";
 import type { FollowResolution } from "./identity-map.ts";
 
 const RUNNING = { audioPosition: 100, frozen: false, tickAgeMs: 5000 };
 const FROZEN = { audioPosition: 100, frozen: true, tickAgeMs: 20_000 };
 
-const session = (status: SessionStatus, result?: FollowResolution) => ({
+const session = (status: FollowStatus, result?: FollowResolution) => ({
   status,
   resolution: result ? { itemId: "A", result } : null,
 });
@@ -34,6 +34,15 @@ describe("follow status with an audio position", () => {
   ] as const)("%s", (_, status, reading, expected) => {
     expect(icons(session(status), reading)).toEqual([...expected]);
     expect(followStatus(session(status), reading).message).toBeNull();
+  });
+
+  test("a rejected key shows its icon beside the times", () => {
+    const status = followStatus(session("rejected"), RUNNING);
+    expect(status.icons.map(({ name, tone }) => [name, tone])).toEqual([
+      ["disconnected", "error"],
+      ["playing", "quiet"],
+    ]);
+    expect(status).toMatchObject({ message: null, needsKey: true });
   });
 });
 

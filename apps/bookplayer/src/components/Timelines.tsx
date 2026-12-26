@@ -4,28 +4,35 @@
  * they are given allows, whatever the device; otherwise one, and a tap
  * switches to the other.
  */
-import { useState } from "react";
-
 import { formatCompactDuration } from "#/lib/browse";
+import { createStore, useStore } from "#/lib/store";
 import type { PlaybackTimes, Timeline } from "#/lib/playback-times";
 
+/** Which one shows where there is room for one. Outside the component, so it
+ *  survives a book switch and a message taking the timelines' place. */
+const narrowChoice = createStore<"chapter" | "book">("chapter");
+
 export function Timelines({ times }: { times: PlaybackTimes }) {
-  const [narrowShows, setNarrowShows] = useState<"chapter" | "book">("chapter");
+  const narrowShows = useStore(narrowChoice);
   const { chapter, book } = times;
   const showsChapter = chapter !== null && narrowShows === "chapter";
   const other = showsChapter ? "book" : "chapter";
   return (
     <div className="@container">
       <div className="hidden grid-cols-[auto_1fr_auto] gap-x-3 @xs:grid">
-        {chapter && <WideTimeline label="Chapter" timeline={chapter} />}
+        {chapter && <WideTimeline label="Audio chapter" timeline={chapter} />}
         <WideTimeline label="Book" timeline={book} />
       </div>
       <button
         type="button"
-        onClick={() => setNarrowShows(other)}
+        onClick={() => narrowChoice.set(other)}
         disabled={chapter === null}
         className="block w-full touch-manipulation py-2 outline-none focus-visible:ring-2 focus-visible:ring-focus @xs:hidden"
-        title={chapter ? `Show the ${other}'s times` : undefined}
+        title={
+          chapter
+            ? `Show the ${other === "book" ? "book" : "audio chapter"}'s times`
+            : undefined
+        }
       >
         <NarrowTimeline timeline={showsChapter ? chapter : book} />
       </button>

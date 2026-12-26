@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { playbackTimes } from "./playback-times.ts";
+import { START, applyTick, readClock } from "./remote-clock.ts";
 import type { PlaybackTimesInput, Timeline } from "./playback-times.ts";
 
 const UNKNOWN: Timeline = { position: null, left: null, progress: null };
@@ -21,8 +22,6 @@ describe("listening time", () => {
   test.each([
     ["1×", 1, 300, 700],
     ["1.25×", 1.25, 240, 560],
-    ["1.24×, rounded to 1.25", 1.24, 240, 560],
-    ["1.26×, rounded to 1.25", 1.26, 240, 560],
     ["0.5×", 0.5, 600, 1400],
     ["2×", 2, 150, 350],
   ])("the book at %s", (_, rate, position, left) => {
@@ -91,4 +90,38 @@ describe("unknown", () => {
       });
     },
   );
+});
+
+test("jittery ticks at a steady rate: the times count down smoothly", () => {
+  const duration = 6 * 3600;
+  // 1.3×, a tick every 15 s, received up to 0.25 s late.
+  const ticks = [0, 0.25, 0.05, 0.2, 0, 0.25, 0.1, 0, 0.25, 0].map(
+    (late, i) => ({
+      itemId: "A",
+      audioPosition: 600 + i * 15 * 1.3,
+      duration,
+      receivedAt: (i * 15 + late) * 1000,
+    }),
+  );
+  let clock = START;
+  const left: Array<number> = [];
+  for (let now = 0; now <= 140_000; now += 1000) {
+    while (ticks[0] && ticks[0].receivedAt <= now) {
+      clock = applyTick(clock, ticks[0]).clock;
+      ticks.shift();
+    }
+    const { book } = playbackTimes({
+      audioPosition: readClock(clock, now)?.audioPosition ?? null,
+      duration,
+      rate: clock.rate,
+      audioChapters: null,
+    });
+    // The second tick is the first to give a rate.
+    if (now > 16_000) left.push(book.left ?? NaN);
+  }
+
+  // Each second takes one second off, give or take the delay of a tick.
+  const steps = left.slice(1).map((now, i) => (left[i] ?? NaN) - now);
+  expect(Math.min(...steps)).toBeGreaterThan(0.7);
+  expect(Math.max(...steps)).toBeLessThan(1.3);
 });

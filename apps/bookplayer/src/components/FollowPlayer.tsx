@@ -100,14 +100,12 @@ function FollowView({
                 <>
                   {/* As wide as its longest text, so nothing beside it moves. */}
                   <span
-                    className="w-[3ch] text-right"
+                    className="w-[4ch] text-right"
                     title="Since the last tick"
                   >
                     {formatTickAge(reading.tickAgeMs)}
                   </span>
-                  <span title="Rate">
-                    {session.listeningRate.shown.toFixed(2)}×
-                  </span>
+                  <span title="Rate">{session.clock.rate.toFixed(2)}×</span>
                 </>
               )}
             </>
@@ -117,9 +115,8 @@ function FollowView({
             <Timelines
               times={playbackTimes({
                 audioPosition: reading.audioPosition,
-                duration:
-                  book.durationSec ?? session.followed?.tick.duration ?? null,
-                rate: session.listeningRate.shown,
+                duration: book.durationSec,
+                rate: session.clock.rate,
                 // Not read from the audiobook yet (#110): dashes.
                 audioChapters: null,
               })}

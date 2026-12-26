@@ -15,11 +15,12 @@ audio position to.\
 _Avoid_: reading position, book position, location
 
 **Rate**: Audio seconds per real (wall-clock) second; the listener's playback
-speed.\
+speed. A setting with steps of 0.05; in follow mode the remote clock measures it
+from ticks and snaps it to the nearest step.\
 _Avoid_: speed multiplier, pace
 
-**Listening time**: Real time spent listening: audio seconds divided by the rate
-rounded to 0.05. The bottom bar shows positions and time left in it.\
+**Listening time**: Real time spent listening: audio seconds divided by the
+rate. The bottom bar shows positions and time left in it.\
 _Avoid_: real time left, adjusted time
 
 **Link**: The state in which the ebook panel keeps the ebook position on the
@@ -138,7 +139,8 @@ playing and its audio position, stamped with when it was received.\
 _Avoid_: heartbeat, progress update, sync
 
 **Remote clock**: In follow mode, the estimate of the other client's current
-audio position, interpolated from the last tick at the observed rate.\
+audio position, interpolated from the last tick at the rate measured from
+ticks.\
 _Avoid_: remote player, interpolator
 
 **Freeze**: An inferred pause: the remote clock holds still because an expected
@@ -155,7 +157,7 @@ _Avoid_: delay, latency, lag
 where you are, then actions on the right, the settings icon last.
 
 **Settings panel**: The one place for settings: a narrow column that opens
-beside the settings icon, on every page. In the player the bottom bar has the
+beside the settings icon, on every page. In follow mode the bottom bar has the
 icon too. Its groups are App (rescan, lab, performance meter, forget the
 audiobookshelf key), Ebook (theme, font, trail persistence) and, in follow mode,
 Audio (offset, stop following).\

@@ -1,8 +1,7 @@
 /**
- * The bottom bar of the player, the same in both player modes: what plays and
- * at what rate at the left, the timelines (or a message in their place) in the
- * middle, and the settings icon last. It is given all three and doesn't know
- * the mode.
+ * The bottom bar of the player: what plays and at what rate at the left, the
+ * timelines (or a message in their place) in the middle, and the settings icon
+ * last. It is given all three and doesn't know the player mode.
  *
  * Its height is fixed: a message giving way to two timelines must not resize
  * the ebook above it, which would lay out its pages again.

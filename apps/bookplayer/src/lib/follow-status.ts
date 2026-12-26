@@ -5,6 +5,7 @@
  * something is wrong; a freeze is a pause, and a late tick freezes the clock
  * for a moment too, so it is quiet.
  */
+import { FREEZE_AFTER_MS } from "#/lib/remote-clock";
 import type { FollowState } from "#/lib/follow-session";
 import type { ClockReading } from "#/lib/remote-clock";
 
@@ -25,7 +26,7 @@ export interface StatusIcon {
   tone: StatusTone;
 }
 
-export interface FollowStatus {
+export interface FollowReport {
   icons: Array<StatusIcon>;
   /** null while the times show. */
   message: { text: string; tone: StatusTone } | null;
@@ -38,7 +39,7 @@ export interface FollowStatus {
 export function followStatus(
   session: Pick<FollowState, "status" | "resolution"> | null,
   reading: ClockReading | null,
-): FollowStatus {
+): FollowReport {
   const connection = connectionIcon(session);
   const needsKey =
     session?.status === "no-key" || session?.status === "rejected";
@@ -92,7 +93,11 @@ function clockIcon(
 ): StatusIcon {
   if (reading) {
     return reading.frozen
-      ? { name: "frozen", label: "Frozen: no tick for 15 s", tone: "quiet" }
+      ? {
+          name: "frozen",
+          label: `Frozen: no tick for ${FREEZE_AFTER_MS / 1000} s`,
+          tone: "quiet",
+        }
       : { name: "playing", label: "Playing", tone: "quiet" };
   }
   // audiobookshelf moved to an item that won't open a book here.
@@ -114,7 +119,8 @@ function clockIcon(
   return { name: "waiting", label: "Waiting for playback", tone: "quiet" };
 }
 
-/** At most three characters, so that the bar doesn't shift: 9s, 75s, 12m, 3h. */
+/** At most three characters for four days, so that the bar doesn't shift: 9s,
+ *  75s, 12m, 3h. */
 export function formatTickAge(ms: number): string {
   const sec = Math.round(ms / 1000);
   if (sec < 100) return `${sec}s`;

@@ -55,7 +55,9 @@ export function SettingsPanel({
         ref={iconRef}
         type="button"
         onClick={open}
-        className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
+        // In the bottom bar it is as tall as the bar, so the panel, which
+        // opens a gap away from it, leaves the bar in view.
+        className={`${opens === "up" ? "self-stretch" : ""} p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
           corner ? "text-primary" : "text-quiet"
         }`}
         aria-label="Settings"

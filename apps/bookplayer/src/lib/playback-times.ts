@@ -1,9 +1,8 @@
 /**
  * Playback times: how far into the audio chapter and the book the listener is,
  * and what is left of each, in listening time (audio seconds divided by the
- * rate rounded to 0.05). Pure, and the same for both player modes.
+ * rate). Pure, and the same for both player modes.
  */
-import { roundRate } from "#/lib/listening-rate";
 
 /** An audio chapter runs to the start of the next one, the last to the end of
  *  the audiobook. */
@@ -50,21 +49,20 @@ export function playbackTimes({
     audioPosition === null
       ? null
       : Math.min(Math.max(audioPosition, 0), end ?? Infinity);
-  const listeningRate = roundRate(rate);
   return {
-    chapter: chapterTimeline(at, end, listeningRate, audioChapters),
-    book: timeline(at, 0, end, listeningRate),
+    chapter: chapterTimeline(at, end, rate, audioChapters),
+    book: timeline(at, 0, end, rate),
   };
 }
 
 function chapterTimeline(
   at: number | null,
   bookEnd: number | null,
-  listeningRate: number,
+  rate: number,
   chapters: ReadonlyArray<AudioChapterStart> | null,
 ): Timeline | null {
   if (chapters === null) return UNKNOWN;
-  // One chapter is the whole book over again.
+  // A single audio chapter is the whole book over again.
   if (chapters.length < 2) return null;
   if (at === null) return UNKNOWN;
   // What precedes the first chapter mark counts as a chapter of its own.
@@ -73,7 +71,7 @@ function chapterTimeline(
     at,
     chapters[index]?.startSec ?? 0,
     chapters[index + 1]?.startSec ?? bookEnd,
-    listeningRate,
+    rate,
   );
 }
 
@@ -81,14 +79,14 @@ function timeline(
   at: number | null,
   start: number,
   end: number | null,
-  listeningRate: number,
+  rate: number,
 ): Timeline {
   if (at === null) return UNKNOWN;
-  const position = (at - start) / listeningRate;
+  const position = (at - start) / rate;
   if (end === null) return { ...UNKNOWN, position };
   return {
     position,
-    left: (end - at) / listeningRate,
+    left: (end - at) / rate,
     progress: end > start ? (at - start) / (end - start) : 1,
   };
 }

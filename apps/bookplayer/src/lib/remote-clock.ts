@@ -2,8 +2,10 @@
  * Remote clock: estimates audiobookshelf's audio position between ticks.
  * Pure — no React, no timers; the caller supplies the time.
  *
- * - The rate starts at 1 and is derived from consecutive ticks.
- * - A derived rate outside 0.5–3.0× is a jump (skip): adopt the position,
+ * - The rate starts at 1 and is derived from consecutive ticks, then snapped
+ *   to the nearest 0.05: it is a setting in audiobookshelf with those steps,
+ *   and ticks measure it with some network delay in between.
+ * - A snapped rate outside 0.5–3.0× is a jump (skip): adopt the position,
  *   keep the rate.
  * - A gap over 30 s spans a pause: adopt the position, keep the rate. Not
  *   the 15 s freeze threshold: mobile ticks arrive every 15 s ± jitter.
@@ -19,12 +21,16 @@ export const FREEZE_AFTER_MS = 15_000;
 /** Longer than any cadence while playing (web 10 s, mobile 15 s ± jitter). */
 const PAUSE_GAP_MS = 30_000;
 
-/** Plausible playback rates; a derived rate outside this is a jump. */
+/** Rate steps per 1×: whole numbers divide exactly, 0.05 doesn't. */
+const RATE_STEPS = 20;
+
+/** Plausible playback rates; a snapped rate outside this is a jump. */
 const MIN_RATE = 0.5;
 const MAX_RATE = 3;
 
 export interface RemoteClock {
   last: Tick | null;
+  /** A multiple of 0.05. */
   rate: number;
 }
 
@@ -53,8 +59,9 @@ export function applyTick(
   const realSec = (tick.receivedAt - prev.receivedAt) / 1000;
   const derived = (tick.audioPosition - prev.audioPosition) / realSec;
   if (realSec * 1000 > PAUSE_GAP_MS) return adopt("after-gap");
-  if (!(derived >= MIN_RATE && derived <= MAX_RATE)) return adopt("jump");
-  return adopt("steady", derived);
+  const rate = Math.round(derived * RATE_STEPS) / RATE_STEPS;
+  if (!(rate >= MIN_RATE && rate <= MAX_RATE)) return adopt("jump");
+  return adopt("steady", rate);
 }
 
 /** null before the first tick. */
