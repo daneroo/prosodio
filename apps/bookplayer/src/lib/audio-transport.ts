@@ -22,9 +22,11 @@ export function useAudioTransport(bookId: string) {
     const audio = ref.current;
     if (!audio) return;
 
-    const savePos = (time: number) => {
+    const savePos = () => {
+      // Until the audio has loaded, its time is not where the book was left.
+      if (audio.readyState < HTMLMediaElement.HAVE_METADATA) return;
       try {
-        localStorage.setItem(audioPosKey(bookId), String(time));
+        localStorage.setItem(audioPosKey(bookId), String(audio.currentTime));
       } catch {
         /* persistence is best-effort */
       }
@@ -34,7 +36,7 @@ export function useAudioTransport(bookId: string) {
       setCurrentTime(audio.currentTime);
       const now = Date.now();
       if (now - lastSaveRef.current > 2000) {
-        savePos(audio.currentTime);
+        savePos();
         lastSaveRef.current = now;
       }
     };
@@ -54,7 +56,7 @@ export function useAudioTransport(bookId: string) {
     const onPlay = () => setPlaying(true);
     const onPause = () => {
       setPlaying(false);
-      savePos(audio.currentTime);
+      savePos();
     };
     const onError = () =>
       setError("file missing or unsupported — the reader still works");
@@ -79,7 +81,7 @@ export function useAudioTransport(bookId: string) {
     if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) onLoadedMetadata();
     if (audio.error) onError();
     return () => {
-      if (audio.currentTime > 0) savePos(audio.currentTime);
+      if (audio.currentTime > 0) savePos();
       audio.removeEventListener("timeupdate", onTimeUpdate);
       audio.removeEventListener("loadedmetadata", onLoadedMetadata);
       audio.removeEventListener("play", onPlay);
@@ -92,8 +94,11 @@ export function useAudioTransport(bookId: string) {
   const togglePlay = useCallback(() => {
     const audio = ref.current;
     if (!audio) return;
-    if (audio.paused) void audio.play();
-    else audio.pause();
+    if (audio.paused) {
+      audio.play().catch(() => {
+        /* missing audio is reported by its error event */
+      });
+    } else audio.pause();
   }, []);
 
   const seek = useCallback((sec: number) => {
