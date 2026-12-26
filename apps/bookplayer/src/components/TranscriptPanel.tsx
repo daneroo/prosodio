@@ -424,9 +424,7 @@ function CuesViewRow({
       <span className="mr-1.5 text-[10px] tabular-nums text-faint">
         {formatDuration(cue.startSec)}
       </span>
-      <span className={isActive ? "text-cue-active-text" : "text-quiet"}>
-        {cue.text}
-      </span>
+      <span className="text-quiet">{cue.text}</span>
     </>
   );
   if (!onClick) {
@@ -501,9 +499,7 @@ function CueRow({
         const colour = isActiveToken
           ? "rounded-sm bg-word-highlight text-content"
           : matched
-            ? isActive
-              ? "text-cue-active-text"
-              : "text-quiet"
+            ? "text-quiet"
             : "text-word-unmatched";
         if (!onWordClick) {
           return (

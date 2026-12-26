@@ -58,7 +58,6 @@
   );
   /* Transcript panel. */
   --color-cue-active: var(--color-primary-tint);
-  --color-cue-active-text: var(--color-primary);
   --color-word-unmatched: var(--color-error);
   --color-gap-note: var(--color-faint);
 }
