@@ -34,7 +34,6 @@ import type {
   TranscriptView,
 } from "#/lib/player-rules";
 import { tokenInfoAt } from "#/lib/token-info";
-import { firstMatchedToken } from "#/lib/transcript-rows";
 import { seekTargetForBookPoint, usePlayerSync } from "#/lib/player-sync";
 import type { ActiveTokenInfo } from "#/lib/player-sync";
 import { NO_CHAPTER_SNAPSHOT } from "#/lib/ebook-chapters";
@@ -441,24 +440,17 @@ export function PlayerView({
 
   // Transcript panel gestures: the rules decide, this carries out.
   const onCueClick = useCallback(
-    (cueIndex: number) => {
-      const prepared = sync.prepared;
-      if (!prepared) return;
-      const seq = firstMatchedToken(prepared, cueIndex);
+    (startSec: number) =>
       carryOut(
         resolveGesture({
           gesture: "row-click",
           mode,
-          view: "alignment",
-          wordMatched: seq !== null,
+          view: viewSelection.view,
+          wordMatched: false,
         }),
-        {
-          seekSec: prepared.artifact.vtt.cues.startSec[cueIndex] ?? 0,
-          token: seq === null ? null : tokenInfo(seq),
-        },
-      );
-    },
-    [sync.prepared, mode, carryOut, tokenInfo],
+        { seekSec: startSec },
+      ),
+    [mode, viewSelection.view, carryOut],
   );
   const onWordClick = useCallback(
     (seq: number) => {
@@ -476,20 +468,6 @@ export function PlayerView({
       );
     },
     [sync.prepared, mode, carryOut, tokenInfo],
-  );
-
-  const onCuesRowClick = useCallback(
-    (startSec: number) =>
-      carryOut(
-        resolveGesture({
-          gesture: "row-click",
-          mode,
-          view: "cues",
-          wordMatched: false,
-        }),
-        { seekSec: startSec },
-      ),
-    [mode, carryOut],
   );
 
   // Reverse-sync gesture (plan S4): double-click a word in the reader ->
@@ -626,7 +604,6 @@ export function PlayerView({
       canSeek={onSeek !== undefined}
       onCueClick={onCueClick}
       onWordClick={onWordClick}
-      onCuesRowClick={onCuesRowClick}
       locateFailure={locateFailure}
     />
   );

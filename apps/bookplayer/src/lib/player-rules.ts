@@ -93,8 +93,7 @@ export interface GestureInput {
   gesture: Gesture;
   mode: PlayerMode;
   view: TranscriptView;
-  /** Row click: the cue has a matched word. Word click: the word is matched.
-   *  Ignored by the other gestures. */
+  /** Word click: the word is matched. Ignored by the other gestures. */
   wordMatched: boolean;
 }
 

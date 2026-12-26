@@ -1,16 +1,13 @@
 /**
  * Transcript panel: lists the cues beside the ebook panel and follows the
- * audio position, in one of two views. The alignment view annotates each cue
- * with how its words matched the ebook (matched/unmatched words, gap notes,
- * show-in-ebook; plan thoughts/plans/bookplayer-align-refine-model.md, T4.2);
- * the cues view lists the cues as the VTT has them. Both share one row shape
- * (time column + cue text). Which view shows, and what a click does, are the
- * player rules' business (lib/player-rules.ts, carried out by PlayerView);
- * this component only builds rows and renders. A pure subscriber (plan
- * thoughts/plans/player-sync-core.md, S2): PlayerView's usePlayerSync hook owns
- * the artifact fetch/prepare and the active-token/cue derivation.
+ * audio position. Its two views are the same rows (lib/transcript-rows.ts);
+ * the alignment view adds how each cue's words matched the ebook, the cues
+ * view has the cues as the VTT has them. Which view shows, and what a click
+ * does, are the player rules' business (lib/player-rules.ts, carried out by
+ * PlayerView). A pure subscriber: PlayerView's usePlayerSync hook owns the
+ * artifact fetch/prepare and the active-token/cue derivation.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -26,12 +23,11 @@ import { useTranscriptLoad } from "#/lib/transcript-load";
 import {
   anchorCueIndex,
   anchorRowIndex,
-  buildAlignmentRows,
-  buildCueSegments,
-  buildCuesRows,
+  buildRows,
   cuesFromArtifact,
+  rowParts,
 } from "#/lib/transcript-rows";
-import type { AlignmentRow, Cue } from "#/lib/transcript-rows";
+import type { Cue, TranscriptRow } from "#/lib/transcript-rows";
 import type { LocateResult } from "#/components/EpubReader";
 
 type LocateFailure = Extract<LocateResult, { ok: false }>;
@@ -50,14 +46,11 @@ interface TranscriptPanelProps {
   audioPosition: number | null;
   activeTokenSeq: number;
   activeCueIndex: number;
-  /** Whether clicks can move the audio (local mode); only affects the word
-   * tooltip. What a click does is decided by the player rules. */
+  /** Whether clicks can move the audio (local mode). What a click does is
+   * decided by the player rules. */
   canSeek: boolean;
-  /** Alignment view: a cue row was clicked. */
-  onCueClick: (cueIndex: number) => void;
+  onCueClick: (startSec: number) => void;
   onWordClick: (tokenSeq: number) => void;
-  /** Cues view: a cue row was clicked. */
-  onCuesRowClick: (startSec: number) => void;
   /** Last failed EPUB link/show-in-book attempt; rendered as a status hint. */
   locateFailure?: LocateFailure | null;
 }
@@ -75,7 +68,6 @@ export function TranscriptPanel({
   canSeek,
   onCueClick,
   onWordClick,
-  onCuesRowClick,
   locateFailure,
 }: TranscriptPanelProps) {
   // The artifact's cues when ready; otherwise the cues view loads its own.
@@ -83,7 +75,9 @@ export function TranscriptPanel({
     () => (prepared ? cuesFromArtifact(prepared) : null),
     [prepared],
   );
-  const alignmentShown = view === "alignment" && prepared !== null;
+  const aligned = view === "alignment" ? prepared : null;
+  const shownView = aligned ? "alignment" : "cues";
+  const listProps = { audioPosition, canSeek, onCueClick };
 
   return (
     <div
@@ -91,37 +85,32 @@ export function TranscriptPanel({
       data-testid="transcript-panel"
     >
       <Header
-        view={alignmentShown ? "alignment" : "cues"}
+        view={shownView}
         showToggle={showToggle}
         onToggleView={onToggleView}
-        prepared={alignmentShown ? prepared : null}
+        prepared={aligned}
         locateFailure={locateFailure}
       />
-      {alignmentShown && artifactCues ? (
-        <AlignmentView
-          prepared={prepared}
+      {artifactCues ? (
+        // A view switch mounts a fresh list, centered on the active cue.
+        <CueList
+          key={shownView}
+          {...listProps}
           cues={artifactCues}
-          audioPosition={audioPosition}
-          activeTokenSeq={activeTokenSeq}
-          activeCueIndex={alignedCueIndex}
-          canSeek={canSeek}
-          onCueClick={onCueClick}
-          onWordClick={onWordClick}
-        />
-      ) : artifactCues ? (
-        <CuesView
-          cues={artifactCues}
-          audioPosition={audioPosition}
-          canSeek={canSeek}
-          onCuesRowClick={onCuesRowClick}
+          alignment={
+            aligned && {
+              prepared: aligned,
+              activeTokenSeq,
+              activeCueIndex: alignedCueIndex,
+              onWordClick,
+            }
+          }
         />
       ) : (
-        <LoadedCuesView
+        <LoadedCueList
+          {...listProps}
           bookId={bookId}
           alignmentStatus={status}
-          audioPosition={audioPosition}
-          canSeek={canSeek}
-          onCuesRowClick={onCuesRowClick}
         />
       )}
     </div>
@@ -186,32 +175,34 @@ function Header({
   );
 }
 
+interface CueListProps {
+  cues: Array<Cue>;
+  /** What the alignment view adds; null: the cues view. */
+  alignment: {
+    prepared: PreparedAlignment;
+    activeTokenSeq: number;
+    activeCueIndex: number;
+    onWordClick: (tokenSeq: number) => void;
+  } | null;
+  audioPosition: number | null;
+  canSeek: boolean;
+  onCueClick: (startSec: number) => void;
+}
+
 /** Cues view for a book whose alignment isn't ready: loads the transcript
  * itself (server function), so it works with no EPUB and while the alignment
  * is computing. */
-function LoadedCuesView({
+function LoadedCueList({
   bookId,
   alignmentStatus,
-  audioPosition,
-  canSeek,
-  onCuesRowClick,
-}: {
+  ...listProps
+}: Omit<CueListProps, "cues" | "alignment"> & {
   bookId: string;
   alignmentStatus: PlayerSync["status"];
-  audioPosition: number | null;
-  canSeek: boolean;
-  onCuesRowClick: (startSec: number) => void;
 }) {
   const state = useTranscriptLoad(bookId);
   if (state.status === "ready") {
-    return (
-      <CuesView
-        cues={state.cues}
-        audioPosition={audioPosition}
-        canSeek={canSeek}
-        onCuesRowClick={onCuesRowClick}
-      />
-    );
+    return <CueList {...listProps} cues={state.cues} alignment={null} />;
   }
   const message =
     state.status === "loading"
@@ -243,81 +234,30 @@ function Message({ children, pulse }: { children: ReactNode; pulse: boolean }) {
   );
 }
 
-function CuesView({
+function CueList({
   cues,
+  alignment,
   audioPosition,
   canSeek,
-  onCuesRowClick,
-}: {
-  cues: Array<Cue>;
-  audioPosition: number | null;
-  canSeek: boolean;
-  onCuesRowClick: (startSec: number) => void;
-}) {
-  const rows = useMemo(() => buildCuesRows(cues), [cues]);
-  // Rows are interactive only when the player rules give a cues view click
-  // something to do (follow mode: nothing).
+  onCueClick,
+}: CueListProps) {
+  const prepared = alignment?.prepared ?? null;
+  const rows = useMemo(() => buildRows(cues, prepared), [cues, prepared]);
+  // Interactive only when the player rules give a click something to do
+  // (follow mode: nothing). They treat rows and words alike in this.
   const clickable = !resolveGesture({
     gesture: "row-click",
     mode: playerModeFor(canSeek),
-    view: "cues",
+    view: alignment ? "alignment" : "cues",
     wordMatched: false,
   }).every((effect) => effect.kind === "nothing");
+  const alignedCue = alignment?.activeCueIndex;
   const activeCue = useMemo(
-    () => (audioPosition === null ? -1 : activeCueIndex(cues, audioPosition)),
-    [cues, audioPosition],
+    () =>
+      alignedCue ??
+      (audioPosition === null ? -1 : activeCueIndex(cues, audioPosition)),
+    [alignedCue, cues, audioPosition],
   );
-  // Cue rows are one per cue, so the anchor cue index is its row index.
-  const anchorCue = useMemo(
-    () => anchorCueIndex(cues, activeCue, audioPosition),
-    [cues, audioPosition, activeCue],
-  );
-  return (
-    <VirtualRows
-      rows={rows}
-      anchorRow={anchorCue}
-      renderRow={(row) =>
-        row.kind === "cue" ? (
-          <CuesViewRow
-            cue={cues[row.cueIndex]}
-            isActive={row.cueIndex === activeCue}
-            title={canSeek ? "Play from this cue" : undefined}
-            onClick={clickable ? onCuesRowClick : undefined}
-          />
-        ) : null
-      }
-    />
-  );
-}
-
-function AlignmentView({
-  prepared,
-  cues,
-  audioPosition,
-  activeTokenSeq,
-  activeCueIndex: activeCue,
-  canSeek,
-  onCueClick,
-  onWordClick,
-}: {
-  prepared: PreparedAlignment;
-  cues: Array<Cue>;
-  audioPosition: number | null;
-  activeTokenSeq: number;
-  activeCueIndex: number;
-  canSeek: boolean;
-  onCueClick: (cueIndex: number) => void;
-  onWordClick: (tokenSeq: number) => void;
-}) {
-  const rows = useMemo(() => buildAlignmentRows(prepared), [prepared]);
-  // Rows and words are interactive only when the player rules give a click
-  // something to do (follow mode: nothing).
-  const clickable = !resolveGesture({
-    gesture: "word-click",
-    mode: playerModeFor(canSeek),
-    view: "alignment",
-    wordMatched: true,
-  }).every((effect) => effect.kind === "nothing");
   const anchorRow = useMemo(
     () => anchorRowIndex(rows, anchorCueIndex(cues, activeCue, audioPosition)),
     [rows, cues, activeCue, audioPosition],
@@ -326,21 +266,20 @@ function AlignmentView({
     <VirtualRows
       rows={rows}
       anchorRow={anchorRow}
-      renderRow={(row) =>
-        row.kind === "gap" ? (
-          <GapMarker tokens={row.tokens} />
-        ) : (
-          <CueRow
+      renderRow={(row) => {
+        const isActive = row.cueIndex === activeCue;
+        return (
+          <Row
+            row={row}
+            cues={cues}
             prepared={prepared}
-            cueIndex={row.cueIndex}
-            isActive={row.cueIndex === activeCue}
-            activeTokenSeq={activeTokenSeq}
-            canSeek={canSeek}
+            isActive={isActive}
+            activeTokenSeq={isActive ? alignment?.activeTokenSeq : undefined}
             onCueClick={clickable ? onCueClick : undefined}
-            onWordClick={clickable ? onWordClick : undefined}
+            onWordClick={clickable ? alignment?.onWordClick : undefined}
           />
-        )
-      }
+        );
+      }}
     />
   );
 }
@@ -359,9 +298,9 @@ function VirtualRows({
   anchorRow,
   renderRow,
 }: {
-  rows: Array<AlignmentRow>;
+  rows: Array<TranscriptRow>;
   anchorRow: number;
-  renderRow: (row: AlignmentRow) => ReactNode;
+  renderRow: (row: TranscriptRow) => ReactNode;
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const rowVirtualizer = useVirtualizer({
@@ -405,167 +344,95 @@ function VirtualRows({
   );
 }
 
-/** A cues view row: time column + the cue text as the VTT has it. */
-function CuesViewRow({
-  cue,
-  isActive,
-  title,
-  onClick,
-}: {
-  cue: Cue | undefined;
-  isActive: boolean;
-  title: string | undefined;
-  /** Absent: a click does nothing, so the row is static text, not a button. */
-  onClick: ((startSec: number) => void) | undefined;
-}) {
-  if (!cue) return null;
-  const content = (
-    <>
-      <span className="mr-1.5 text-[10px] tabular-nums text-faint">
-        {formatDuration(cue.startSec)}
-      </span>
-      <span className="text-quiet">{cue.text}</span>
-    </>
-  );
-  if (!onClick) {
-    return (
-      <div
-        className={`block w-full rounded px-2 py-0.5 text-left text-xs ${
-          isActive ? "bg-cue-active" : ""
-        }`}
-      >
-        {content}
-      </div>
-    );
-  }
-  return (
-    <button
-      type="button"
-      onClick={() => onClick(cue.startSec)}
-      title={title}
-      className={`block w-full rounded px-2 py-0.5 text-left text-xs transition-colors ${
-        isActive ? "bg-cue-active" : "hover:bg-raised"
-      }`}
-    >
-      {content}
-    </button>
-  );
-}
-
-function CueRow({
+/** The one row of both views: the time column, then the text beside it. */
+function Row({
+  row,
+  cues,
   prepared,
-  cueIndex,
   isActive,
   activeTokenSeq,
-  canSeek,
   onCueClick,
   onWordClick,
 }: {
-  prepared: PreparedAlignment;
-  cueIndex: number;
+  row: TranscriptRow;
+  cues: Array<Cue>;
+  prepared: PreparedAlignment | null;
   isActive: boolean;
-  activeTokenSeq: number;
-  canSeek: boolean;
-  /** Absent: clicks do nothing, so the row and its words are static text. */
-  onCueClick: ((cueIndex: number) => void) | undefined;
+  activeTokenSeq: number | undefined;
+  /** Absent: a click does nothing, so the row or its words are static text. */
+  onCueClick: ((startSec: number) => void) | undefined;
   onWordClick: ((tokenSeq: number) => void) | undefined;
 }) {
-  const startSec = prepared.artifact.vtt.cues.startSec[cueIndex] ?? 0;
-  const segments = useMemo(
-    () => buildCueSegments(prepared, cueIndex),
-    [prepared, cueIndex],
+  const parts = useMemo(
+    () => rowParts(row, cues, prepared),
+    [row, cues, prepared],
   );
-  const hasTokens = (prepared.cueTokenCount[cueIndex] ?? 0) > 0;
-
+  const cue = row.cueIndex === null ? undefined : cues[row.cueIndex];
+  const className = `grid w-full grid-cols-[3rem_minmax(0,1fr)] items-baseline gap-x-2 rounded px-2 py-0.5 text-left text-xs text-quiet ${
+    isActive ? "bg-cue-active" : ""
+  }`;
   const content = (
     <>
-      <span className="mr-1.5 text-[10px] tabular-nums text-faint">
-        {formatDuration(startSec)}
+      <span className="text-[10px] tabular-nums text-faint">
+        {cue && formatDuration(cue.startSec)}
       </span>
-      {segments.map((segment) => {
-        if (segment.tokenSeq === null) {
-          if (!hasTokens) {
+      <span className="break-words">
+        {parts.map(({ key, text, tokenSeq, mark }) => {
+          if (mark === "gap") {
             return (
-              <span key={segment.key} className="text-word-unmatched">
-                {segment.text}
+              <Fragment key={key}>
+                {" "}
+                <span
+                  className="whitespace-nowrap text-[10px] text-gap-note"
+                  title="In the ebook, not narrated"
+                >
+                  {text}
+                </span>
+              </Fragment>
+            );
+          }
+          const colour =
+            tokenSeq !== null && tokenSeq === activeTokenSeq
+              ? "rounded-sm bg-word-highlight text-content"
+              : mark === "unmatched"
+                ? "rounded-sm bg-word-unmatched"
+                : "";
+          if (tokenSeq === null || !onWordClick) {
+            return (
+              <span key={key} className={colour}>
+                {text}
               </span>
             );
           }
-          return <span key={segment.key}>{segment.text}</span>;
-        }
-        const seq = segment.tokenSeq;
-        const matched = (prepared.epubSeq[seq] ?? -1) >= 0;
-        const isActiveToken = isActive && seq === activeTokenSeq;
-        const colour = isActiveToken
-          ? "rounded-sm bg-word-highlight text-content"
-          : matched
-            ? "text-quiet"
-            : "text-word-unmatched";
-        if (!onWordClick) {
           return (
-            <span key={segment.key} className={colour}>
-              {segment.text}
+            // The enclosing row is already a <button>, so a word stays a
+            // <span>: nesting buttons would be invalid interactive semantics.
+            <span
+              key={key}
+              className={`cursor-pointer ${colour}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onWordClick(tokenSeq);
+              }}
+              title={`Play from this word${mark === "unmatched" ? "" : " (shows in book)"}`}
+            >
+              {text}
             </span>
           );
-        }
-        return (
-          // One gesture per word (symmetric with the reader's dblclick
-          // reverse-sync); what it does per player mode is decided by the
-          // player rules, not here. The enclosing row
-          // is already a <button> (cue-start seek), so these stay <span>s
-          // with onClick+stopPropagation — nesting buttons would be invalid
-          // interactive semantics.
-          <span
-            key={segment.key}
-            className={`cursor-pointer ${colour}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onWordClick(seq);
-            }}
-            title={
-              canSeek
-                ? `Play from this word${matched ? " (shows in book)" : ""}`
-                : matched
-                  ? "Show in book"
-                  : undefined
-            }
-          >
-            {segment.text}
-          </span>
-        );
-      })}
+        })}
+      </span>
     </>
   );
-  if (!onCueClick) {
-    return (
-      <div
-        className={`block w-full rounded px-2 py-0.5 text-left text-xs ${
-          isActive ? "bg-cue-active" : ""
-        }`}
-      >
-        {content}
-      </div>
-    );
-  }
+  if (!cue || !onCueClick) return <div className={className}>{content}</div>;
   return (
     <button
       type="button"
-      onClick={() => onCueClick(cueIndex)}
-      className={`block w-full rounded px-2 py-0.5 text-left text-xs transition-colors ${
-        isActive ? "bg-cue-active" : "hover:bg-raised"
-      }`}
+      onClick={() => onCueClick(cue.startSec)}
+      title="Play from this cue"
+      className={`${className} transition-colors ${isActive ? "" : "hover:bg-raised"}`}
     >
       {content}
     </button>
-  );
-}
-
-/** Book content the narration never reads (a residual gap's EPUB side). */
-function GapMarker({ tokens }: { tokens: number }) {
-  return (
-    <p className="px-2 py-0.5 text-[10px] italic text-gap-note">
-      ~{tokens} words not narrated
-    </p>
   );
 }
 

@@ -145,10 +145,9 @@ counts). The **artifact** (`artifact.ts`, `match.metrics`) embeds the FULL
 inside the versioned, cached, browser-served payload
 (`ALIGNMENT_ARTIFACT_SCHEMA_VERSION = 3`). The **player**
 (`TranscriptPanel.tsx`) reads `prepared.artifact.match.metrics` directly for its
-alignment-view header (`NN% matched · N spans`); per-gap `GapMarker` rows show
-only a token count from `match.gaps`, not `anomalies`; a separate
-`locateFailure` prop (EPUB DOM-locate failures, not a matching metric) renders
-its own banner.
+alignment-view header (`NN% matched · N spans`); per-gap gap notes show only a
+token count from `match.gaps`, not `anomalies`; a separate `locateFailure` prop
+(EPUB DOM-locate failures, not a matching metric) renders its own banner.
 
 ## 4. Evolution affordances (design intent, not a commitment)
 

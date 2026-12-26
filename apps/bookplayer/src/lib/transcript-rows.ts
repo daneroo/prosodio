@@ -1,17 +1,33 @@
 /**
- * Pure row building for the transcript panel (TranscriptPanel): which rows
- * to list (alignment view: a leading gap, one cue row per cue, a gap row after
- * a cue whose gap skipped ebook tokens; cues view: one cue row per cue) and
- * how each cue's text is sliced into token segments and the text between
- * them. No React, no DOM, no epub.js: types
- * only from the alignment client.
+ * Pure rows for the transcript panel (TranscriptPanel), the same for both
+ * views: which rows to list (`buildRows`) and what each one says (`rowParts`:
+ * words, marks and gap notes). The cues view is the alignment view without
+ * the alignment, so it has no marks and no gap notes. No React, no DOM, no
+ * epub.js: types only from the alignment client.
  */
 import type { PreparedAlignment } from "#/lib/alignment-client";
 import { lastStartedIndex } from "./cues.ts";
 
-export type AlignmentRow =
-  | { kind: "gap"; key: string; tokens: number }
-  | { kind: "cue"; key: string; cueIndex: number };
+/** Skipped ebook words from which a gap note gets a row of its own; a shorter
+ *  one ends its cue. About a sentence: some ten gaps per book are longer. */
+export const LONG_GAP_WORDS = 20;
+
+export interface TranscriptRow {
+  key: string;
+  /** null: the row is only a gap note. */
+  cueIndex: number | null;
+  /** Ebook words skipped here, for the gap note; 0: no note. */
+  gapWords: number;
+}
+
+/** A run of a row's text. */
+export interface RowPart {
+  key: string;
+  text: string;
+  /** The VTT word it is; null for the text between words and for gap notes. */
+  tokenSeq: number | null;
+  mark: "unmatched" | "gap" | null;
+}
 
 /** A cue as the cues view lists it, whichever source it came from (the
  * alignment artifact's columns or the transcript loader). */
@@ -21,46 +37,93 @@ export interface Cue {
   text: string;
 }
 
-/** One cue segment: either unstyled text between tokens (whitespace,
- * punctuation) or a token slice eligible for match/unmatched/active styling.
- * Slicing the raw cue text this way (instead of re-joining decoded tokens
- * with inserted spaces) keeps punctuation intact in the rendered line. */
-export interface CueSegment {
-  key: string;
-  text: string;
-  tokenSeq: number | null;
-}
-
-/** Rows for the whole alignment, in display order. */
-export function buildAlignmentRows(
-  prepared: PreparedAlignment,
-): Array<AlignmentRow> {
-  const cueCount = prepared.artifact.vtt.cues.startSec.length;
-  const rows: Array<AlignmentRow> = [];
-  if (prepared.leadingGapEpubTokens > 0) {
-    rows.push({
-      kind: "gap",
-      key: "leading-gap",
-      tokens: prepared.leadingGapEpubTokens,
-    });
+/** The rows in display order. `prepared` null: the cues view. */
+export function buildRows(
+  cues: ReadonlyArray<{ startSec: number }>,
+  prepared: PreparedAlignment | null,
+): Array<TranscriptRow> {
+  const rows: Array<TranscriptRow> = [];
+  const leading = prepared?.leadingGapEpubTokens ?? 0;
+  if (leading > 0) {
+    rows.push({ key: "leading-gap", cueIndex: null, gapWords: leading });
   }
-  for (let cueIndex = 0; cueIndex < cueCount; cueIndex++) {
-    const startSec = prepared.artifact.vtt.cues.startSec[cueIndex]!;
+  cues.forEach(({ startSec }, cueIndex) => {
+    const gapWords = prepared?.gapEpubTokens[cueIndex] ?? 0;
+    const long = gapWords >= LONG_GAP_WORDS;
     rows.push({
-      kind: "cue",
       key: `cue-${startSec}-${cueIndex}`,
       cueIndex,
+      gapWords: long ? 0 : gapWords,
     });
-    const gapTokens = prepared.gapEpubTokens[cueIndex] ?? 0;
-    if (gapTokens > 0) {
+    if (long) {
       rows.push({
-        kind: "gap",
         key: `gap-${startSec}-${cueIndex}`,
-        tokens: gapTokens,
+        cueIndex: null,
+        gapWords,
       });
     }
-  }
+  });
   return rows;
+}
+
+/** What a row says: its cue's text, then its gap note. */
+export function rowParts(
+  { cueIndex, gapWords }: TranscriptRow,
+  cues: ReadonlyArray<{ text: string }>,
+  prepared: PreparedAlignment | null,
+): Array<RowPart> {
+  const parts =
+    cueIndex === null
+      ? []
+      : cueParts(cues[cueIndex]?.text ?? "", cueIndex, prepared);
+  if (gapWords > 0) {
+    parts.push({
+      key: "gap",
+      text: `~${gapWords} ${gapWords === 1 ? "word" : "words"}~`,
+      tokenSeq: null,
+      mark: "gap",
+    });
+  }
+  return parts;
+}
+
+/** Slices the cue's own text, rather than joining its words with spaces, so
+ *  the punctuation stays. */
+function cueParts(
+  text: string,
+  cueIndex: number,
+  prepared: PreparedAlignment | null,
+): Array<RowPart> {
+  if (!prepared) return [{ key: "cue", text, tokenSeq: null, mark: null }];
+  const { charStart, charEnd } = prepared.artifact.vtt.tokens;
+  const start = prepared.cueTokenStart[cueIndex] ?? -1;
+  const count = prepared.cueTokenCount[cueIndex] ?? 0;
+  // A cue without words (music notes) matched nothing.
+  if (start < 0 || count <= 0) {
+    return [{ key: "cue", text, tokenSeq: null, mark: "unmatched" }];
+  }
+
+  const parts: Array<RowPart> = [];
+  let cursor = 0;
+  const pushTextUpTo = (end: number, key: string) => {
+    if (end <= cursor) return;
+    const between = text.slice(cursor, end);
+    parts.push({ key, text: between, tokenSeq: null, mark: null });
+  };
+  for (let seq = start; seq < start + count; seq++) {
+    const from = charStart[seq] ?? cursor;
+    const to = charEnd[seq] ?? from;
+    pushTextUpTo(from, `before-${seq}`);
+    parts.push({
+      key: `word-${seq}`,
+      text: text.slice(from, to),
+      tokenSeq: seq,
+      mark: (prepared.epubSeq[seq] ?? -1) >= 0 ? null : "unmatched",
+    });
+    cursor = to;
+  }
+  pushTextUpTo(text.length, "trail");
+  return parts;
 }
 
 /** The artifact's cue columns as cue lines (cues view, alignment ready). */
@@ -71,73 +134,6 @@ export function cuesFromArtifact(prepared: PreparedAlignment): Array<Cue> {
     endSec: endSec[index] ?? start,
     text: text[index] ?? "",
   }));
-}
-
-/** Rows for the cues view: one cue row per cue, no alignment layer. Keys
- * and shape match the alignment view's cue rows, so both sources (and both
- * views) list the same cues the same way. */
-export function buildCuesRows(
-  cues: ReadonlyArray<{ startSec: number }>,
-): Array<Extract<AlignmentRow, { kind: "cue" }>> {
-  return cues.map((cue, cueIndex) => ({
-    kind: "cue",
-    key: `cue-${cue.startSec}-${cueIndex}`,
-    cueIndex,
-  }));
-}
-
-export function buildCueSegments(
-  prepared: PreparedAlignment,
-  cueIndex: number,
-): Array<CueSegment> {
-  const { artifact, cueTokenStart, cueTokenCount } = prepared;
-  const { vtt } = artifact;
-  const text = vtt.cues.text[cueIndex] ?? "";
-  const tokenStart = cueTokenStart[cueIndex] ?? -1;
-  const tokenCount = cueTokenCount[cueIndex] ?? 0;
-
-  if (tokenCount <= 0 || tokenStart < 0) {
-    return [{ key: "plain-0", text, tokenSeq: null }];
-  }
-
-  const segments: Array<CueSegment> = [];
-  let cursor = 0;
-  for (let k = 0; k < tokenCount; k++) {
-    const seq = tokenStart + k;
-    const charStart = vtt.tokens.charStart[seq] ?? cursor;
-    const charEnd = vtt.tokens.charEnd[seq] ?? charStart;
-    if (charStart > cursor) {
-      segments.push({
-        key: `gap-${seq}`,
-        text: text.slice(cursor, charStart),
-        tokenSeq: null,
-      });
-    }
-    segments.push({
-      key: `tok-${seq}`,
-      text: text.slice(charStart, charEnd),
-      tokenSeq: seq,
-    });
-    cursor = charEnd;
-  }
-  if (cursor < text.length) {
-    segments.push({ key: "trail", text: text.slice(cursor), tokenSeq: null });
-  }
-  return segments;
-}
-
-/** The first VTT token of a cue that matched an ebook word, or null. */
-export function firstMatchedToken(
-  prepared: PreparedAlignment,
-  cueIndex: number,
-): number | null {
-  const start = prepared.cueTokenStart[cueIndex] ?? -1;
-  const count = prepared.cueTokenCount[cueIndex] ?? 0;
-  if (start < 0) return null;
-  for (let seq = start; seq < start + count; seq++) {
-    if ((prepared.epubSeq[seq] ?? -1) >= 0) return seq;
-  }
-  return null;
 }
 
 /**
@@ -157,11 +153,9 @@ export function anchorCueIndex(
 
 /** The index in `rows` of the row for `cueIndex`; -1 when there is none. */
 export function anchorRowIndex(
-  rows: ReadonlyArray<AlignmentRow>,
+  rows: ReadonlyArray<TranscriptRow>,
   cueIndex: number,
 ): number {
   if (cueIndex < 0) return -1;
-  return rows.findIndex(
-    (row) => row.kind === "cue" && row.cueIndex === cueIndex,
-  );
+  return rows.findIndex((row) => row.cueIndex === cueIndex);
 }
