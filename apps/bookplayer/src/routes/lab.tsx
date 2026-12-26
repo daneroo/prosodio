@@ -19,7 +19,7 @@ export const Route = createFileRoute("/lab")({
 
 function LabRoute() {
   if (!import.meta.env.DEV) {
-    return <p className="p-4 text-sm text-slate-400">Lab is dev-only.</p>;
+    return <p className="p-4 text-sm text-quiet">Lab is dev-only.</p>;
   }
   return <LabLayout />;
 }
@@ -39,14 +39,14 @@ const RESERVED_TABS = ["Parsers"] as const;
 
 function LabLayout() {
   return (
-    <div className="min-h-screen bg-slate-900 text-white">
-      <header className="border-b border-slate-700 bg-slate-900/95 px-4 py-3">
+    <div className="min-h-screen bg-page text-content">
+      <header className="border-b border-border bg-page px-4 py-3">
         <div className="mx-auto flex max-w-7xl items-baseline gap-3">
-          <h1 className="text-sm font-medium text-slate-300">Lab</h1>
-          <p className="text-xs text-slate-500">corpus inspection surfaces</p>
+          <h1 className="text-sm font-medium text-quiet">Lab</h1>
+          <p className="text-xs text-faint">corpus inspection surfaces</p>
           <a
             href="/"
-            className="ml-auto text-xs text-slate-400 underline hover:text-slate-300"
+            className="ml-auto text-xs text-quiet underline hover:text-content"
           >
             library
           </a>
@@ -56,8 +56,9 @@ function LabLayout() {
             <Link
               key={tab.to}
               to={tab.to}
-              className="rounded px-2 py-1 text-slate-400 hover:text-white"
-              activeProps={{ className: "bg-slate-800 text-cyan-400" }}
+              className="rounded px-2 py-1"
+              activeProps={{ className: "bg-surface text-primary" }}
+              inactiveProps={{ className: "text-quiet hover:text-content" }}
             >
               {tab.label}
             </Link>
@@ -66,7 +67,7 @@ function LabLayout() {
             <span
               key={label}
               title="reserved"
-              className="cursor-not-allowed rounded px-2 py-1 text-slate-600"
+              className="cursor-not-allowed rounded px-2 py-1 text-faint"
             >
               {label}
             </span>

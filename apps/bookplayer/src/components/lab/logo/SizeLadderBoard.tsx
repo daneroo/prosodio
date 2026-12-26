@@ -28,10 +28,7 @@ export function SizeLadderBoard() {
   return (
     <Board number={2} open={false} title="Size ladder · rendered at 1×">
       <Card className="flex flex-col gap-7 px-10 py-8">
-        <div
-          className="text-[11px] text-[#6b6a72]"
-          style={{ fontFamily: MONO }}
-        >
+        <div className="text-[11px] text-faint" style={{ fontFamily: MONO }}>
           SMALL_LOGO_MAX_PX = {SMALL_LOGO_MAX_PX} · LOGO_WIDTH_ON_TILE_RATIO ={" "}
           {LOGO_WIDTH_ON_TILE_RATIO} · small = {logoFor(0).logo.arcCount} arcs,
           regular = {logoFor(Infinity).logo.arcCount} arcs
@@ -65,9 +62,7 @@ function Row({
       className="grid items-end gap-6"
       style={{ gridTemplateColumns: "120px minmax(0,1fr)" }}
     >
-      <div className="pb-5 text-[13px] leading-snug text-[#4a4a52]">
-        {label}
-      </div>
+      <div className="pb-5 text-[13px] leading-snug">{label}</div>
       <div className="flex flex-wrap items-end gap-7">
         {SIZES.map((size) => {
           const { node, caption } = children(size);
@@ -75,7 +70,7 @@ function Row({
             <div key={size} className="flex flex-col items-center gap-2">
               {node}
               <div
-                className="text-[10px] text-[#8a8992]"
+                className="text-[10px] text-faint"
                 style={{ fontFamily: MONO }}
               >
                 {caption}

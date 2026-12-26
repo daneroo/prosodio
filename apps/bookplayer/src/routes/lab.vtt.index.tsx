@@ -24,7 +24,7 @@ export const Route = createFileRoute("/lab/vtt/")({
 
 function VttRoute() {
   if (!import.meta.env.DEV) {
-    return <p className="p-4 text-sm text-slate-400">VTT is dev-only.</p>;
+    return <p className="p-4 text-sm text-quiet">VTT is dev-only.</p>;
   }
   return <VttPage />;
 }
@@ -62,15 +62,15 @@ function VttPage() {
 
   return (
     <div className="p-4">
-      <h2 className="mb-3 text-sm font-medium text-slate-300">
+      <h2 className="mb-3 text-sm font-medium text-quiet">
         VTT — transcripts with cue counts and span durations
       </h2>
 
       {state.status === "loading" && (
-        <p className="text-xs text-slate-500">Loading scan report…</p>
+        <p className="text-xs text-faint">Loading scan report…</p>
       )}
       {state.status === "error" && (
-        <p className="text-xs text-rose-400">Load failed: {state.message}</p>
+        <p className="text-xs text-error">Load failed: {state.message}</p>
       )}
       {state.status === "ready" && <VttReport data={state.data} />}
     </div>
@@ -84,12 +84,12 @@ function VttReport({ data }: { data: ScanReport }) {
 
   return (
     <>
-      <p className="mb-3 text-xs tabular-nums text-slate-500">
+      <p className="mb-3 text-xs tabular-nums text-faint">
         {rows.length} transcripts · exact {exact} · near {near}
       </p>
 
       {rows.length === 0 ? (
-        <p className="text-xs text-slate-500">No transcripts found.</p>
+        <p className="text-xs text-faint">No transcripts found.</p>
       ) : (
         <LabTable
           rows={rows}
@@ -109,10 +109,8 @@ const BOOK_COLUMNS: Array<LabColumn<ScanReportBookRow>> = [
     className: "max-w-[320px] truncate",
     cell: (book) => (
       <span className="truncate">
-        <span className="text-slate-300">{book.title}</span>
-        {book.author && (
-          <span className="text-slate-500"> — {book.author}</span>
-        )}
+        <span className="text-quiet">{book.title}</span>
+        {book.author && <span className="text-faint"> — {book.author}</span>}
       </span>
     ),
   },
@@ -171,19 +169,19 @@ function VttDetail({ book }: { book: ScanReportBookRow }) {
 
   if (book.vttMatch === "near") {
     return (
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-faint">
         near match — not paired (see corpora)
       </p>
     );
   }
   if (state.status === "loading") {
-    return <p className="text-xs text-slate-500">loading…</p>;
+    return <p className="text-xs text-faint">loading…</p>;
   }
   if (state.status === "error") {
-    return <p className="text-xs text-rose-400">{state.message}</p>;
+    return <p className="text-xs text-error">{state.message}</p>;
   }
   return (
-    <p className="text-xs tabular-nums text-slate-400">
+    <p className="text-xs tabular-nums text-quiet">
       cues {state.cueCount} · span {formatDuration(state.spanSec)}
     </p>
   );

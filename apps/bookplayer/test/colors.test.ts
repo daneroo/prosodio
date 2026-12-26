@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
+import { compile } from "tailwindcss";
 
 import {
   COLOR_NAMES,
@@ -9,9 +10,8 @@ import {
 } from "./colors";
 
 const app = join(import.meta.dir, "..");
-const { list, strays } = stylesheetColors(
-  await Bun.file(join(app, "src/styles.css")).text(),
-);
+const stylesheet = await Bun.file(join(app, "src/styles.css")).text();
+const { list, strays } = stylesheetColors(stylesheet);
 
 describe("the color list in styles.css", () => {
   test("holds exactly the closed list, each value once", () => {
@@ -36,18 +36,36 @@ describe("the color list in styles.css", () => {
   });
 });
 
+test("Tailwind's own palette is off", async () => {
+  const { build } = await compile(stylesheet, {
+    loadStylesheet: async () => {
+      const path = Bun.resolveSync("tailwindcss/index.css", app);
+      return { path, base: app, content: await Bun.file(path).text() };
+    },
+  });
+  const css = build(["bg-slate-900", "text-white", "bg-page"]);
+  expect(css).toContain(".bg-page");
+  expect(css).not.toContain("slate");
+  expect(css).not.toContain(".text-white");
+});
+
 test("no component holds a raw color", async () => {
-  // The lab keeps its own until #103.
-  const exempt = /\/lab[./]|\.test\.|routeTree\.gen/;
+  // The logo boards need no exemption: the logo's colors come from its package.
+  const exempt = /\.test\.|routeTree\.gen/;
   const offenders: Array<string> = [];
   let scanned = 0;
-  for await (const file of new Bun.Glob("src/**/*.{ts,tsx}").scan(app)) {
-    if (exempt.test(file)) continue;
-    scanned++;
-    for (const color of rawColorsInSource(
-      await Bun.file(join(app, file)).text(),
-    )) {
-      offenders.push(`${file}: ${color}`);
+  for (const root of [
+    join(app, "src"),
+    join(app, "../../components/logo-ui/src"),
+  ]) {
+    for await (const file of new Bun.Glob("**/*.{ts,tsx}").scan(root)) {
+      if (exempt.test(file)) continue;
+      scanned++;
+      for (const color of rawColorsInSource(
+        await Bun.file(join(root, file)).text(),
+      )) {
+        offenders.push(`${file}: ${color}`);
+      }
     }
   }
   expect(scanned).toBeGreaterThan(20);

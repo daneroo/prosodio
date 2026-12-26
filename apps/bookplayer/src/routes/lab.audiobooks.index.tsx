@@ -23,9 +23,7 @@ export const Route = createFileRoute("/lab/audiobooks/")({
 
 function AudiobooksRoute() {
   if (!import.meta.env.DEV) {
-    return (
-      <p className="p-4 text-sm text-slate-400">Audiobooks is dev-only.</p>
-    );
+    return <p className="p-4 text-sm text-quiet">Audiobooks is dev-only.</p>;
   }
   return <AudiobooksPage />;
 }
@@ -63,15 +61,15 @@ function AudiobooksPage() {
 
   return (
     <div className="p-4">
-      <h2 className="mb-3 text-sm font-medium text-slate-300">
+      <h2 className="mb-3 text-sm font-medium text-quiet">
         Audiobooks — every m4b with ffprobe metadata
       </h2>
 
       {state.status === "loading" && (
-        <p className="text-xs text-slate-500">Loading scan report…</p>
+        <p className="text-xs text-faint">Loading scan report…</p>
       )}
       {state.status === "error" && (
-        <p className="text-xs text-rose-400">Load failed: {state.message}</p>
+        <p className="text-xs text-error">Load failed: {state.message}</p>
       )}
       {state.status === "ready" && <AudiobooksReport data={state.data} />}
     </div>
@@ -83,12 +81,12 @@ function AudiobooksReport({ data }: { data: ScanReport }) {
 
   return (
     <>
-      <p className="mb-3 text-xs tabular-nums text-slate-500">
+      <p className="mb-3 text-xs tabular-nums text-faint">
         {data.books.length} books · {probed} probed
       </p>
 
       {data.books.length === 0 ? (
-        <p className="text-xs text-slate-500">No books found.</p>
+        <p className="text-xs text-faint">No books found.</p>
       ) : (
         <LabTable
           rows={data.books}
@@ -108,34 +106,32 @@ const BOOK_COLUMNS: Array<LabColumn<ScanReportBookRow>> = [
     className: "max-w-[320px] truncate",
     cell: (book) => (
       <span className="truncate">
-        <span className="text-slate-300">{book.title}</span>
-        {book.author && (
-          <span className="text-slate-500"> — {book.author}</span>
-        )}
+        <span className="text-quiet">{book.title}</span>
+        {book.author && <span className="text-faint"> — {book.author}</span>}
         {book.narrator && (
-          <span className="text-slate-500"> • {book.narrator}</span>
+          <span className="text-faint"> • {book.narrator}</span>
         )}
       </span>
     ),
   },
   {
     header: "duration",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (book) => formatDuration(book.durationSec),
   },
   {
     header: "size",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (book) => formatBytes(book.sizeBytes),
   },
   {
     header: "codec",
-    className: "text-slate-400",
+    className: "text-quiet",
     cell: (book) => book.codec ?? "—",
   },
   {
     header: "bitrate",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (book) =>
       book.bitrateKbps === null ? "—" : `${book.bitrateKbps} kbps`,
   },

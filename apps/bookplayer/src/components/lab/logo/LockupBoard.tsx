@@ -22,16 +22,13 @@ import { LogoLockup, LogoSM, LogoTile } from "@prosodio/logo-ui";
 import { Board, Card, MONO } from "./board";
 
 /** The library header's classes (routes/index.tsx), less its stickiness. */
-const HEADER = "border-b border-slate-700 bg-slate-900 px-4 py-3";
+const HEADER = "border-b border-border bg-page px-4 py-3";
 
 export function LockupBoard() {
   return (
     <Board number={4} open={false} title="Lockups & top bar">
       <Card className="flex flex-col gap-6 px-10 py-8">
-        <div
-          className="text-[11px] text-[#6b6a72]"
-          style={{ fontFamily: MONO }}
-        >
+        <div className="text-[11px] text-faint" style={{ fontFamily: MONO }}>
           logo {LOCKUP_COLORS.logo} · name {LOCKUP_COLORS.name} ·{" "}
           {LOCKUP.font.split(",")[0]} {LOCKUP.weight} · name{" "}
           {LOCKUP.size * LOCKUP.nameSizeRatio}/{LOCKUP.size} · gap{" "}
@@ -42,12 +39,12 @@ export function LockupBoard() {
             <LogoLockup />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-10 rounded-lg bg-slate-900 px-6 py-6">
+        <div className="flex flex-wrap items-center gap-10 rounded-lg bg-page px-6 py-6">
           {[48, 96].map((size) => (
             <div key={size} className="flex flex-col gap-2">
               <LogoLockup size={size} />
               <div
-                className="text-[10px] text-slate-500"
+                className="text-[10px] text-faint"
                 style={{ fontFamily: MONO }}
               >
                 {size}px
@@ -57,10 +54,7 @@ export function LockupBoard() {
         </div>
       </Card>
       <Card className="flex flex-col gap-10 p-10">
-        <div
-          className="text-[11px] text-[#6b6a72]"
-          style={{ fontFamily: MONO }}
-        >
+        <div className="text-[11px] text-faint" style={{ fontFamily: MONO }}>
           lockups on light (design 1a) · not used yet · all sepia
         </div>
         <TileLockup tileSize={120} byline />

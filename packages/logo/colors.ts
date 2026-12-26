@@ -102,3 +102,10 @@ export const TILE_FINISH: TileFinish = "flat";
 /** The lockup's colors (design 3b): the logo in amber, the name in cream,
  * for the app's dark bar. */
 export const LOCKUP_COLORS = { logo: amber, name: cream.flat } as const;
+
+/** The hero's "physical paper", whatever page it sits on: sepia ink on cream,
+ * or warm gray on warm charcoal for its dark paper. */
+export const HERO_COLORS = {
+  light: { paper: cream.flat, ink: sepia.flat },
+  dark: { paper: "#0c0a09", ink: "#e7e5e4" },
+} as const;

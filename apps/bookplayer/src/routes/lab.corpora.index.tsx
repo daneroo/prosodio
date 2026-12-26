@@ -32,7 +32,7 @@ export const Route = createFileRoute("/lab/corpora/")({
 
 function CorporaRoute() {
   if (!import.meta.env.DEV) {
-    return <p className="p-4 text-sm text-slate-400">Corpora is dev-only.</p>;
+    return <p className="p-4 text-sm text-quiet">Corpora is dev-only.</p>;
   }
   return <CorporaPage />;
 }
@@ -117,14 +117,14 @@ function CorporaPage() {
   return (
     <div className="p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-medium text-slate-300">
+        <h2 className="text-sm font-medium text-quiet">
           Corpora — scan report
         </h2>
         <button
           type="button"
           onClick={() => void rescan()}
           disabled={rescanning}
-          className="flex items-center gap-1.5 rounded border border-slate-600 px-2 py-1 text-xs text-slate-300 transition-colors hover:text-white disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded border border-border px-2 py-1 text-xs text-quiet transition-colors hover:text-content disabled:text-faint"
           aria-label="Rescan library"
         >
           <RefreshCw
@@ -135,10 +135,10 @@ function CorporaPage() {
       </div>
 
       {state.status === "loading" && (
-        <p className="text-xs text-slate-500">Loading scan report…</p>
+        <p className="text-xs text-faint">Loading scan report…</p>
       )}
       {state.status === "error" && (
-        <p className="text-xs text-rose-400">Load failed: {state.message}</p>
+        <p className="text-xs text-error">Load failed: {state.message}</p>
       )}
       {state.status === "ready" && (
         <CorporaReport
@@ -165,7 +165,7 @@ function CorporaReport({
 
   return (
     <>
-      <p className="mb-3 text-xs tabular-nums text-slate-500">
+      <p className="mb-3 text-xs tabular-nums text-faint">
         {data.books.length} books · {data.rootName} · scanned{" "}
         {formatTimestamp(data.scannedAt)}
         {counts.length > 0
@@ -173,22 +173,20 @@ function CorporaReport({
           : " · no findings"}
       </p>
 
-      <label className="mb-3 flex w-fit cursor-pointer items-center gap-1.5 text-xs text-slate-300">
+      <label className="mb-3 flex w-fit cursor-pointer items-center gap-1.5 text-xs text-quiet">
         <input
           type="checkbox"
           checked={problemsOnly}
           onChange={(e) => setProblemsOnly(e.target.checked)}
-          className="accent-cyan-500"
+          className="accent-primary"
         />
         Problems only
       </label>
 
       {data.books.length === 0 ? (
-        <p className="text-xs text-slate-500">No books found.</p>
+        <p className="text-xs text-faint">No books found.</p>
       ) : rows.length === 0 ? (
-        <p className="text-xs text-slate-500">
-          No books match the current filter.
-        </p>
+        <p className="text-xs text-faint">No books match the current filter.</p>
       ) : (
         <LabTable
           rows={rows}
@@ -201,7 +199,7 @@ function CorporaReport({
 
       {data.findings.length > 0 && (
         <div className="mt-6">
-          <h3 className="mb-2 text-sm font-medium text-slate-300">
+          <h3 className="mb-2 text-sm font-medium text-quiet">
             Findings — excluded candidates
           </h3>
           <LabTable
@@ -222,10 +220,8 @@ const BOOK_COLUMNS: Array<LabColumn<ScanReportBookRow>> = [
     className: "max-w-[320px] truncate",
     cell: (book) => (
       <span className="truncate">
-        <span className="text-slate-300">{book.title}</span>
-        {book.author && (
-          <span className="text-slate-500"> — {book.author}</span>
-        )}
+        <span className="text-quiet">{book.title}</span>
+        {book.author && <span className="text-faint"> — {book.author}</span>}
       </span>
     ),
   },
@@ -239,12 +235,12 @@ const BOOK_COLUMNS: Array<LabColumn<ScanReportBookRow>> = [
   },
   {
     header: "duration",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (book) => formatDuration(book.durationSec),
   },
   {
     header: "size",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (book) => formatBytes(book.sizeBytes),
   },
 ];
@@ -257,19 +253,19 @@ const FINDING_COLUMNS: Array<LabColumn<ScanFinding>> = [
   {
     header: "code",
     cell: (finding) => (
-      <span className="rounded bg-rose-900/60 px-1.5 py-0.5 text-[10px] font-medium text-rose-400">
+      <span className="rounded bg-error-tint px-1.5 py-0.5 text-[10px] font-medium text-error">
         {finding.code}
       </span>
     ),
   },
   {
     header: "relDir",
-    className: "max-w-[280px] truncate font-mono text-slate-300",
+    className: "max-w-[280px] truncate font-mono text-quiet",
     cell: (finding) => finding.relDir,
   },
   {
     header: "detail",
-    className: "text-slate-400",
+    className: "text-quiet",
     cell: (finding) => finding.detail,
   },
 ];

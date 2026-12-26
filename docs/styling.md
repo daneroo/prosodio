@@ -24,18 +24,20 @@ Every color in Bookplayer and the ebook is one of 13 values, written once, in
 - **Same color, other role**: point a name at the list (`border`, `focus`,
   `on-primary`, `word-unmatched`, …), so a role can move without a new value.
 - **Tints** are a name at the one shared strength, `--tint` (`primary-tint`,
-  `success-tint`). Never `bg-primary/40`.
+  `error-tint`, …). Never `bg-primary/40`.
 - **A new value needs Daniel's yes.** Changing one, or moving a role, doesn't.
 - **Disabled** is `disabled:text-faint`; a filled button also gets
   `disabled:bg-raised`.
 - **The ebook** gets `--ebook-page` and `--ebook-text` per reading theme, read
   from the stylesheet and injected into its iframe. The Book theme injects
   nothing.
-- The logo keeps its own colors in `@prosodio/logo`.
+- **Tailwind's own palette is off**: `bg-slate-900` or `bg-white` does nothing.
+- The logo keeps its own colors in `@prosodio/logo`; the lab's logo boards show
+  them from there, so they hold no raw color either.
 
-`test/colors.test.ts` fails on a raw color in a component, a value outside the
-list, two values that look alike, and a web manifest that differs from `page`.
-The lab still has raw colors, until #103.
+`test/colors.test.ts` fails on a raw color in a component (the app's or
+`components/`), a value outside the list, two values that look alike, and a web
+manifest that differs from `page`.
 
 ## The rest
 

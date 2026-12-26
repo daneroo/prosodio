@@ -43,7 +43,7 @@ export interface AlignmentCacheInfo {
   schemaVersion: number | null;
   /** null when match.metrics is missing/malformed in an otherwise-present
    *  artifact file — "unreadable artifact", not a crash (see
-   *  lab.alignment.index.tsx's rose note). */
+   *  lab.alignment.index.tsx's error note). */
   metrics: AlignmentListMetrics | null;
 }
 

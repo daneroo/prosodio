@@ -20,7 +20,7 @@
  * Mode toggle (D5): "matched tokens" sweeps only epub tokens paired to a vtt
  * token (today's behavior); "all tokens" sweeps every epub token in the
  * book, decoupling the check from alignment coverage. Both modes expect
- * 100% — any failed > 0 renders as a bug signal (rose, unmissable), never as
+ * 100% — any failed > 0 renders as a bug signal (`error`, unmissable), never as
  * a neutral percentage.
  */
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -41,9 +41,7 @@ export const Route = createFileRoute("/lab/locate/")({
 
 function DevSweepRoute() {
   if (!import.meta.env.DEV) {
-    return (
-      <p className="p-4 text-sm text-slate-400">Sweep page is dev-only.</p>
-    );
+    return <p className="p-4 text-sm text-quiet">Sweep page is dev-only.</p>;
   }
   return <SweepCorpusPage />;
 }
@@ -369,7 +367,7 @@ function SweepCorpusPage() {
   return (
     <div className="p-4" data-testid="sweep-page">
       <div className="mb-3 flex items-baseline justify-between">
-        <h1 className="text-sm font-medium text-slate-300">Sweep — corpus</h1>
+        <h1 className="text-sm font-medium text-quiet">Sweep — corpus</h1>
       </div>
 
       <SourceToggle
@@ -383,7 +381,7 @@ function SweepCorpusPage() {
           type="button"
           onClick={runAll}
           disabled={running || rows.length === 0}
-          className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:text-white disabled:opacity-40"
+          className="rounded border border-border px-2 py-1 text-xs text-quiet hover:text-content disabled:text-faint"
         >
           Run all
         </button>
@@ -391,7 +389,7 @@ function SweepCorpusPage() {
           type="button"
           onClick={runMissing}
           disabled={running || rows.every((row) => row.stored !== null)}
-          className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:text-white disabled:opacity-40"
+          className="rounded border border-border px-2 py-1 text-xs text-quiet hover:text-content disabled:text-faint"
         >
           Run missing
         </button>
@@ -399,22 +397,20 @@ function SweepCorpusPage() {
           type="button"
           onClick={stop}
           disabled={!running}
-          className="rounded border border-rose-800 px-2 py-1 text-xs text-rose-400 hover:text-rose-300 disabled:opacity-40"
+          className="rounded border border-error-tint px-2 py-1 text-xs text-error hover:text-content disabled:text-faint"
         >
           Stop
         </button>
       </div>
 
       {loadState.status === "loading" && (
-        <p className="text-xs text-slate-500">Loading library…</p>
+        <p className="text-xs text-faint">Loading library…</p>
       )}
       {loadState.status === "error" && (
-        <p className="text-xs text-rose-400">
-          Load failed: {loadState.message}
-        </p>
+        <p className="text-xs text-error">Load failed: {loadState.message}</p>
       )}
       {loadState.status === "ready" && rows.length === 0 && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-faint">
           No books with both EPUB and transcript.
         </p>
       )}
@@ -428,7 +424,7 @@ function SweepCorpusPage() {
           />
 
           <p
-            className="mt-3 text-xs tabular-nums text-slate-300"
+            className="mt-3 text-xs tabular-nums text-quiet"
             data-testid="sweep-totals"
           >
             {summary.books}/{rows.length} swept · clean {summary.clean} ·
@@ -437,8 +433,8 @@ function SweepCorpusPage() {
             <span
               className={
                 summary.totals.failed > 0
-                  ? "font-semibold text-rose-400"
-                  : "text-slate-300"
+                  ? "font-semibold text-error"
+                  : "text-quiet"
               }
               data-testid="sweep-totals-failed"
             >
@@ -451,7 +447,7 @@ function SweepCorpusPage() {
   );
 }
 
-/** Small "matched tokens" / "all tokens" toggle, cyan-active — matches the
+/** Small "matched tokens" / "all tokens" toggle — matches the
  * lab's existing active-state convention. Disabled while a run is in
  * flight so the selected mode can't change out from under an in-progress
  * sweep. */
@@ -477,10 +473,10 @@ function SourceToggle({
           onClick={() => onSelect(option.value)}
           disabled={disabled}
           aria-pressed={source === option.value}
-          className={`rounded border px-2 py-1 text-xs disabled:opacity-40 ${
+          className={`rounded border px-2 py-1 text-xs disabled:text-faint ${
             source === option.value
-              ? "border-cyan-500 text-cyan-300"
-              : "border-slate-700 text-slate-400 hover:text-slate-200"
+              ? "border-primary text-primary"
+              : "border-border text-quiet hover:text-content"
           }`}
         >
           {option.label}
@@ -490,10 +486,10 @@ function SourceToggle({
   );
 }
 
-/** Small rose "BUG" badge — the unmissable D5 marker for any failed > 0. */
+/** Small "BUG" badge — the unmissable D5 marker for any failed > 0. */
 function BugBadge() {
   return (
-    <span className="rounded bg-rose-950/70 px-1 py-0.5 text-[10px] font-semibold tracking-wide text-rose-400">
+    <span className="rounded bg-error-tint px-1 py-0.5 text-[10px] font-semibold tracking-wide text-error">
       BUG
     </span>
   );
@@ -516,12 +512,12 @@ function buildColumns(
   return [
     {
       header: "title",
-      className: "max-w-[280px] truncate text-slate-300",
+      className: "max-w-[280px] truncate text-quiet",
       cell: (row) => (
         <Link
           to="/lab/locate/$bookId"
           params={{ bookId: row.id }}
-          className="underline hover:text-white"
+          className="underline hover:text-content"
         >
           {row.title}
         </Link>
@@ -529,12 +525,12 @@ function buildColumns(
     },
     {
       header: "sections",
-      className: "tabular-nums text-slate-400",
+      className: "tabular-nums text-quiet",
       cell: (row) => rowTotals(row)?.sections ?? "—",
     },
     {
       header: "ok",
-      className: "tabular-nums text-emerald-400",
+      className: "tabular-nums text-success",
       cell: (row) => rowTotals(row)?.ok ?? "—",
     },
     {
@@ -542,12 +538,12 @@ function buildColumns(
       className: "tabular-nums",
       cell: (row) => {
         const totals = rowTotals(row);
-        if (!totals) return <span className="text-slate-400">—</span>;
+        if (!totals) return <span className="text-quiet">—</span>;
         if (totals.failed === 0) {
-          return <span className="text-slate-400">0</span>;
+          return <span className="text-quiet">0</span>;
         }
         return (
-          <span className="inline-flex items-center gap-1 font-semibold text-rose-400">
+          <span className="inline-flex items-center gap-1 font-semibold text-error">
             {totals.failed}
             <BugBadge />
           </span>
@@ -556,12 +552,12 @@ function buildColumns(
     },
     {
       header: "tokens",
-      className: "tabular-nums text-slate-400",
+      className: "tabular-nums text-quiet",
       cell: (row) => rowTotals(row)?.tokens ?? "—",
     },
     {
       header: "ok%",
-      className: "tabular-nums text-slate-400",
+      className: "tabular-nums text-quiet",
       cell: (row) => {
         const totals = rowTotals(row);
         return totals && totals.tokens > 0
@@ -571,7 +567,7 @@ function buildColumns(
     },
     {
       header: "generated",
-      className: "text-slate-500",
+      className: "text-faint",
       cell: (row) =>
         row.stored ? formatTimestamp(row.stored.generatedAt) : "—",
     },
@@ -589,7 +585,7 @@ function buildColumns(
           type="button"
           onClick={runRow(row.id)}
           disabled={running}
-          className="rounded border border-slate-700 px-1.5 py-0.5 text-[11px] text-slate-300 hover:text-white disabled:opacity-40"
+          className="rounded border border-border px-1.5 py-0.5 text-[11px] text-quiet hover:text-content disabled:text-faint"
         >
           Run
         </button>
@@ -615,7 +611,7 @@ function LiveStatusLabel({
     totals.failed > 0
   ) {
     return (
-      <span className="inline-flex items-center gap-1 font-semibold text-rose-400">
+      <span className="inline-flex items-center gap-1 font-semibold text-error">
         <BugBadge />
         {totals.failed} failed
       </span>
@@ -623,24 +619,24 @@ function LiveStatusLabel({
   }
   switch (live.status) {
     case "idle":
-      return <span className="text-slate-600">{"—"}</span>;
+      return <span className="text-faint">{"—"}</span>;
     case "queued":
-      return <span className="text-slate-500">queued</span>;
+      return <span className="text-faint">queued</span>;
     case "fetching-artifact":
-      return <span className="text-slate-400">computing alignment…</span>;
+      return <span className="text-quiet">computing alignment…</span>;
     case "sweeping":
       return (
-        <span className="text-slate-400">
+        <span className="text-quiet">
           sweeping {live.done}/{live.total} — {live.href}
         </span>
       );
     case "saving":
-      return <span className="text-slate-400">saving…</span>;
+      return <span className="text-quiet">saving…</span>;
     case "done":
-      return <span className="text-emerald-400">saved</span>;
+      return <span className="text-success">saved</span>;
     case "error":
-      return <span className="text-rose-400">error: {live.message}</span>;
+      return <span className="text-error">error: {live.message}</span>;
     case "unavailable":
-      return <span className="text-slate-500">no alignment</span>;
+      return <span className="text-faint">no alignment</span>;
   }
 }

@@ -1,11 +1,12 @@
 @import "tailwindcss";
 @source "../../../components";
 
-/* Every color of the app and the ebook: 13 values, each written once (the lab
-   still has its own, until #103).
+/* Every color of the app and the ebook: 13 values, each written once.
+   Tailwind's own palette is off, so a class like bg-slate-900 does nothing.
    docs/styling.md has their roles and the rules; test/colors.test.ts enforces
    them. Adding a value needs Daniel's yes. */
 @theme {
+  --color-*: initial;
   --color-page: #0f172a;
   --color-surface: #1d293d;
   --color-raised: #314158;
@@ -37,6 +38,16 @@
   --color-success-tint: color-mix(
     in oklab,
     var(--color-success) var(--tint),
+    transparent
+  );
+  --color-warning-tint: color-mix(
+    in oklab,
+    var(--color-warning) var(--tint),
+    transparent
+  );
+  --color-error-tint: color-mix(
+    in oklab,
+    var(--color-error) var(--tint),
     transparent
   );
   /* Transcript panel. */

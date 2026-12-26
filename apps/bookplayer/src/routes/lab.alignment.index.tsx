@@ -30,7 +30,7 @@ export const Route = createFileRoute("/lab/alignment/")({
 
 function AlignmentRoute() {
   if (!import.meta.env.DEV) {
-    return <p className="p-4 text-sm text-slate-400">Alignment is dev-only.</p>;
+    return <p className="p-4 text-sm text-quiet">Alignment is dev-only.</p>;
   }
   return <AlignmentPage />;
 }
@@ -177,30 +177,28 @@ function AlignmentPage() {
   return (
     <div className="p-4">
       <div className="mb-3 flex items-baseline justify-between">
-        <h1 className="text-sm font-medium text-slate-300">
+        <h1 className="text-sm font-medium text-quiet">
           Alignment — epub/vtt pairs
         </h1>
         <button
           type="button"
           onClick={() => void clearAll()}
           disabled={busy || rows.length === 0}
-          className="rounded border border-rose-800 px-2 py-1 text-xs text-rose-400 hover:text-rose-300 disabled:opacity-40"
+          className="rounded border border-error-tint px-2 py-1 text-xs text-error hover:text-content disabled:text-faint"
         >
           Clear cache
         </button>
       </div>
 
       {loadState.status === "loading" && (
-        <p className="text-xs text-slate-500">Loading…</p>
+        <p className="text-xs text-faint">Loading…</p>
       )}
       {loadState.status === "error" && (
-        <p className="text-xs text-rose-400">
-          Load failed: {loadState.message}
-        </p>
+        <p className="text-xs text-error">Load failed: {loadState.message}</p>
       )}
       {loadState.status === "ready" && (
         <>
-          <p className="mb-3 text-xs tabular-nums text-slate-500">
+          <p className="mb-3 text-xs tabular-nums text-faint">
             {rows.length} pairs · {cached.length} cached
             {withMetrics.length > 0 && (
               <>
@@ -217,7 +215,7 @@ function AlignmentPage() {
           </p>
 
           {rows.length === 0 ? (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-faint">
               No books with both an epub and a transcript.
             </p>
           ) : (
@@ -236,7 +234,7 @@ function AlignmentPage() {
           )}
 
           {actionError && (
-            <p className="mt-3 text-xs text-rose-400">
+            <p className="mt-3 text-xs text-error">
               {actionError.label} failed: {actionError.message}
             </p>
           )}
@@ -253,10 +251,10 @@ function metricsCell(
   unreadableLabel: string,
   render: (metrics: AlignmentListMetrics) => string,
 ): ReactNode {
-  if (!row.cache) return <span className="text-slate-600">—</span>;
+  if (!row.cache) return <span className="text-faint">—</span>;
   if (!row.cache.metrics) {
     return (
-      <span className="text-rose-400" title="artifact JSON did not parse">
+      <span className="text-error" title="artifact JSON did not parse">
         {unreadableLabel}
       </span>
     );
@@ -265,13 +263,13 @@ function metricsCell(
 }
 
 function CacheCell({ row }: { row: AlignmentRow }) {
-  if (!row.cache) return <span className="text-slate-600">—</span>;
+  if (!row.cache) return <span className="text-faint">—</span>;
   const { bytes, mtimeMs, schemaVersion } = row.cache;
   return (
-    <span className="tabular-nums text-slate-500">
+    <span className="tabular-nums text-faint">
       {formatBytes(bytes)} · {formatTimestamp(mtimeMs)}
       {schemaVersion !== null && (
-        <span className="ml-1 text-slate-600">
+        <span className="ml-1 text-faint">
           v<em>{schemaVersion}</em>
         </span>
       )}
@@ -293,13 +291,13 @@ function RowAction({
   onEvict: () => void;
 }) {
   if (busy === "computing") {
-    return <span className="text-[11px] text-slate-400">computing…</span>;
+    return <span className="text-[11px] text-quiet">computing…</span>;
   }
   if (busy === "evicting") {
-    return <span className="text-[11px] text-slate-400">evicting…</span>;
+    return <span className="text-[11px] text-quiet">evicting…</span>;
   }
   const className =
-    "rounded border border-slate-700 px-1.5 py-0.5 text-[11px] text-slate-300 hover:text-white disabled:opacity-40";
+    "rounded border border-border px-1.5 py-0.5 text-[11px] text-quiet hover:text-content disabled:text-faint";
   return row.cache ? (
     <button
       type="button"
@@ -336,34 +334,32 @@ function buildColumns(
         <Link
           to="/lab/alignment/$bookId"
           params={{ bookId: row.id }}
-          className="truncate underline hover:text-white"
+          className="truncate underline hover:text-content"
         >
-          <span className="text-slate-300">{row.title}</span>
-          {row.author && (
-            <span className="text-slate-500"> — {row.author}</span>
-          )}
+          <span className="text-quiet">{row.title}</span>
+          {row.author && <span className="text-faint"> — {row.author}</span>}
         </Link>
       ),
     },
     {
       header: "narration",
-      className: "tabular-nums text-slate-400",
+      className: "tabular-nums text-quiet",
       cell: (row) =>
         metricsCell(row, "unreadable artifact", (m) => percent(m.vttCoverage)),
     },
     {
       header: "book",
-      className: "tabular-nums text-slate-400",
+      className: "tabular-nums text-quiet",
       cell: (row) => metricsCell(row, "—", (m) => percent(m.epubCoverage)),
     },
     {
       header: "spans",
-      className: "tabular-nums text-slate-400",
+      className: "tabular-nums text-quiet",
       cell: (row) => metricsCell(row, "—", (m) => String(m.spanCount)),
     },
     {
       header: "gaps",
-      className: "tabular-nums text-slate-400",
+      className: "tabular-nums text-quiet",
       cell: (row) => metricsCell(row, "—", (m) => String(m.gapCount)),
     },
     {

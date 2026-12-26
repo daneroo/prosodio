@@ -8,7 +8,7 @@
  * - MD: the staff logo's variants and sizes on tiles (`tileStyle`: sepia on
  *   cream on the light panel, rust on midnight on the dark one), then bare on
  *   the panel's own color (sepia or rust).
- * - Hero: LogoHero with a chosen opening; the slate panel carries
+ * - Hero: LogoHero with a chosen opening; the dark panel carries
  *   `data-theme="dark"`, the hero's dark-paper switch.
  *
  * The random MD variants are lab-only and client-only: drawn after mount, so
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/lab/logo/")({
 
 function LogoRoute() {
   if (!import.meta.env.DEV) {
-    return <p className="p-4 text-sm text-slate-400">Logo is dev-only.</p>;
+    return <p className="p-4 text-sm text-quiet">Logo is dev-only.</p>;
   }
   return <LogoPage />;
 }
@@ -93,7 +93,7 @@ function LogoPage() {
       <Section
         title="Hero logo"
         controls={
-          <div className="flex items-center gap-1 text-slate-300">
+          <div className="flex items-center gap-1 text-quiet">
             <ChevronButton direction="previous" onClick={() => step(-1)} />
             {/* All titles stacked in one cell: as wide as the longest, so
                 the arrows sit tight and never move; only the current shows. */}
@@ -109,7 +109,7 @@ function LogoPage() {
               ))}
             </span>
             <ChevronButton direction="next" onClick={() => step(1)} />
-            <span className="text-[10px] tabular-nums text-slate-500">
+            <span className="text-[10px] tabular-nums text-faint">
               {openingIndex + 1}/{OPENING_KEYS.length}
             </span>
           </div>
@@ -150,7 +150,7 @@ function ChevronButton({
       onClick={onClick}
       aria-label={`${direction} opening`}
       title={`${direction} opening`}
-      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-800 hover:text-cyan-400 active:scale-95"
+      className="flex h-7 w-7 items-center justify-center rounded-full text-quiet transition-colors hover:bg-raised hover:text-content active:scale-95"
     >
       <svg
         viewBox="0 0 24 24"
@@ -185,10 +185,10 @@ function Section({
   return (
     <section>
       <div className="mb-2 flex items-center gap-3">
-        <h2 className="text-sm font-medium text-slate-300">{title}</h2>
+        <h2 className="text-sm font-medium text-quiet">{title}</h2>
         {controls}
       </div>
-      {note && <p className="mb-2 text-xs text-slate-500">{note}</p>}
+      {note && <p className="mb-2 text-xs text-faint">{note}</p>}
       <div className="flex flex-col gap-4">{children}</div>
     </section>
   );
@@ -224,7 +224,7 @@ function Contexts({
 
 function Label({ children }: { children: ReactNode }) {
   return (
-    <span className="text-[10px] tabular-nums text-slate-500">{children}</span>
+    <span className="text-[10px] tabular-nums text-faint">{children}</span>
   );
 }
 
@@ -307,7 +307,7 @@ const MD_BARE_SIZES = [48, 96, 192] as const;
 function StaffPanel({ scheme }: { scheme: TileSchemeKey }) {
   return (
     <>
-      <h4 className="mb-2 text-xs text-slate-500">variants</h4>
+      <h4 className="mb-2 text-xs text-faint">variants</h4>
       <div className="flex flex-wrap justify-center gap-8">
         {MD_VARIANTS.map(({ label, random, ...staff }) => (
           <StaffTile
@@ -321,7 +321,7 @@ function StaffPanel({ scheme }: { scheme: TileSchemeKey }) {
         ))}
       </div>
 
-      <h4 className="mt-6 mb-2 text-xs text-slate-500">sized (5 lines)</h4>
+      <h4 className="mt-6 mb-2 text-xs text-faint">sized (5 lines)</h4>
       <div className="flex flex-wrap items-center justify-center gap-8">
         {MD_SIZES.map((size) => (
           <StaffTile
@@ -335,7 +335,7 @@ function StaffPanel({ scheme }: { scheme: TileSchemeKey }) {
         ))}
       </div>
 
-      <h4 className="mt-6 mb-2 text-xs text-slate-500">bare (5 lines)</h4>
+      <h4 className="mt-6 mb-2 text-xs text-faint">bare (5 lines)</h4>
       <div className="flex flex-wrap items-end justify-center gap-8">
         {MD_BARE_SIZES.map((size) => (
           <div key={size} className="flex flex-col items-center gap-1">

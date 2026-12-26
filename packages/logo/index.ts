@@ -1,5 +1,6 @@
 export { logoFor, tileLogoFor } from "./sizing.ts";
 export {
+  HERO_COLORS,
   LOCKUP_COLORS,
   TILE_FINISH,
   TILE_FINISHES,

@@ -35,9 +35,7 @@ export const Route = createFileRoute("/lab/locate/$bookId")({
 // or imports epubjs when DEV is false.
 function DevLocateSweepRoute() {
   if (!import.meta.env.DEV) {
-    return (
-      <p className="p-4 text-sm text-slate-400">Locate sweep is dev-only.</p>
-    );
+    return <p className="p-4 text-sm text-quiet">Locate sweep is dev-only.</p>;
   }
   return <LocateSweepPage />;
 }
@@ -134,12 +132,12 @@ function LocateSweepPage() {
   return (
     <div className="p-4" data-testid="locate-sweep">
       <div className="mb-3 flex items-baseline justify-between">
-        <h1 className="text-sm font-medium text-slate-300">
+        <h1 className="text-sm font-medium text-quiet">
           Locate sweep — {bookId}
         </h1>
         <a
           href="/lab/locate"
-          className="text-xs text-slate-400 underline hover:text-slate-300"
+          className="text-xs text-quiet underline hover:text-content"
         >
           all books
         </a>
@@ -148,21 +146,18 @@ function LocateSweepPage() {
       <SourceToggle source={source} onSelect={setSource} disabled={running} />
 
       {state.status === "loading" && (
-        <p className="text-xs text-slate-500">Loading alignment…</p>
+        <p className="text-xs text-faint">Loading alignment…</p>
       )}
       {state.status === "unavailable" && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-faint">
           No alignment for this book (needs both EPUB and transcript).
         </p>
       )}
       {state.status === "error" && (
-        <p className="text-xs text-rose-400">Sweep failed: {state.message}</p>
+        <p className="text-xs text-error">Sweep failed: {state.message}</p>
       )}
       {state.status === "sweeping" && (
-        <p
-          className="text-xs text-slate-400"
-          data-testid="locate-sweep-progress"
-        >
+        <p className="text-xs text-quiet" data-testid="locate-sweep-progress">
           {progress
             ? `Sweeping… ${progress.done}/${progress.total} — ${progress.href}`
             : "Sweeping…"}
@@ -200,10 +195,10 @@ function SourceToggle({
           onClick={() => onSelect(option.value)}
           disabled={disabled}
           aria-pressed={source === option.value}
-          className={`rounded border px-2 py-1 text-xs disabled:opacity-40 ${
+          className={`rounded border px-2 py-1 text-xs disabled:text-faint ${
             source === option.value
-              ? "border-cyan-500 text-cyan-300"
-              : "border-slate-700 text-slate-400 hover:text-slate-200"
+              ? "border-primary text-primary"
+              : "border-border text-quiet hover:text-content"
           }`}
         >
           {option.label}
@@ -213,10 +208,10 @@ function SourceToggle({
   );
 }
 
-/** Small rose "BUG" badge — the unmissable D5 marker for any failed > 0. */
+/** Small "BUG" badge — the unmissable D5 marker for any failed > 0. */
 function BugBadge() {
   return (
-    <span className="rounded bg-rose-950/70 px-1 py-0.5 text-[10px] font-semibold tracking-wide text-rose-400">
+    <span className="rounded bg-error-tint px-1 py-0.5 text-[10px] font-semibold tracking-wide text-error">
       BUG
     </span>
   );
@@ -234,13 +229,13 @@ function SweepResults({
     <div>
       <div className="mb-3 flex items-baseline justify-between">
         <p
-          className="text-xs tabular-nums text-slate-300"
+          className="text-xs tabular-nums text-quiet"
           data-testid="locate-sweep-totals"
         >
           sections {totals.sections} · tokens {totals.tokens} · ok {totals.ok} ·
           failed{" "}
           {totals.failed > 0 ? (
-            <span className="inline-flex items-center gap-1 font-semibold text-rose-400">
+            <span className="inline-flex items-center gap-1 font-semibold text-error">
               {totals.failed}
               <BugBadge />
             </span>
@@ -251,7 +246,7 @@ function SweepResults({
         {saveStatus && (
           <p
             className={`text-xs ${
-              saveStatus === "saved" ? "text-slate-400" : "text-rose-400"
+              saveStatus === "saved" ? "text-quiet" : "text-error"
             }`}
           >
             {saveStatus === "saving" && "saving…"}
@@ -263,7 +258,7 @@ function SweepResults({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-slate-700 text-slate-500">
+            <tr className="border-b border-border text-faint">
               <th className="py-1 pr-3 font-medium">href</th>
               <th className="py-1 pr-3 font-medium">parseMode</th>
               <th className="py-1 pr-3 font-medium">predicted</th>
@@ -290,18 +285,18 @@ function SectionRow({ section }: { section: SweepSectionReport }) {
   const first = section.failures[0];
   const failed = section.tokens - section.ok;
   return (
-    <tr className="border-b border-slate-800">
-      <td className="max-w-[280px] truncate py-1 pr-3 text-slate-300">
+    <tr className="border-b border-border">
+      <td className="max-w-[280px] truncate py-1 pr-3 text-quiet">
         {section.href}
       </td>
-      <td className="py-1 pr-3 text-slate-400">{section.parseMode}</td>
+      <td className="py-1 pr-3 text-quiet">{section.parseMode}</td>
       <td
-        className={`py-1 pr-3 ${modeMismatch ? "text-amber-400" : "text-slate-400"}`}
+        className={`py-1 pr-3 ${modeMismatch ? "text-warning" : "text-quiet"}`}
       >
         {section.extensionPredictedMode}
       </td>
       <td
-        className={`py-1 pr-3 ${section.parity.ok ? "text-emerald-400" : "text-rose-400"}`}
+        className={`py-1 pr-3 ${section.parity.ok ? "text-success" : "text-error"}`}
       >
         {section.parity.ok
           ? `ok (${section.parity.segCount})`
@@ -309,7 +304,7 @@ function SectionRow({ section }: { section: SweepSectionReport }) {
       </td>
       <td
         className={`py-1 pr-3 tabular-nums ${
-          failed > 0 ? "font-semibold text-rose-400" : "text-emerald-400"
+          failed > 0 ? "font-semibold text-error" : "text-success"
         }`}
       >
         <span className="inline-flex items-center gap-1">
@@ -317,7 +312,7 @@ function SectionRow({ section }: { section: SweepSectionReport }) {
           {failed > 0 && <BugBadge />}
         </span>
       </td>
-      <td className="py-1 pr-3 text-slate-500">
+      <td className="py-1 pr-3 text-faint">
         {first ? `${first.step}@${first.epubSeq}` : "-"}
       </td>
     </tr>

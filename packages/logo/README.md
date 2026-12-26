@@ -27,7 +27,8 @@ with variants:
 
 Only the SM logo has geometry here. The staff and hero logos are ports of the
 prototype as they were, font glyphs and HTML rather than paths; their tuned
-values live in their components (`LogoMD.tsx`, `LogoHero.tsx`):
+values live in their components (`LogoMD.tsx`, `LogoHero.tsx`), except the
+hero's colors (`HERO_COLORS`, `colors.ts`):
 
 - Staff logo: defaults are the fixed 5-line staff (the prototype's MD-0), so it
   renders the same on the server and the client. Random note positions are a
@@ -57,9 +58,9 @@ Board 5 read:
   ([W3C](https://www.w3.org/TR/appmanifest/#icon-masks)). iOS and iPadOS use the
   apple-touch-icons, not the manifest's icons.
 
-The manifest's `background_color` and `theme_color` (`#0f172a`, slate-900) are
-the app shell's, not the logo's; its name and icons are checked against
-`LOGO_NAME` and `ICONS` by Bookplayer's `test/manifest.test.ts`.
+The manifest's `background_color` and `theme_color` (`#0f172a`) are the app
+shell's, not the logo's; its name and icons are checked against `LOGO_NAME` and
+`ICONS` by Bookplayer's `test/manifest.test.ts`.
 
 Regenerate with `bun run icons` in `packages/logo`, then commit the files; `ci`
 does not regenerate them. Each is rasterised at its exact size, no downscaling.
@@ -110,15 +111,15 @@ This package has two entry points:
 
 Files, one concern each:
 
-| File          | Concern                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------- |
-| `geometry.ts` | the drawing, in u: pilcrow (locked), arcs (`LogoParams`, settled defaults), box, bare frame |
-| `tile.ts`     | the logo on a tile: placement (optical offset) and look (`tileStyle`: scheme × finish)      |
-| `sizing.ts`   | CRITICAL: `SMALL_LOGO_MAX_PX`, `LOGO_WIDTH_ON_TILE_RATIO`; which variant at a size          |
-| `colors.ts`   | the color language (sepia, cream, midnight, rust, amber), tile schemes, lockup colors       |
-| `lockup.ts`   | the name and its typography beside the logo                                                 |
-| `render.ts`   | the bare logo and the tile as SVG text, for icon files                                      |
-| `icons.ts`    | the icon files as data: names, sizes, shapes (the files: `scripts/`, see Icons)             |
+| File          | Concern                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| `geometry.ts` | the drawing, in u: pilcrow (locked), arcs (`LogoParams`, settled defaults), box, bare frame    |
+| `tile.ts`     | the logo on a tile: placement (optical offset) and look (`tileStyle`: scheme × finish)         |
+| `sizing.ts`   | CRITICAL: `SMALL_LOGO_MAX_PX`, `LOGO_WIDTH_ON_TILE_RATIO`; which variant at a size             |
+| `colors.ts`   | the color language (sepia, cream, midnight, rust, amber), tile schemes, lockup and hero colors |
+| `lockup.ts`   | the name and its typography beside the logo                                                    |
+| `render.ts`   | the bare logo and the tile as SVG text, for icon files                                         |
+| `icons.ts`    | the icon files as data: names, sizes, shapes (the files: `scripts/`, see Icons)                |
 
 Components, normal use:
 
@@ -135,7 +136,6 @@ Size ladder, 3 Colourway × finish, 4 Lockups & top bar, 5 Icons. A board may us
 `/construction`; values it holds itself are exploration nothing uses yet (Board
 4's lockups on light).
 
-Two exceptions, by decision (#29): `LogoMD` keeps its own staff drawing (font
-glyphs, `currentColor`), and `LogoHero` its paper colors as Tailwind classes
-(amber-50 and amber-950, the same as cream and sepia; stone for its dark paper),
-for its `data-theme="dark"` switch.
+One exception, by decision (#29): `LogoMD` keeps its own staff drawing (font
+glyphs, `currentColor`). `LogoHero` takes `HERO_COLORS` as CSS variables, for
+its `data-theme="dark"` switch.
