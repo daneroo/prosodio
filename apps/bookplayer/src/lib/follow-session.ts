@@ -26,9 +26,11 @@ import {
   nudgeOffset,
   parseStoredOffset,
 } from "#/lib/follow-offset";
+import { START_RATE, nextListeningRate } from "#/lib/listening-rate";
 import { START, applyTick, readClock } from "#/lib/remote-clock";
 import { resolveFollowBook } from "#/server/follow";
 import type { FollowResolution } from "#/lib/identity-map";
+import type { ListeningRate } from "#/lib/listening-rate";
 import type { ClockReading, RemoteClock } from "#/lib/remote-clock";
 import type {
   AudiobookshelfSocket,
@@ -49,6 +51,8 @@ export interface FollowState {
   /** The last tick whose item resolved to a library book. */
   followed: { bookId: string; tick: Tick } | null;
   clock: RemoteClock;
+  /** For showing and for listening times only; the clock keeps its own. */
+  listeningRate: ListeningRate;
   /** Real seconds of lead; see follow-offset. */
   offsetSec: number;
 }
@@ -126,6 +130,7 @@ const NO_TICKS = {
   resolution: null,
   followed: null,
   clock: START,
+  listeningRate: START_RATE,
 };
 const INITIAL: FollowState = {
   status: "idle",
@@ -187,17 +192,21 @@ function onSocketEvent(event: SocketEvent): void {
 }
 
 function onTick(tick: Tick): void {
-  const clock = applyTick(state.clock, tick).clock;
+  const applied = applyTick(state.clock, tick);
+  const read = {
+    lastTick: tick,
+    clock: applied.clock,
+    listeningRate: nextListeningRate(state.listeningRate, applied),
+  };
   const known = state.resolution;
   if (known?.itemId === tick.itemId && !("unknown" in known.result)) {
-    set({ lastTick: tick, clock, ...followedPatch(known.result, tick) });
+    set({ ...read, ...followedPatch(known.result, tick) });
     return;
   }
   // A new item, or one the server didn't know yet (its map rebuilds on a
   // miss, at most once a minute): ask again.
   set({
-    lastTick: tick,
-    clock,
+    ...read,
     resolution: known?.itemId === tick.itemId ? known : null,
   });
   if (resolvingItemId === tick.itemId) return;

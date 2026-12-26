@@ -5,28 +5,28 @@
 Every color in Bookplayer and the ebook is one of 12 values, written once, in
 `apps/bookplayer/src/styles.css`. Use the name: `bg-page`, `text-quiet`.
 
-| Name               | Role                                                  |
-| ------------------ | ----------------------------------------------------- |
-| `page`             | page background, dark ebook background, web manifest  |
-| `surface`          | top and bottom bars, cards                            |
-| `raised`           | fields, slider tracks, hover, neutral badges          |
-| `content`          | text you came to read, dark ebook text, hovered icons |
-| `quiet`            | titles in bars, icons, buttons, secondary text        |
-| `faint`            | times, side notes, disabled controls, placeholders    |
-| `primary`          | the logo's amber: on, or playing now                  |
-| `error`            | failed                                                |
-| `warning`          | needs attention                                       |
-| `success`          | fine, connected                                       |
-| `paper`            | light ebook background                                |
-| `search-highlight` | search result                                         |
+| Name               | Role                                                     |
+| ------------------ | -------------------------------------------------------- |
+| `page`             | page background, dark ebook background, web manifest     |
+| `surface`          | top and bottom bars, cards                               |
+| `raised`           | fields, slider tracks, hover, neutral badges             |
+| `content`          | text you came to read, dark ebook text, hovered icons    |
+| `quiet`            | titles and times in bars, icons, buttons, secondary text |
+| `faint`            | cue times, side notes, disabled controls, placeholders   |
+| `primary`          | the logo's amber: on, or playing now                     |
+| `error`            | failed                                                   |
+| `warning`          | needs attention                                          |
+| `success`          | fine, connected                                          |
+| `paper`            | light ebook background                                   |
+| `search-highlight` | search result                                            |
 
 - **Content is bright, everything around it is quiet.** On the player only the
   ebook's text, the active word and a hovered icon are `content`; at home the
   titles are.
-- **`primary` means only "on" or "playing now"**: active toggles, sliders, the
-  play button, the active word, the active cue's background (its text stays
-  `quiet`), and the ebook chapter on screen in its list. Never focus outlines,
-  badges, checkboxes, menu items or one-shot buttons.
+- **`primary` means only "on" or "playing now"**: active toggles, sliders,
+  timelines, the play button, the active word, the active cue's background (its
+  text stays `quiet`), and the ebook chapter on screen in its list. Never focus
+  outlines, badges, checkboxes, menu items or one-shot buttons.
 - **Same color, other role**: point a name at the list (`border`, `focus`,
   `on-primary`, `word-unmatched`, …), so a role can move without a new value.
 - **Tints** are a name at the one shared strength, `--tint` (`primary-tint`,

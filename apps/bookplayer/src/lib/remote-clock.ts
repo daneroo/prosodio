@@ -3,7 +3,7 @@
  * Pure — no React, no timers; the caller supplies the time.
  *
  * - The rate starts at 1 and is derived from consecutive ticks.
- * - A derived rate outside 0.5–3.5× is a jump (skip): adopt the position,
+ * - A derived rate outside 0.5–3.0× is a jump (skip): adopt the position,
  *   keep the rate.
  * - A gap over 30 s spans a pause: adopt the position, keep the rate. Not
  *   the 15 s freeze threshold: mobile ticks arrive every 15 s ± jitter.
@@ -21,7 +21,7 @@ const PAUSE_GAP_MS = 30_000;
 
 /** Plausible playback rates; a derived rate outside this is a jump. */
 const MIN_RATE = 0.5;
-const MAX_RATE = 3.5;
+const MAX_RATE = 3;
 
 export interface RemoteClock {
   last: Tick | null;

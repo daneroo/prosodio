@@ -1,21 +1,29 @@
 /**
  * Follow player: Bookplayer plays no audio and follows another
- * audiobookshelf client's playback. Owns the follow session and the follow
- * panel, and feeds the shared PlayerView the remote clock's audio position
- * for this book, refreshed several times a second. No audio element, no
- * transcript panel, no keyboard control.
+ * audiobookshelf client's playback. Owns the follow session, and feeds the
+ * shared PlayerView the remote clock's audio position for this book, refreshed
+ * several times a second, and the shared bottom bar what it shows. No audio
+ * element and no keyboard control of the audio.
  *
  * Book switch: when audiobookshelf moves to an item that resolves to another
  * book, navigate there, still following (the session keeps the offset and
- * rate). An unmatched item leaves this book in place with a notice.
+ * rate). An unmatched item leaves this book in place with a message.
  */
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 
-import { FollowPanel } from "#/components/FollowPanel";
+import { BottomBar } from "#/components/BottomBar";
+import { FollowIcons, FollowMessage } from "#/components/FollowStatus";
 import { PlayerView } from "#/components/PlayerView";
+import { Timelines } from "#/components/Timelines";
+import { FollowAudioSettings } from "#/components/settings/FollowAudioSettings";
+import { PlayerSettings } from "#/components/settings/PlayerSettings";
 import { readFollowedPosition, useFollowSession } from "#/lib/follow-session";
+import { followStatus, formatTickAge } from "#/lib/follow-status";
+import { playbackTimes } from "#/lib/playback-times";
 import { useNow } from "#/lib/use-now";
+import type { FollowState } from "#/lib/follow-session";
+import type { ClockReading } from "#/lib/remote-clock";
 import type { BookRow } from "#/server/library";
 import type { FollowConfig } from "#/server/follow";
 
@@ -28,16 +36,11 @@ export function FollowPlayer({
   book: BookRow;
   config: FollowConfig;
 }) {
-  if (!config.configured) {
-    return (
-      <PlayerView
-        book={book}
-        audioPosition={null}
-        bottomBar={<FollowPanel bookId={book.id} session={null} />}
-      />
-    );
-  }
-  return <ConnectedFollowPlayer book={book} url={config.url} />;
+  return config.configured ? (
+    <ConnectedFollowPlayer book={book} url={config.url} />
+  ) : (
+    <FollowView book={book} session={null} reading={null} />
+  );
 }
 
 function ConnectedFollowPlayer({ book, url }: { book: BookRow; url: string }) {
@@ -59,12 +62,72 @@ function ConnectedFollowPlayer({ book, url }: { book: BookRow; url: string }) {
     });
   }, [followedBookId, book.id, navigate]);
 
+  return <FollowView book={book} session={session} reading={reading} />;
+}
+
+/** `session` is null when follow mode is not configured; `reading` is null
+ *  while this book has no audio position. */
+function FollowView({
+  book,
+  session,
+  reading,
+}: {
+  book: BookRow;
+  session: FollowState | null;
+  reading: ClockReading | null;
+}) {
+  const status = followStatus(session, reading);
+  const settings = (
+    <PlayerSettings
+      book={book}
+      audio={
+        <FollowAudioSettings bookId={book.id} offsetSec={session?.offsetSec} />
+      }
+    />
+  );
   return (
     <PlayerView
       book={book}
       audioPosition={reading?.audioPosition ?? null}
+      settings={settings}
       bottomBar={
-        <FollowPanel bookId={book.id} session={session} reading={reading} />
+        <BottomBar
+          settings={settings}
+          lead={
+            <>
+              <FollowIcons status={status} />
+              {session && reading && (
+                <>
+                  {/* As wide as its longest text, so nothing beside it moves. */}
+                  <span
+                    className="w-[3ch] text-right"
+                    title="Since the last tick"
+                  >
+                    {formatTickAge(reading.tickAgeMs)}
+                  </span>
+                  <span title="Rate">
+                    {session.listeningRate.shown.toFixed(2)}×
+                  </span>
+                </>
+              )}
+            </>
+          }
+        >
+          {session && reading ? (
+            <Timelines
+              times={playbackTimes({
+                audioPosition: reading.audioPosition,
+                duration:
+                  book.durationSec ?? session.followed?.tick.duration ?? null,
+                rate: session.listeningRate.shown,
+                // Not read from the audiobook yet (#110): dashes.
+                audioChapters: null,
+              })}
+            />
+          ) : (
+            <FollowMessage status={status} />
+          )}
+        </BottomBar>
       }
     />
   );

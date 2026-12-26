@@ -6,6 +6,7 @@
  */
 import { PlayerDock } from "#/components/PlayerDock";
 import { PlayerView } from "#/components/PlayerView";
+import { PlayerSettings } from "#/components/settings/PlayerSettings";
 import { useAudioTransport } from "#/lib/audio-transport";
 import type { BookRow } from "#/server/library";
 
@@ -18,6 +19,7 @@ export function LocalPlayer({ book }: { book: BookRow }) {
       audioPosition={audio.currentTime}
       onSeek={audio.seek}
       onSkip={audio.skip}
+      settings={<PlayerSettings book={book} />}
       bottomBar={
         <>
           <audio

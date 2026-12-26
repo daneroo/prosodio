@@ -14,7 +14,7 @@ import type { CSSProperties, ReactNode, RefObject } from "react";
 /** Where a panel goes, from the window's edges. */
 export type PopupPlace = Pick<
   CSSProperties,
-  "top" | "right" | "left" | "width"
+  "top" | "right" | "bottom" | "left" | "width"
 >;
 
 interface PopupPanelProps {

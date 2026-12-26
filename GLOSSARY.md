@@ -18,6 +18,10 @@ _Avoid_: reading position, book position, location
 speed.\
 _Avoid_: speed multiplier, pace
 
+**Listening time**: Real time spent listening: audio seconds divided by the rate
+rounded to 0.05. The bottom bar shows positions and time left in it.\
+_Avoid_: real time left, adjusted time
+
 **Link**: The state in which the ebook panel keeps the ebook position on the
 active word as the audio position moves. Navigating the ebook by hand unlinks
 it.\
@@ -151,9 +155,10 @@ _Avoid_: delay, latency, lag
 where you are, then actions on the right, the settings icon last.
 
 **Settings panel**: The one place for settings: a narrow column that opens
-beside the settings icon, on every page. Its groups are App (rescan, lab,
-performance meter, forget the audiobookshelf key) and Ebook (theme, font, trail
-persistence).\
+beside the settings icon, on every page. In the player the bottom bar has the
+icon too. Its groups are App (rescan, lab, performance meter, forget the
+audiobookshelf key), Ebook (theme, font, trail persistence) and, in follow mode,
+Audio (offset, stop following).\
 _Avoid_: settings page, preferences, menu
 
 **Status bar**: The device's strip above the app, with the clock and battery
@@ -203,17 +208,15 @@ each word matched the ebook. Always say "alignment view", never just
 without anything from the ebook. Always say "cues view", never just "cues".\
 _Avoid_: plain view, transcript view
 
-**Bottom bar**: The strip across the bottom of the player. It holds the audio
-control panel, or in follow mode the follow panel.\
-_Avoid_: dock
+**Bottom bar**: The strip across the bottom of the player. In follow mode it
+shows the state of the connection and the remote clock, the time since the last
+tick, the rate, and the position and time left in the audio chapter and in the
+book; in local mode it holds the audio control panel.\
+_Avoid_: dock, follow panel, follow bar
 
 **Audio control panel**: Play, seek, skip, speed and volume for Bookplayer's own
 audio.\
 _Avoid_: transport
-
-**Follow panel**: Follow mode's replacement for the audio control panel:
-connection, remote clock state, and the offset control.\
-_Avoid_: follow bar
 
 ## Logo
 

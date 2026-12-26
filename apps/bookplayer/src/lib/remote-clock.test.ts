@@ -123,6 +123,33 @@ describe("remote clock", () => {
     expect(readAt(back.clock, 22)?.audioPosition).toBeCloseTo(52);
   });
 
+  test("a derived rate up to 3.0 is a rate, above it a jump", () => {
+    const fastest = play([
+      [0, 100],
+      [10, 130],
+    ]);
+    expect(fastest.kinds.at(-1)).toBe("steady");
+    expect(fastest.clock.rate).toBe(3);
+
+    const above = play([
+      [0, 100],
+      [10, 113],
+      [20, 144],
+    ]);
+    expect(above.kinds.at(-1)).toBe("jump");
+    expect(above.clock.rate).toBeCloseTo(1.3);
+    expect(readAt(above.clock, 25)?.audioPosition).toBeCloseTo(144 + 6.5);
+  });
+
+  test("the audio position uses the exact rate, not one rounded to 0.05", () => {
+    const { clock } = play([
+      [0, 100],
+      [10, 112.7],
+    ]);
+    expect(clock.rate).toBeCloseTo(1.27, 10);
+    expect(readAt(clock, 20)?.audioPosition).toBeCloseTo(125.4, 10);
+  });
+
   test("speed change: the mixed tick lands between, the next one catches up", () => {
     // 1× until 15 s, then 2×.
     const mixed = play([

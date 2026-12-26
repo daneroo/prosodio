@@ -2,9 +2,12 @@
  * The settings panel: an icon that opens one narrow column of settings beside
  * it. It is given its groups as content and knows neither the page it is on
  * nor what the settings are. A change to the ebook shows as it is made.
+ *
+ * The top bar's icon drops it down; the bottom bar's makes it rise, starting
+ * at its last group, the one nearest that bar.
  */
 import { Settings2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { PopupPanel } from "#/components/PopupPanel";
@@ -13,19 +16,38 @@ import type { PopupPlace } from "#/components/PopupPanel";
 /** Space between the icon and the panel, in px. */
 const GAP = 8;
 
-export function SettingsPanel({ children }: { children: ReactNode }) {
+interface SettingsPanelProps {
+  opens?: "down" | "up";
+  children: ReactNode;
+}
+
+export function SettingsPanel({
+  opens = "down",
+  children,
+}: SettingsPanelProps) {
   const iconRef = useRef<HTMLButtonElement>(null);
+  const groupsRef = useRef<HTMLDivElement>(null);
   /** null while closed. */
   const [corner, setCorner] = useState<PopupPlace | null>(null);
 
   const open = () => {
     const icon = iconRef.current?.getBoundingClientRect();
     if (!icon) return;
+    const { clientWidth, clientHeight } = document.documentElement;
     setCorner({
-      top: icon.bottom + GAP,
-      right: document.documentElement.clientWidth - icon.right,
+      right: clientWidth - icon.right,
+      ...(opens === "down"
+        ? { top: icon.bottom + GAP }
+        : { bottom: clientHeight - icon.top + GAP }),
     });
   };
+
+  // The panel, a child, has already opened: its layout effect runs first.
+  useLayoutEffect(() => {
+    if (corner && opens === "up") {
+      groupsRef.current?.lastElementChild?.scrollIntoView({ block: "start" });
+    }
+  }, [corner, opens]);
 
   return (
     <>
@@ -51,9 +73,11 @@ export function SettingsPanel({ children }: { children: ReactNode }) {
           place={corner}
           openerRef={iconRef}
           onClosed={() => setCorner(null)}
-          className="max-h-[35dvh] w-88 max-w-[calc(100vw-2rem)] divide-y divide-border sm:max-h-[80dvh]"
+          className="max-h-[35dvh] w-88 max-w-[calc(100vw-2rem)] sm:max-h-[80dvh]"
         >
-          {children}
+          <div ref={groupsRef} className="divide-y divide-border">
+            {children}
+          </div>
         </PopupPanel>
       )}
     </>

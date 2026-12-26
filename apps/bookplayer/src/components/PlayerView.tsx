@@ -17,8 +17,6 @@ import { ScrollingTitle } from "#/components/ScrollingTitle";
 import { SearchPanel } from "#/components/SearchPanel";
 import { TopBar } from "#/components/TopBar";
 import { TranscriptPanel } from "#/components/TranscriptPanel";
-import { AppSettings } from "#/components/settings/AppSettings";
-import { EbookSettings } from "#/components/settings/EbookSettings";
 import {
   ebookNavigationEnabled,
   playerModeFor,
@@ -81,7 +79,9 @@ interface PlayerViewProps {
   /** Skips the audio by seconds, for the arrow keys while the audio has
    *  them. Absent in follow mode. */
   onSkip?: (seconds: number) => void;
-  /** Bottom bar content, owned by the player that renders this view. */
+  /** The settings panel's groups, for the top bar's icon. */
+  settings: ReactNode;
+  /** The bottom bar, owned by the player that renders this view. */
   bottomBar: ReactNode;
 }
 
@@ -92,6 +92,7 @@ export function PlayerView({
   audioPosition,
   onSeek,
   onSkip,
+  settings,
   bottomBar,
 }: PlayerViewProps) {
   // Screen stays awake on both player screens: always on, no setting.
@@ -655,12 +656,7 @@ export function PlayerView({
             }
           />
         }
-        settings={
-          <>
-            <AppSettings />
-            <EbookSettings inspectBookId={canAlign ? book.id : undefined} />
-          </>
-        }
+        settings={settings}
         actions={
           <>
             {canAlign && showsLinkToggle(mode) && (
