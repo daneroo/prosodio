@@ -207,8 +207,7 @@ export interface ArrowKeyInput {
   /** Alt, Ctrl or Meta held: left to the browser. */
   otherModifier: boolean;
   /** Focus is in a field that uses arrow keys itself (an input such as the
-   *  search box or the seek slider, a select such as the ebook chapter
-   *  selector, a textarea, an editable). */
+   *  search box, a select, a textarea, an editable). */
   inField: boolean;
   /** The ebook panel has the keys: the key comes from inside the EPUB's
    *  frame, or the listener last clicked or focused inside the ebook panel.

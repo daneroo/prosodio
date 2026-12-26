@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { SPEED_STEPS } from "#/components/PlayerDock";
+import { parseStoredRate, stepRate } from "#/lib/rate";
 
 /**
  * Audio element lifecycle + transport commands + keyboard transport + position
@@ -13,7 +13,6 @@ export function useAudioTransport(bookId: string) {
   const lastSaveRef = useRef(0);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [volume, setVolumeState] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -29,8 +28,6 @@ export function useAudioTransport(bookId: string) {
         /* persistence is best-effort */
       }
     };
-    const safeDuration = () =>
-      Number.isFinite(audio.duration) ? audio.duration : 0;
 
     const onTimeUpdate = () => {
       setCurrentTime(audio.currentTime);
@@ -41,7 +38,6 @@ export function useAudioTransport(bookId: string) {
       }
     };
     const onLoadedMetadata = () => {
-      setDuration(safeDuration());
       try {
         const saved = Number.parseFloat(
           localStorage.getItem(audioPosKey(bookId)) ?? "",
@@ -53,7 +49,6 @@ export function useAudioTransport(bookId: string) {
         /* resume is best-effort */
       }
     };
-    const onDurationChange = () => setDuration(safeDuration());
     const onPlay = () => setPlaying(true);
     const onPause = () => {
       setPlaying(false);
@@ -65,19 +60,16 @@ export function useAudioTransport(bookId: string) {
     // Restore the global speed preference. defaultPlaybackRate too: loading a
     // media resource resets playbackRate to it.
     try {
-      const stored = Number(localStorage.getItem(SPEED_KEY));
-      if (SPEED_STEPS.includes(stored as (typeof SPEED_STEPS)[number])) {
-        audio.defaultPlaybackRate = stored;
-        audio.playbackRate = stored;
-        setSpeed(stored);
-      }
+      const stored = parseStoredRate(localStorage.getItem(SPEED_KEY));
+      audio.defaultPlaybackRate = stored;
+      audio.playbackRate = stored;
+      setSpeed(stored);
     } catch {
       /* persistence is best-effort */
     }
 
     audio.addEventListener("timeupdate", onTimeUpdate);
     audio.addEventListener("loadedmetadata", onLoadedMetadata);
-    audio.addEventListener("durationchange", onDurationChange);
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
     audio.addEventListener("ended", onPause);
@@ -86,7 +78,6 @@ export function useAudioTransport(bookId: string) {
       if (audio.currentTime > 0) savePos(audio.currentTime);
       audio.removeEventListener("timeupdate", onTimeUpdate);
       audio.removeEventListener("loadedmetadata", onLoadedMetadata);
-      audio.removeEventListener("durationchange", onDurationChange);
       audio.removeEventListener("play", onPlay);
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("ended", onPause);
@@ -116,24 +107,19 @@ export function useAudioTransport(bookId: string) {
     setCurrentTime(audio.currentTime);
   }, []);
 
-  const cycleSpeed = useCallback(() => {
-    setSpeed((current) => {
-      const index = SPEED_STEPS.indexOf(
-        current as (typeof SPEED_STEPS)[number],
-      );
-      const next = SPEED_STEPS[(index + 1) % SPEED_STEPS.length] ?? 1;
-      if (ref.current) {
-        ref.current.defaultPlaybackRate = next;
-        ref.current.playbackRate = next;
-      }
-      try {
-        localStorage.setItem(SPEED_KEY, String(next));
-      } catch {
-        /* persistence is best-effort */
-      }
-      return next;
-    });
-  }, []);
+  const stepSpeed = (direction: 1 | -1) => {
+    const next = stepRate(speed, direction);
+    setSpeed(next);
+    if (ref.current) {
+      ref.current.defaultPlaybackRate = next;
+      ref.current.playbackRate = next;
+    }
+    try {
+      localStorage.setItem(SPEED_KEY, String(next));
+    } catch {
+      /* persistence is best-effort */
+    }
+  };
 
   const setVolume = useCallback((v: number) => {
     setVolumeState(v);
@@ -166,14 +152,13 @@ export function useAudioTransport(bookId: string) {
     ref,
     playing,
     currentTime,
-    duration,
     speed,
     volume,
     error,
     togglePlay,
     seek,
     skip,
-    cycleSpeed,
+    stepSpeed,
     setVolume,
   };
 }

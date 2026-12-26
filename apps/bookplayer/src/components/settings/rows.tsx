@@ -177,6 +177,29 @@ export function StepperRow({
   );
 }
 
+/** A value from 0 to 1. */
+export function SliderRow({
+  icon,
+  name,
+  value,
+  onChange,
+}: RowProps & { value: number; onChange: (value: number) => void }) {
+  return (
+    <label className={ROW}>
+      <IconAndName icon={icon} name={name} />
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={value}
+        onChange={(event) => onChange(event.target.valueAsNumber)}
+        className="h-1 w-32 cursor-pointer appearance-none rounded-full bg-raised accent-primary focus-visible:ring-2 focus-visible:ring-focus"
+      />
+    </label>
+  );
+}
+
 function StepButton({
   icon: Icon,
   label,

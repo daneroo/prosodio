@@ -14,19 +14,13 @@
  * - A tick for another item (book switch) restarts the clock, carrying the
  *   rate over.
  */
+import { MAX_RATE, MIN_RATE, snapRate } from "#/lib/rate";
 import type { Tick } from "#/lib/audiobookshelf-socket";
 
 export const FREEZE_AFTER_MS = 15_000;
 
 /** Longer than any cadence while playing (web 10 s, mobile 15 s ± jitter). */
 const PAUSE_GAP_MS = 30_000;
-
-/** Rate steps per 1×: whole numbers divide exactly, 0.05 doesn't. */
-const RATE_STEPS = 20;
-
-/** Plausible playback rates; a snapped rate outside this is a jump. */
-const MIN_RATE = 0.5;
-const MAX_RATE = 3;
 
 export interface RemoteClock {
   last: Tick | null;
@@ -59,7 +53,7 @@ export function applyTick(
   const realSec = (tick.receivedAt - prev.receivedAt) / 1000;
   const derived = (tick.audioPosition - prev.audioPosition) / realSec;
   if (realSec * 1000 > PAUSE_GAP_MS) return adopt("after-gap");
-  const rate = Math.round(derived * RATE_STEPS) / RATE_STEPS;
+  const rate = snapRate(derived);
   if (!(rate >= MIN_RATE && rate <= MAX_RATE)) return adopt("jump");
   return adopt("steady", rate);
 }

@@ -157,10 +157,10 @@ _Avoid_: delay, latency, lag
 where you are, then actions on the right, the settings icon last.
 
 **Settings panel**: The one place for settings: a narrow column that opens
-beside the settings icon, on every page. In follow mode the bottom bar has the
+beside the settings icon, on every page. In the player the bottom bar has the
 icon too. Its groups are App (rescan, lab, performance meter, forget the
-audiobookshelf key), Ebook (theme, font, trail persistence) and, in follow mode,
-Audio (offset, stop following).\
+audiobookshelf key), Ebook (theme, font, trail persistence) and, in the player,
+the audio group.\
 _Avoid_: settings page, preferences, menu
 
 **Status bar**: The device's strip above the app, with the clock and battery
@@ -210,15 +210,20 @@ each word matched the ebook. Always say "alignment view", never just
 without anything from the ebook. Always say "cues view", never just "cues".\
 _Avoid_: plain view, transcript view
 
-**Bottom bar**: The strip across the bottom of the player. In follow mode it
-shows the state of the connection and the remote clock, the time since the last
-tick, the rate, and the position and time left in the audio chapter and in the
-book; in local mode it holds the audio control panel.\
+**Bottom bar**: The strip across the bottom of the player: the rate, and the
+position and time left in the audio chapter and in the book. Before them, local
+mode has the play button; follow mode has the state of the connection and the
+remote clock, and the time since the last tick.\
 _Avoid_: dock, follow panel, follow bar
 
-**Audio control panel**: Play, seek, skip, speed and volume for Bookplayer's own
-audio.\
-_Avoid_: transport
+**Audio group**: The settings panel's group for the audio. In local mode: skips,
+speed and volume for Bookplayer's own audio. In follow mode: offset and stop
+following.\
+_Avoid_: audio control panel, transport
+
+**Link toggle**: The button that links and unlinks, on the ebook panel's bottom
+edge: faint while linked, prominent when unlinked. Local mode only.\
+_Avoid_: follow button, sync button
 
 ## Logo
 

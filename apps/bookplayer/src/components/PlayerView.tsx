@@ -1,4 +1,4 @@
-import { BookOpenText, Columns2, Link2, Link2Off } from "lucide-react";
+import { BookOpenText, Columns2 } from "lucide-react";
 import {
   Suspense,
   lazy,
@@ -13,6 +13,7 @@ import { epubLocatorAt } from "@prosodio/align/browser";
 
 import { EbookChapterLine } from "#/components/EbookChapterLine";
 import { EMPTY_SEARCH, NO_PAGE_TURNS } from "#/components/EpubReader";
+import { LinkToggle } from "#/components/LinkToggle";
 import { ScrollingTitle } from "#/components/ScrollingTitle";
 import { SearchPanel } from "#/components/SearchPanel";
 import { TopBar } from "#/components/TopBar";
@@ -611,12 +612,6 @@ export function PlayerView({
     );
   }, [linked, sync.activeToken, mode, carryOut]);
 
-  // Top bar toggles: one string serves as both the accessible name and the
-  // hover tooltip, and names the action a click performs.
-  const LinkIcon = linked ? Link2 : Link2Off;
-  const linkLabel = linked
-    ? "Unlink ebook from audio"
-    : "Move ebook to audio position";
   const transcriptPanel = (
     <TranscriptPanel
       bookId={book.id}
@@ -635,6 +630,7 @@ export function PlayerView({
       locateFailure={locateFailure}
     />
   );
+  // Both the toggle's accessible name and its tooltip: what a click does.
   const alignLabel = alignOpen
     ? "Hide transcript panel"
     : "Show transcript panel";
@@ -658,36 +654,20 @@ export function PlayerView({
         }
         settings={settings}
         actions={
-          <>
-            {canAlign && showsLinkToggle(mode) && (
-              <button
-                type="button"
-                onClick={toggleLink}
-                className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
-                  linked ? "text-primary" : "text-quiet"
-                }`}
-                aria-label={linkLabel}
-                aria-pressed={linked}
-                title={linkLabel}
-              >
-                <LinkIcon className="h-4 w-4" />
-              </button>
-            )}
-            {canAlign && (
-              <button
-                type="button"
-                onClick={toggleAlign}
-                className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
-                  alignOpen ? "text-primary" : "text-quiet"
-                }`}
-                aria-label={alignLabel}
-                aria-pressed={alignOpen}
-                title={alignLabel}
-              >
-                <Columns2 className="h-4 w-4" />
-              </button>
-            )}
-          </>
+          canAlign && (
+            <button
+              type="button"
+              onClick={toggleAlign}
+              className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
+                alignOpen ? "text-primary" : "text-quiet"
+              }`}
+              aria-label={alignLabel}
+              aria-pressed={alignOpen}
+              title={alignLabel}
+            >
+              <Columns2 className="h-4 w-4" />
+            </button>
+          )
         }
       />
 
@@ -723,80 +703,87 @@ export function PlayerView({
           // (plan player-sync-core T2.4) so it belongs visually to the
           // reader instead of the whole page.
           <div className="flex h-full min-h-0 flex-col sm:flex-row">
-            <div
-              ref={ebookPanelRef}
-              className="relative flex min-h-0 min-w-0 flex-1 flex-col"
-            >
-              {/* The ebook panel has the arrow keys: a faint outline, drawn
+            {/* The link toggle is on the ebook panel's edge but not in the
+                panel: using it must not give the ebook the arrow keys. */}
+            <div className="relative flex min-h-0 min-w-0 flex-1">
+              <div
+                ref={ebookPanelRef}
+                className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+              >
+                {/* The ebook panel has the arrow keys: a faint outline, drawn
                   over everything so the frame can't cover it. */}
-              {ebookHasKeys && navigable && (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 z-30 border border-faint"
-                />
-              )}
-              <EbookChapterLine
-                snapshot={chapterSnapshot}
-                canTurn={pageTurns}
-                navigable={navigable}
-                searchOpen={panelOpen}
-                onOpenSearch={() => setPanelOpen(true)}
-                onCloseSearch={closeSearch}
-                onPageTurn={turnPage}
-                onChapterPick={pickChapter}
-                onChapterStep={stepChapter}
-              />
-              <div className="relative min-h-0 flex-1">
-                {readerError ? (
-                  // The error stays inside the ebook panel: a usable
-                  // transcript panel beside it remains available.
-                  <div className="flex h-full items-center justify-center p-8">
-                    <div className="text-center">
-                      <p className="mb-1 text-sm text-error">
-                        Unable to load EPUB
-                      </p>
-                      <p className="text-xs text-faint">{readerError}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <Suspense
-                      fallback={
-                        <div className="flex h-full items-center justify-center">
-                          <p className="animate-pulse text-sm text-quiet">
-                            Loading EPUB…
-                          </p>
-                        </div>
-                      }
-                    >
-                      <EpubReader
-                        bookId={book.id}
-                        epubUrl={`/api/epub/${book.id}`}
-                        onController={setController}
-                        onChapterSnapshot={setChapterSnapshot}
-                        onPageTurns={setPageTurns}
-                        onSearchState={setSearchState}
-                        onError={setReaderError}
-                        onWordActivate={canAlign ? onWordActivate : undefined}
-                        onTextLink={followTextLink}
-                        onFrameKeyDown={onFrameKeyDown}
-                        onFramePointerDown={onFramePointerDown}
-                        onSwipe={turnPage}
-                      />
-                    </Suspense>
-                    <SearchPanel
-                      panelOpen={panelOpen}
-                      searchState={searchState}
-                      queryInput={queryInput}
-                      onQueryInput={setQueryInput}
-                      onSubmit={submitSearch}
-                      onClose={closeSearch}
-                      onGotoResult={gotoResult}
-                      onShowResults={showResults}
-                    />
-                  </>
+                {ebookHasKeys && navigable && (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 z-30 border border-faint"
+                  />
                 )}
+                <EbookChapterLine
+                  snapshot={chapterSnapshot}
+                  canTurn={pageTurns}
+                  navigable={navigable}
+                  searchOpen={panelOpen}
+                  onOpenSearch={() => setPanelOpen(true)}
+                  onCloseSearch={closeSearch}
+                  onPageTurn={turnPage}
+                  onChapterPick={pickChapter}
+                  onChapterStep={stepChapter}
+                />
+                <div className="relative min-h-0 flex-1">
+                  {readerError ? (
+                    // The error stays inside the ebook panel: a usable
+                    // transcript panel beside it remains available.
+                    <div className="flex h-full items-center justify-center p-8">
+                      <div className="text-center">
+                        <p className="mb-1 text-sm text-error">
+                          Unable to load EPUB
+                        </p>
+                        <p className="text-xs text-faint">{readerError}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <Suspense
+                        fallback={
+                          <div className="flex h-full items-center justify-center">
+                            <p className="animate-pulse text-sm text-quiet">
+                              Loading EPUB…
+                            </p>
+                          </div>
+                        }
+                      >
+                        <EpubReader
+                          bookId={book.id}
+                          epubUrl={`/api/epub/${book.id}`}
+                          onController={setController}
+                          onChapterSnapshot={setChapterSnapshot}
+                          onPageTurns={setPageTurns}
+                          onSearchState={setSearchState}
+                          onError={setReaderError}
+                          onWordActivate={canAlign ? onWordActivate : undefined}
+                          onTextLink={followTextLink}
+                          onFrameKeyDown={onFrameKeyDown}
+                          onFramePointerDown={onFramePointerDown}
+                          onSwipe={turnPage}
+                        />
+                      </Suspense>
+                      <SearchPanel
+                        panelOpen={panelOpen}
+                        searchState={searchState}
+                        queryInput={queryInput}
+                        onQueryInput={setQueryInput}
+                        onSubmit={submitSearch}
+                        onClose={closeSearch}
+                        onGotoResult={gotoResult}
+                        onShowResults={showResults}
+                      />
+                    </>
+                  )}
+                </div>
               </div>
+              {canAlign && showsLinkToggle(mode) && (
+                <LinkToggle linked={linked} onToggle={toggleLink} />
+              )}
             </div>
             {canAlign && alignOpen && (
               <div className="min-h-0 min-w-0 flex-1 border-t border-border sm:border-l sm:border-t-0">

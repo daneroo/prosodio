@@ -26,7 +26,9 @@ Every color in Bookplayer and the ebook is one of 12 values, written once, in
 - **`primary` means only "on" or "playing now"**: active toggles, sliders,
   timelines, the play button, the active word, the active cue's background (its
   text stays `quiet`), and the ebook chapter on screen in its list. Never focus
-  outlines, badges, checkboxes, menu items or one-shot buttons.
+  outlines, badges, checkboxes, menu items or one-shot buttons. One exception:
+  the link toggle is `faint` while linked and `primary` when unlinked, as the
+  way back to what is playing.
 - **Same color, other role**: point a name at the list (`border`, `focus`,
   `on-primary`, `word-unmatched`, …), so a role can move without a new value.
 - **Tints** are a name at the one shared strength, `--tint` (`primary-tint`,

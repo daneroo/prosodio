@@ -21,6 +21,7 @@ import { PlayerSettings } from "#/components/settings/PlayerSettings";
 import { readFollowedPosition, useFollowSession } from "#/lib/follow-session";
 import { followStatus, formatTickAge } from "#/lib/follow-status";
 import { playbackTimes } from "#/lib/playback-times";
+import { formatRate } from "#/lib/rate";
 import { useNow } from "#/lib/use-now";
 import type { FollowState } from "#/lib/follow-session";
 import type { ClockReading } from "#/lib/remote-clock";
@@ -105,7 +106,7 @@ function FollowView({
                   >
                     {formatTickAge(reading.tickAgeMs)}
                   </span>
-                  <span title="Rate">{session.clock.rate.toFixed(2)}×</span>
+                  <span title="Rate">{formatRate(session.clock.rate)}</span>
                 </>
               )}
             </>
