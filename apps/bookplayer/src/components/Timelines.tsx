@@ -76,7 +76,7 @@ function Track({ timeline }: { timeline: Timeline }) {
   return (
     <span
       aria-hidden
-      className="block h-1 overflow-hidden rounded-full bg-raised"
+      className="block h-0.5 overflow-hidden rounded-full bg-raised"
     >
       <span
         className="block h-full bg-primary"
