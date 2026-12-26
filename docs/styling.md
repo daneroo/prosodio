@@ -16,7 +16,7 @@ Every color in Bookplayer and the ebook is one of 12 values, written once, in
 | `primary`          | the logo's amber: on, or playing now                  |
 | `error`            | failed                                                |
 | `warning`          | needs attention                                       |
-| `success`          | fine, connected                                       |
+| `success`          | fine (lab only: the player says it quietly)           |
 | `paper`            | light ebook background                                |
 | `search-highlight` | search result                                         |
 

@@ -1,16 +1,10 @@
 /**
- * /lab — layout route for the corpus inspection surfaces (plan
- * thoughts/plans/player-sync-core.md, S6/T1.2). Renders the top bar, with the
- * lab's tabs on its second line, and an Outlet; the live "Locate" tab and its
- * two pages (lab.locate.index.tsx, lab.locate.$bookId.tsx) nest under this
- * route via TanStack's path-based file naming (`lab.locate.*` -> children of
- * `lab`).
- * Align/Epub/Parsers are reserved placeholders — surfaces named in S6 but not
- * built yet.
+ * /lab — layout route for the inspection pages: the top bar, with the lab's
+ * tabs on its second line, and an Outlet. Each tab's pages (`lab.locate.*`, …)
+ * nest under it by TanStack's file naming. Parsers is named but not built.
  *
- * Dev-gated the same way as the two locate pages: import.meta.env.DEV is
- * checked before LabLayout mounts, so no hooks run and the Outlet's children
- * never get a chance to fetch outside dev.
+ * Dev only: import.meta.env.DEV is checked before LabLayout mounts, so the
+ * Outlet's children never fetch outside dev.
  */
 import { Link, Outlet, createFileRoute } from "@tanstack/react-router";
 

@@ -20,11 +20,7 @@ import type { ThemeName } from "#/lib/reader-theme";
  *  when one arrives. */
 export type FontName = "iowan" | "charter" | "georgia";
 
-export const FONT_NAMES: ReadonlyArray<FontName> = [
-  "iowan",
-  "charter",
-  "georgia",
-];
+const FONT_NAMES: ReadonlyArray<FontName> = ["iowan", "charter", "georgia"];
 
 export const FONT_STACKS: Record<FontName, string> = {
   iowan: '"Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif',

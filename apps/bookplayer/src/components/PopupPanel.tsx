@@ -86,7 +86,7 @@ export function PopupPanel({
         ref={panelRef}
         tabIndex={-1}
         style={place}
-        className={`absolute overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface text-sm text-quiet shadow-xl outline-none ${className}`}
+        className={`absolute overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface text-sm text-quiet outline-none ${className}`}
       >
         {children}
       </div>

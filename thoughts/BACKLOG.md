@@ -16,7 +16,7 @@ into a spec. Once its spec is published, delete the line. Rules:
       noise.
 - [ ] bookplayer-epub-unclosed-anchor — self-closing page markers
       (`<a id="page_567"/>`) don't close in the reader, so the anchor swallows
-      the rest of the section and `light`/`dark` paint it link-teal. Seen
+      the rest of the section and `light`/`dark` underline it as a link. Seen
       2026-10-17 validating the font override: Cryptonomicon `chapter_54.html`
       (7 markers; manifest says `application/xhtml+xml`), Neuromancer
       `TOCREF-20.html` (5). Points at the section being parsed as HTML, not

@@ -58,9 +58,9 @@ Board 5 read:
   ([W3C](https://www.w3.org/TR/appmanifest/#icon-masks)). iOS and iPadOS use the
   apple-touch-icons, not the manifest's icons.
 
-The manifest's `background_color` and `theme_color` (`#0f172a`) are the app
-shell's, not the logo's; its name and icons are checked against `LOGO_NAME` and
-`ICONS` by Bookplayer's `test/manifest.test.ts`.
+The manifest's `background_color` and `theme_color` are the app shell's `page`,
+not the logo's; its name and icons are checked against `LOGO_NAME` and `ICONS`
+by Bookplayer's `test/manifest.test.ts`.
 
 Regenerate with `bun run icons` in `packages/logo`, then commit the files; `ci`
 does not regenerate them. Each is rasterised at its exact size, no downscaling.

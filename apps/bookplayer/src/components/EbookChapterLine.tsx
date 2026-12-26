@@ -74,7 +74,7 @@ export function EbookChapterLine({
       <div className="flex items-center gap-1">
         <Step
           icon={ChevronsLeft}
-          label="Previous chapter"
+          label="Previous ebook chapter"
           disabled={!navigable || !canStep.back}
           onStep={() => onChapterStep(-1)}
         />
@@ -99,7 +99,7 @@ export function EbookChapterLine({
               <ScrollingTitle
                 text={
                   chapters.find((chapter) => chapter.id === onScreenId)
-                    ?.label ?? "Chapters…"
+                    ?.label ?? "Ebook chapters…"
                 }
               />
               <ChevronDown className="h-3.5 w-3.5 shrink-0" />
@@ -114,7 +114,7 @@ export function EbookChapterLine({
         />
         <Step
           icon={ChevronsRight}
-          label="Next chapter"
+          label="Next ebook chapter"
           disabled={!navigable || !canStep.forward}
           onStep={() => onChapterStep(1)}
         />
