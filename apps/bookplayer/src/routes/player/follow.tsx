@@ -40,7 +40,10 @@ function FollowPage() {
 function FollowConnection({ url }: { url: string }) {
   const session = useFollowSession(url);
   const navigate = useNavigate();
-  const followedBookId = session.followed?.bookId;
+  // The session keeps the last book when the key is rejected; leaving then
+  // would take away the form that asks for a new one.
+  const followedBookId =
+    session.status === "authenticated" ? session.followed?.bookId : undefined;
   useEffect(() => {
     if (!followedBookId) return;
     void navigate({

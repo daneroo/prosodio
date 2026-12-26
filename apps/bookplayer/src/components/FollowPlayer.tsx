@@ -118,7 +118,9 @@ function FollowView({
             <Timelines
               times={playbackTimes({
                 audioPosition: reading.audioPosition,
-                duration: book.durationSec,
+                // The library has none until its scan has read the file.
+                duration:
+                  book.durationSec ?? session.clock.last?.duration ?? null,
                 rate: session.clock.rate,
                 audioChapters,
               })}
