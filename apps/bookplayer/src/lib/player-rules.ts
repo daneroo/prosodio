@@ -141,8 +141,8 @@ export function showsLinkToggle(mode: PlayerMode): boolean {
   return mode === "local-mode";
 }
 
-/** Whether the ebook navigation controls (the ebook chapter selector,
- *  `«` `‹` `›` `»`, search) are enabled; follow mode shows them disabled. */
+/** Whether the ebook navigation controls (`«` `‹` `›` `»`, search, picking in
+ *  the ebook chapter selector) are enabled; in follow mode none is. */
 export function ebookNavigationEnabled(mode: PlayerMode): boolean {
   return mode === "local-mode";
 }

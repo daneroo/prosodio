@@ -105,7 +105,7 @@ body {
    the server cannot read, and React does not guarantee that hydration patches
    up attribute mismatches — so a state-rendered background kept the server's
    white behind a dark page. In `dark` it matches the app's page exactly, so
-   the pane and the toolbar read as one surface. */
+   the pane and the line above it read as one surface. */
 .reader-surface {
   background: var(--ebook-page);
 }

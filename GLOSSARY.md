@@ -164,11 +164,13 @@ _Avoid_: top bar (for this strip)
 present when Prosodio runs in a tab rather than from the Home Screen icon.\
 _Avoid_: top bar (for this strip)
 
-**Ebook panel**: The EPUB, with its toolbar and search.\
+**Ebook panel**: The EPUB and its search, under a line with the ebook chapter on
+screen between the page and chapter steps.\
 _Avoid_: reader pane, reader band
 
-**Ebook chapter selector**: The ebook panel's list of ebook chapters. It shows
-the ebook chapter on screen.\
+**Ebook chapter selector**: The ebook panel's list of ebook chapters, opened
+from the ebook chapter on screen, which it marks. In follow mode it is only to
+look at.\
 _Avoid_: chapter selector (unqualified), chapters menu, TOC dropdown
 
 **Ebook navigation**: Any move of the ebook position that the user makes, such

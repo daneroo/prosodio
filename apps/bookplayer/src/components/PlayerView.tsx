@@ -11,8 +11,9 @@ import type { FormEvent, ReactNode } from "react";
 
 import { epubLocatorAt } from "@prosodio/align/browser";
 
+import { EbookChapterLine } from "#/components/EbookChapterLine";
 import { EMPTY_SEARCH, NO_PAGE_TURNS } from "#/components/EpubReader";
-import { ReaderToolbar } from "#/components/ReaderToolbar";
+import { ScrollingTitle } from "#/components/ScrollingTitle";
 import { SearchPanel } from "#/components/SearchPanel";
 import { TopBar } from "#/components/TopBar";
 import { TranscriptPanel } from "#/components/TranscriptPanel";
@@ -360,7 +361,7 @@ export function PlayerView({
     [controller, navigateEbook],
   );
   // Who has the arrow keys. The ebook panel gets them from a click, tap or
-  // focus inside it (its text, toolbar, search) and gives them back to the
+  // focus inside it (its text, the line above it, search) and gives them back to the
   // audio on one anywhere else in the page; nothing yet means the audio.
   // Kept as state, not read from document.activeElement: epub.js replaces
   // its frame on every section change, which drops the focus to the body
@@ -642,15 +643,17 @@ export function PlayerView({
       {/* Reader controls (chapters, pages, search) live in the ebook panel. */}
       <TopBar
         title={
-          <>
-            {book.title}
-            {book.author && (
-              <span className="hidden text-faint sm:inline">
-                {" "}
-                — {book.author}
-              </span>
-            )}
-          </>
+          <ScrollingTitle
+            text={book.title}
+            after={
+              book.author && (
+                <span className="hidden text-faint sm:inline">
+                  {" "}
+                  — {book.author}
+                </span>
+              )
+            }
+          />
         }
         settings={
           <>
@@ -719,30 +722,28 @@ export function PlayerView({
           // Transcript split (plan D3): desktop side-by-side 50/50, mobile
           // stacks vertically; closed = full-band reader (EpubReader's
           // ResizeObserver re-paginates on toggle). The ebook panel is a
-          // flex column: ReaderToolbar on top, then the reader fills the
-          // rest; SearchPanel is anchored to the content area below the
-          // toolbar (plan player-sync-core T2.4) so it belongs visually to
-          // the reader instead of the whole page.
+          // flex column: the ebook chapter line on top, then the reader fills the
+          // rest; SearchPanel is anchored to the content area below the line
+          // (plan player-sync-core T2.4) so it belongs visually to the
+          // reader instead of the whole page.
           <div className="flex h-full min-h-0 flex-col sm:flex-row">
             <div
               ref={ebookPanelRef}
               className="relative flex min-h-0 min-w-0 flex-1 flex-col"
             >
               {/* The ebook panel has the arrow keys: a faint outline, drawn
-                  over everything so the frame and toolbar can't cover it. */}
+                  over everything so the frame can't cover it. */}
               {ebookHasKeys && navigable && (
                 <div
                   aria-hidden
                   className="pointer-events-none absolute inset-0 z-30 border border-faint"
                 />
               )}
-              <ReaderToolbar
-                chapters={chapterSnapshot.chapters}
-                onScreenId={chapterSnapshot.onScreenId}
-                canStep={chapterSnapshot.canStep}
+              <EbookChapterLine
+                snapshot={chapterSnapshot}
                 canTurn={pageTurns}
                 navigable={navigable}
-                panelOpen={panelOpen}
+                searchOpen={panelOpen}
                 onOpenSearch={() => setPanelOpen(true)}
                 onCloseSearch={closeSearch}
                 onPageTurn={turnPage}
