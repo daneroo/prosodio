@@ -691,7 +691,7 @@ export function PlayerView({
     : "Show transcript panel";
 
   return (
-    <div className="flex h-dvh flex-col bg-page text-content">
+    <div className="flex h-dvh flex-col bg-page text-quiet">
       {/* Top bar: navigation + book identity + link/alignment/lab toggles.
           Reader controls (Chapters/pager/search) live with the ebook panel
           below (plan player-sync-core T2.4). */}
@@ -790,12 +790,12 @@ export function PlayerView({
               ref={ebookPanelRef}
               className="relative flex min-h-0 min-w-0 flex-1 flex-col"
             >
-              {/* The ebook panel has the arrow keys: a quiet outline, drawn
+              {/* The ebook panel has the arrow keys: a faint outline, drawn
                   over everything so the frame and toolbar can't cover it. */}
               {ebookHasKeys && navigable && (
                 <div
                   aria-hidden
-                  className="pointer-events-none absolute inset-0 z-30 border border-primary-tint"
+                  className="pointer-events-none absolute inset-0 z-30 border border-faint"
                 />
               )}
               <ReaderToolbar

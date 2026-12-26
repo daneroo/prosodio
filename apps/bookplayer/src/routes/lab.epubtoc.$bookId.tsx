@@ -251,9 +251,9 @@ function ChapterTable({
 
 const OUTCOME_CLASS: Record<Outcome, string> = {
   direct: "text-success",
-  "toc-relative": "text-primary",
-  "path-end": "text-primary",
-  "other-extension": "text-primary",
+  "toc-relative": "text-content",
+  "path-end": "text-content",
+  "other-extension": "text-content",
   descendant: "text-quiet",
   broken: "font-semibold text-error",
 };
@@ -344,7 +344,7 @@ function Candidates({ row }: { row: ChapterRow }) {
       <tbody>
         {row.candidates.map((candidate) => (
           <tr key={candidate.name}>
-            <td className="pr-3 text-primary">{candidate.name}</td>
+            <td className="pr-3 text-content">{candidate.name}</td>
             <td className="pr-3 text-quiet">{candidate.path ?? "—"}</td>
             <td className="pr-3 text-quiet">{candidate.anchor ?? "—"}</td>
             <td className="pr-3 text-quiet">

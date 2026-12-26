@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
+import { LOCKUP_COLORS } from "@prosodio/logo";
 import { compile } from "tailwindcss";
 
 import {
   COLOR_NAMES,
+  colorValue,
+  contrast,
   lookAlikes,
   rawColorsInSource,
   stylesheetColors,
@@ -26,6 +29,10 @@ describe("the color list in styles.css", () => {
     expect(lookAlikes(list)).toEqual([]);
   });
 
+  test("takes its primary from the logo's amber", () => {
+    expect(colorValue(stylesheet, "color-primary")).toBe(LOCKUP_COLORS.logo);
+  });
+
   test("gives the web manifest its page color", async () => {
     const manifest = await Bun.file(
       join(app, "public/manifest.webmanifest"),
@@ -33,6 +40,47 @@ describe("the color list in styles.css", () => {
     const page = list.find(({ name }) => name === "page")?.value;
     expect(manifest.background_color).toBe(page);
     expect(manifest.theme_color).toBe(page);
+  });
+});
+
+describe("contrast", () => {
+  const value = (name: string) => colorValue(stylesheet, `color-${name}`);
+
+  test("the dark ebook's text has the highest of the text colors", () => {
+    const dark = stylesheet.split('[data-reader-theme="dark"] {')[1];
+    if (!dark) throw new Error("No dark reading theme in styles.css");
+    // The theme's names point back into the list, which comes before it.
+    const css = dark + stylesheet;
+    const page = colorValue(css, "ebook-page");
+    const ebook = contrast(colorValue(css, "ebook-text"), page);
+    for (const name of [
+      "quiet",
+      "faint",
+      "primary",
+      "error",
+      "warning",
+      "success",
+    ]) {
+      expect(ebook, name).toBeGreaterThan(contrast(value(name), page));
+    }
+  });
+
+  test.each([
+    ["quiet", 4.5],
+    ["faint", 3],
+  ])("%s text is at least %d:1 on every app background", (name, least) => {
+    for (const background of ["page", "surface", "raised"]) {
+      expect(
+        contrast(value(name), value(background)),
+        background,
+      ).toBeGreaterThanOrEqual(least);
+    }
+  });
+
+  test("text on primary is at least 4.5:1", () => {
+    expect(
+      contrast(value("on-primary"), value("primary")),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });
 

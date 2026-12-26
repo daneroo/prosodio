@@ -154,19 +154,19 @@ function BookIdentity({
       <div className="min-w-0">
         <p className="max-w-44 truncate text-xs font-semibold">{title}</p>
         {author && (
-          <p className="max-w-44 truncate text-[11px] text-quiet">{author}</p>
+          <p className="max-w-44 truncate text-[11px] text-faint">{author}</p>
         )}
         <div className="mt-0.5 flex gap-1">
           <span className="rounded bg-raised px-1 py-px text-[9px] text-quiet">
             M4B
           </span>
           {hasEpub && (
-            <span className="rounded bg-primary-tint px-1 py-px text-[9px] text-primary">
+            <span className="rounded bg-raised px-1 py-px text-[9px] text-quiet">
               EPUB
             </span>
           )}
           {hasVtt && (
-            <span className="rounded bg-success-tint px-1 py-px text-[9px] text-success">
+            <span className="rounded bg-raised px-1 py-px text-[9px] text-quiet">
               VTT
             </span>
           )}

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @source "../../../components";
 
-/* Every color of the app and the ebook: 13 values, each written once.
+/* Every color of the app and the ebook: 12 values, each written once.
    Tailwind's own palette is off, so a class like bg-slate-900 does nothing.
    docs/styling.md has their roles and the rules; test/colors.test.ts enforces
    them. Adding a value needs Daniel's yes. */
@@ -9,26 +9,27 @@
   --color-*: initial;
   --color-page: #0f172a;
   --color-surface: #1d293d;
-  --color-raised: #314158;
-  --color-content: #e2e8f0;
-  --color-quiet: #90a1b9;
-  --color-faint: #62748e;
-  --color-primary: #00b8db;
+  --color-raised: #2e3b50;
+  --color-content: #d9e0ea;
+  --color-quiet: #98a8bf;
+  --color-faint: #7587a1;
+  /* The logo's amber. @prosodio/logo repeats it; a test keeps them equal. */
+  --color-primary: oklch(0.8 0.125 68);
   --color-error: #ff637e;
-  --color-warning: #fe9a00;
+  --color-warning: #f0d818;
   --color-success: #00d492;
   --color-paper: #ffffff;
-  /* Drawn over the ebook's text, so their transparency is part of them. */
-  --color-word-highlight: rgb(251 191 36 / 0.22);
+  /* Drawn over the ebook's text, so its transparency is part of it. */
   --color-search-highlight: rgb(166 132 255 / 0.35);
 }
 
-/* Roles that share a value: each points to a name above, or is a tint of one,
-   all tints at the same strength. */
+/* Roles that share a value: each points to a name above, or is a tint of one.
+   All tints have the same strength, except the word highlight, which is drawn
+   over the ebook's text and has its own. */
 @theme {
-  --tint: 25%;
+  --tint: 15%;
   --color-border: var(--color-raised);
-  --color-focus: var(--color-primary);
+  --color-focus: var(--color-quiet);
   --color-on-primary: var(--color-page);
   --color-primary-tint: color-mix(
     in oklab,
@@ -48,6 +49,11 @@
   --color-error-tint: color-mix(
     in oklab,
     var(--color-error) var(--tint),
+    transparent
+  );
+  --color-word-highlight: color-mix(
+    in oklab,
+    var(--color-primary) 30%,
     transparent
   );
   /* Transcript panel. */
@@ -107,7 +113,7 @@ body {
 
 /* Word highlight and search result: rounded pills drawn by epub.js in an SVG
    overlay above the book, so they never move the text. Their shape is set in
-   EpubReader; their colors come from the list, transparency included, the
+   EpubReader; their colors are the names above, transparency included, the
    same in every reading theme. The rules override epub.js's own default
    attributes (yellow fill, 0.3 fill-opacity, multiply blend). */
 g.bp-align-hl,

@@ -2,7 +2,7 @@
 
 ## Colors: one closed list
 
-Every color in Bookplayer and the ebook is one of 13 values, written once, in
+Every color in Bookplayer and the ebook is one of 12 values, written once, in
 `apps/bookplayer/src/styles.css`. Use the name: `bg-page`, `text-quiet`.
 
 | Name               | Role                                                  |
@@ -11,23 +11,28 @@ Every color in Bookplayer and the ebook is one of 13 values, written once, in
 | `surface`          | bottom bar, cards                                     |
 | `raised`           | fields, slider tracks, hover, neutral badges          |
 | `content`          | text you came to read, dark ebook text, hovered icons |
-| `quiet`            | icons, buttons, secondary text                        |
+| `quiet`            | titles in bars, icons, buttons, secondary text        |
 | `faint`            | times, side notes, disabled controls, placeholders    |
-| `primary`          | on, or playing now                                    |
+| `primary`          | the logo's amber: on, or playing now                  |
 | `error`            | failed                                                |
 | `warning`          | needs attention                                       |
 | `success`          | fine, connected                                       |
 | `paper`            | light ebook background                                |
-| `word-highlight`   | active word, word trail                               |
 | `search-highlight` | search result                                         |
 
+- **Content is bright, everything around it is quiet.** On the player only the
+  ebook's text, the active word and a hovered icon are `content`; at home the
+  titles are.
+- **`primary` means only "on" or "playing now"**: active toggles, sliders, the
+  play button, the active cue and word. Never focus outlines, badges,
+  checkboxes, menu items or one-shot buttons.
 - **Same color, other role**: point a name at the list (`border`, `focus`,
   `on-primary`, `word-unmatched`, …), so a role can move without a new value.
 - **Tints** are a name at the one shared strength, `--tint` (`primary-tint`,
-  `error-tint`, …). Never `bg-primary/40`.
+  `error-tint`, …). Never `bg-primary/40`. `word-highlight` (active word, word
+  trail) is `primary` at its own strength.
 - **A new value needs Daniel's yes.** Changing one, or moving a role, doesn't.
-- **Disabled** is `disabled:text-faint`; a filled button also gets
-  `disabled:bg-raised`.
+- **Disabled** is `disabled:text-faint`.
 - **The ebook** gets `--ebook-page` and `--ebook-text` per reading theme, read
   from the stylesheet and injected into its iframe. The Book theme injects
   nothing.
@@ -36,8 +41,9 @@ Every color in Bookplayer and the ebook is one of 13 values, written once, in
   them from there, so they hold no raw color either.
 
 `test/colors.test.ts` fails on a raw color in a component (the app's or
-`components/`), a value outside the list, two values that look alike, and a web
-manifest that differs from `page`.
+`components/`), a value outside the list, two values that look alike, too little
+contrast, a `primary` that differs from the logo's amber, and a web manifest
+that differs from `page`.
 
 ## The rest
 

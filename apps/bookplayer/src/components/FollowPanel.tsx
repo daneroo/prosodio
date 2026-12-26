@@ -59,10 +59,7 @@ export function FollowPanel({
           </span>
           {reading ? (
             <>
-              <span
-                className="text-content"
-                data-testid="follow-audio-position"
-              >
+              <span className="text-quiet" data-testid="follow-audio-position">
                 {formatCompactDuration(reading.audioPosition)}
               </span>
               <span title="Since the last tick" data-testid="follow-tick-age">
@@ -157,7 +154,7 @@ function ClockGlyph({
     return (
       <Glyph
         icon={Snowflake}
-        className="text-primary"
+        className="text-warning"
         label="Frozen: no tick for 15 s"
       />
     );

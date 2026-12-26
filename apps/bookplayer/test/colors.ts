@@ -19,7 +19,6 @@ export const COLOR_NAMES = [
   "warning",
   "success",
   "paper",
-  "word-highlight",
   "search-highlight",
 ];
 
@@ -135,20 +134,43 @@ export function lookAlikes(
   );
 }
 
+/** The value behind `--name`, following names that point to another name. */
+export function colorValue(css: string, name: string): string {
+  const value = css.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1];
+  if (!value) throw new Error(`No color named ${name}`);
+  const target = value.match(/^var\(--([\w-]+)\)$/)?.[1];
+  return target ? colorValue(css, target) : value;
+}
+
+/** WCAG contrast ratio of two opaque colors, 1 to 21. */
+export function contrast(a: string, b: string): number {
+  const [low, high] = [a, b]
+    .map((value) => {
+      const [red, green, blue] = linearRgb(value);
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    })
+    .sort((x, y) => x - y) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+}
+
 function distance(a: string, b: string): number {
   const from = okLab(a);
   const to = okLab(b);
   return Math.hypot(...from.map((channel, i) => channel - (to[i] ?? 0)));
 }
 
-/** https://bottosson.github.io/posts/oklab/ */
-function okLab(value: string): [number, number, number] {
+function linearRgb(value: string): [number, number, number] {
   const color = Bun.color(value, "{rgb}");
   if (!color) throw new Error(`Not a color: ${value}`);
-  const [r, g, b] = [color.r, color.g, color.b].map((channel) => {
+  return [color.r, color.g, color.b].map((channel) => {
     const c = channel / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   }) as [number, number, number];
+}
+
+/** https://bottosson.github.io/posts/oklab/ */
+function okLab(value: string): [number, number, number] {
+  const [r, g, b] = linearRgb(value);
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);

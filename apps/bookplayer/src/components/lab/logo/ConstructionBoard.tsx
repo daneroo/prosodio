@@ -134,12 +134,12 @@ const guides = [
   {
     label: `bowl centre · ${PILCROW.bowl / 2}u`,
     y: tileY(PILCROW.bowl / 2),
-    color: "text-primary",
+    color: "text-quiet",
   },
   {
     label: `arc centre · ${round(logo.arcCenter.y, 1)}u`,
     y: tileY(logo.arcCenter.y),
-    color: "text-warning",
+    color: "text-success",
   },
   {
     label: `stem midpoint · ${PILCROW.height / 2}u`,

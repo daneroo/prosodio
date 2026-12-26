@@ -147,7 +147,7 @@ function Home() {
                 setSearch(e.target.value);
                 setPage(0);
               }}
-              className="w-full rounded-lg border border-border bg-raised py-2 pl-10 pr-9 text-sm text-content outline-none transition-colors placeholder:text-faint focus:border-focus"
+              className="w-full rounded-lg border border-border bg-raised py-2 pl-10 pr-9 text-sm text-quiet outline-none transition-colors placeholder:text-faint focus:border-focus"
             />
             {search && (
               <button
@@ -187,7 +187,7 @@ function Home() {
                   setFilters((f) => ({ ...f, epub: e.target.checked }));
                   setPage(0);
                 }}
-                className="accent-primary"
+                className="accent-quiet"
               />
               EPUB
             </label>
@@ -199,7 +199,7 @@ function Home() {
                   setFilters((f) => ({ ...f, vtt: e.target.checked }));
                   setPage(0);
                 }}
-                className="accent-primary"
+                className="accent-quiet"
               />
               VTT
             </label>
@@ -292,9 +292,9 @@ function BookCard({ book, hydrated }: { book: BookRow; hydrated: boolean }) {
               : "Not started"}
           </p>
           <div className="mt-1.5 flex gap-1">
-            <Badge label="M4B" tone="quiet" />
-            {book.hasEpub && <Badge label="EPUB" tone="primary" />}
-            {book.hasVtt && <Badge label="VTT" tone="success" />}
+            <Badge label="M4B" />
+            {book.hasEpub && <Badge label="EPUB" />}
+            {book.hasVtt && <Badge label="VTT" />}
           </div>
         </div>
       </Link>
@@ -337,16 +337,9 @@ function loadProgress(bookId: string): number | null {
   }
 }
 
-function Badge({ label, tone }: { label: string; tone: string }) {
-  const tones: Record<string, string> = {
-    quiet: "bg-raised text-quiet",
-    primary: "bg-primary-tint text-primary",
-    success: "bg-success-tint text-success",
-  };
+function Badge({ label }: { label: string }) {
   return (
-    <span
-      className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${tones[tone] ?? tones.quiet}`}
-    >
+    <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] font-medium text-quiet">
       {label}
     </span>
   );

@@ -418,7 +418,7 @@ function Totals({ totals, rows }: { totals: CorpusTotals; rows: number }) {
       <ul className="ml-4">
         {CANDIDATES.map((name) => (
           <li key={name}>
-            <span className="text-primary">{name}</span>
+            <span className="text-content">{name}</span>
             {name === "toc-relative" && " (standard, always kept)"}:{" "}
             {totals.wins[name]} chapters won · vs today{" "}
             {totals.rescuesVsToday[name].length} books · unique rescues{" "}
@@ -545,7 +545,7 @@ function buildColumns(
     },
     ...CANDIDATES.map((name): LabColumn<Row> => ({
       header: name,
-      className: "tabular-nums text-primary",
+      className: "tabular-nums text-content",
       cell: (row) => count(row, (s) => s.outcomes[name]),
     })),
     {

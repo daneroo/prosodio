@@ -133,9 +133,7 @@ export function ReaderToolbar({
       <button
         type="button"
         onClick={onCycleTheme}
-        className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
-          theme === "default" ? "text-quiet" : "text-primary"
-        }`}
+        className="p-1 text-quiet transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus"
         aria-label={`${themeLabel} — tap to cycle`}
       >
         <ThemeIcon className="h-4 w-4" />

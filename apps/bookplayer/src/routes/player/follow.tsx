@@ -34,7 +34,9 @@ function FollowPage() {
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <h1 className="text-sm font-medium">Follow audiobookshelf</h1>
+        <h1 className="text-sm font-medium text-quiet">
+          Follow audiobookshelf
+        </h1>
       </header>
       <main className="mx-auto w-full max-w-md p-6">
         {config.configured ? (

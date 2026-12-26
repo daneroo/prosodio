@@ -52,13 +52,13 @@ export function SearchPanel({
               value={queryInput}
               onChange={(e) => onQueryInput(e.target.value)}
               placeholder="Search this book…"
-              className="min-w-0 flex-1 rounded bg-raised px-2 py-1.5 text-sm text-content outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-focus"
+              className="min-w-0 flex-1 rounded bg-raised px-2 py-1.5 text-sm text-quiet outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-focus"
               autoFocus
             />
             <button
               type="submit"
               disabled={searching}
-              className="rounded bg-primary px-2.5 py-1.5 text-sm text-on-primary disabled:bg-raised disabled:text-faint"
+              className="rounded border border-border px-2.5 py-1.5 text-sm text-quiet transition-colors hover:text-content disabled:text-faint"
             >
               {searching ? "…" : "Go"}
             </button>

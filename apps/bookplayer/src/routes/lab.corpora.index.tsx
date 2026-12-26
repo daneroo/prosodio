@@ -178,7 +178,7 @@ function CorporaReport({
           type="checkbox"
           checked={problemsOnly}
           onChange={(e) => setProblemsOnly(e.target.checked)}
-          className="accent-primary"
+          className="accent-quiet"
         />
         Problems only
       </label>
