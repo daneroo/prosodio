@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { PopupPanel } from "#/components/PopupPanel";
-import type { PopupCorner } from "#/components/PopupPanel";
+import type { PopupPlace } from "#/components/PopupPanel";
 
 /** Space between the icon and the panel, in px. */
 const GAP = 8;
@@ -16,7 +16,7 @@ const GAP = 8;
 export function SettingsPanel({ children }: { children: ReactNode }) {
   const iconRef = useRef<HTMLButtonElement>(null);
   /** null while closed. */
-  const [corner, setCorner] = useState<PopupCorner | null>(null);
+  const [corner, setCorner] = useState<PopupPlace | null>(null);
 
   const open = () => {
     const icon = iconRef.current?.getBoundingClientRect();
@@ -48,7 +48,7 @@ export function SettingsPanel({ children }: { children: ReactNode }) {
       {corner && (
         <PopupPanel
           label="Settings"
-          corner={corner}
+          place={corner}
           openerRef={iconRef}
           onClosed={() => setCorner(null)}
           className="max-h-[35dvh] w-88 max-w-[calc(100vw-2rem)] divide-y divide-border sm:max-h-[80dvh]"

@@ -34,6 +34,7 @@ Every color in Bookplayer and the ebook is one of 12 values, written once, in
   trail) is `primary` at its own strength.
 - **A new value needs Daniel's yes.** Changing one, or moving a role, doesn't.
 - **Disabled** is `disabled:text-faint`.
+- **Scrollbars** are `faint` on a clear track, set once on `html`.
 - **The ebook** gets `--ebook-page` and `--ebook-text` per reading theme, read
   from the stylesheet and injected into its iframe. The Book theme injects
   nothing.

@@ -1,6 +1,6 @@
 /**
- * The line above the ebook's text: « ‹ the ebook chapter on screen › », then
- * search at the right. Tapping the ebook chapter opens the whole list. Free of
+ * The line above the ebook's text: « ‹ at the left edge, › » and search at the
+ * right, the ebook chapter on screen centered between. Tapping the ebook chapter opens the whole list. Free of
  * alignment and sync knowledge: its page turns, chapter steps and picks go
  * up to the player view, which passes them through the ebook navigation gate.
  */
@@ -18,7 +18,6 @@ import type { LucideIcon } from "lucide-react";
 
 import { EbookChapterList } from "#/components/EbookChapterList";
 import { ScrollingTitle } from "#/components/ScrollingTitle";
-import type { PopupCorner } from "#/components/PopupPanel";
 import type {
   EbookChapterId,
   EbookChapterSnapshot,
@@ -59,17 +58,20 @@ export function EbookChapterLine({
 }: EbookChapterLineProps) {
   const { chapters, onScreenId, canStep } = snapshot;
   const chapterRef = useRef<HTMLButtonElement>(null);
-  const lineRef = useRef<HTMLDivElement>(null);
-  /** The list's corner, under the line; null while closed. */
-  const [corner, setCorner] = useState<PopupCorner | null>(null);
+  /** Where the list opens, under the name; null while closed. */
+  const [under, setUnder] = useState<{ top: number; center: number } | null>(
+    null,
+  );
   const openList = () => {
-    const line = lineRef.current?.getBoundingClientRect();
-    if (line) setCorner({ top: line.bottom, left: line.left });
+    const name = chapterRef.current?.getBoundingClientRect();
+    if (name) {
+      setUnder({ top: name.bottom, center: (name.left + name.right) / 2 });
+    }
   };
 
   return (
     <div className="shrink-0 px-3 py-1">
-      <div ref={lineRef} className="flex items-center gap-1">
+      <div className="flex items-center gap-1">
         <Step
           icon={ChevronsLeft}
           label="Previous chapter"
@@ -82,24 +84,28 @@ export function EbookChapterLine({
           disabled={!navigable || !canTurn.back}
           onStep={() => onPageTurn(-1)}
         />
-        {chapters.length > 0 && (
-          <button
-            ref={chapterRef}
-            type="button"
-            onClick={openList}
-            className="flex min-w-0 items-center gap-1 px-1 py-1 text-sm text-quiet transition-colors hover:text-content outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            aria-haspopup="dialog"
-            aria-expanded={corner !== null}
-          >
-            <ScrollingTitle
-              text={
-                chapters.find((chapter) => chapter.id === onScreenId)?.label ??
-                "Chapters…"
-              }
-            />
-            <ChevronDown className="h-3.5 w-3.5 shrink-0" />
-          </button>
-        )}
+        {/* Takes all the space between, so the controls stay in place whatever
+            the name's length. */}
+        <div className="flex min-w-0 flex-1 justify-center">
+          {chapters.length > 0 && (
+            <button
+              ref={chapterRef}
+              type="button"
+              onClick={openList}
+              className="flex min-w-0 items-center gap-1 px-1 py-1 text-sm text-quiet transition-colors hover:text-content outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              aria-haspopup="dialog"
+              aria-expanded={under !== null}
+            >
+              <ScrollingTitle
+                text={
+                  chapters.find((chapter) => chapter.id === onScreenId)
+                    ?.label ?? "Chapters…"
+                }
+              />
+              <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+            </button>
+          )}
+        </div>
         <Step
           icon={ChevronRight}
           label="Next page"
@@ -116,7 +122,7 @@ export function EbookChapterLine({
           type="button"
           onClick={searchOpen ? onCloseSearch : onOpenSearch}
           disabled={!navigable}
-          className={`${CONTROL} ml-auto`}
+          className={CONTROL}
           aria-label={searchOpen ? "Close search" : "Search book"}
         >
           {searchOpen ? (
@@ -126,14 +132,14 @@ export function EbookChapterLine({
           )}
         </button>
       </div>
-      {corner && (
+      {under && (
         <EbookChapterList
           chapters={chapters}
           onScreenId={onScreenId}
-          corner={corner}
+          under={under}
           onPick={navigable ? onChapterPick : undefined}
           openerRef={chapterRef}
-          onClosed={() => setCorner(null)}
+          onClosed={() => setUnder(null)}
         />
       )}
     </div>

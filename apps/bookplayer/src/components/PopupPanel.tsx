@@ -11,17 +11,19 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 
-/** Where a panel's corner goes, from the window's edges, in px: it holds when
- *  the window is resized. */
-export type PopupCorner = Pick<CSSProperties, "top" | "right" | "left">;
+/** Where a panel goes, from the window's edges. */
+export type PopupPlace = Pick<
+  CSSProperties,
+  "top" | "right" | "left" | "width"
+>;
 
 interface PopupPanelProps {
   /** Its accessible name. */
   label: string;
-  corner: PopupCorner;
+  place: PopupPlace;
   /** What opened it; it gets the focus back. */
   openerRef: RefObject<HTMLElement | null>;
-  /** Its size and layout. */
+  /** Its layout, and its size where `place` gives none. */
   className: string;
   /** Closed, by Escape, a tap outside or a form inside. */
   onClosed: () => void;
@@ -32,7 +34,7 @@ interface PopupPanelProps {
 
 export function PopupPanel({
   label,
-  corner,
+  place,
   openerRef,
   className,
   onClosed,
@@ -83,7 +85,7 @@ export function PopupPanel({
       <div
         ref={panelRef}
         tabIndex={-1}
-        style={corner}
+        style={place}
         className={`absolute overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface text-sm text-quiet shadow-xl outline-none ${className}`}
       >
         {children}

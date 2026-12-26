@@ -86,6 +86,11 @@ body,
   min-height: 100%;
 }
 
+/* Inherited, so every scrollbar of the app has it; not the ebook's own. */
+html {
+  scrollbar-color: var(--color-faint) transparent;
+}
+
 body {
   margin: 0;
 }

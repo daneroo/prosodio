@@ -7,15 +7,18 @@ import { useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 
 import { PopupPanel } from "#/components/PopupPanel";
-import type { PopupCorner } from "#/components/PopupPanel";
 import type { EbookChapter, EbookChapterId } from "#/lib/ebook-chapters";
+
+/** One width for the panel's size and place: a phone's window, less a margin. */
+const WIDTH = "min(28rem, 100vw - 1.5rem)";
 
 interface EbookChapterListProps {
   /** In TOC preorder. */
   chapters: ReadonlyArray<EbookChapter>;
   /** null: none is marked, and the list opens at its top. */
   onScreenId: EbookChapterId | null;
-  corner: PopupCorner;
+  /** What it opens under, in px of the window: its top edge and its middle. */
+  under: { top: number; center: number };
   openerRef: RefObject<HTMLElement | null>;
   onPick?: (id: EbookChapterId) => void;
   onClosed: () => void;
@@ -24,7 +27,7 @@ interface EbookChapterListProps {
 export function EbookChapterList({
   chapters,
   onScreenId,
-  corner,
+  under,
   openerRef,
   onPick,
   onClosed,
@@ -43,11 +46,16 @@ export function EbookChapterList({
   return (
     <PopupPanel
       label="Ebook chapters"
-      corner={corner}
+      place={{
+        top: under.top,
+        // Centered, but never past the window's edges.
+        left: `clamp(0.75rem, ${under.center}px - ${WIDTH} / 2, 100vw - ${WIDTH} - 0.75rem)`,
+        width: WIDTH,
+      }}
       openerRef={openerRef}
       onClosed={onClosed}
       onKey={(event) => moveFocus(event, listRef.current)}
-      className="max-h-[60dvh] w-md max-w-[calc(100vw-1.5rem)] py-1.5"
+      className="max-h-[60dvh] py-1.5"
     >
       {/* A pick submits the form, which closes the panel. */}
       <form method="dialog">
