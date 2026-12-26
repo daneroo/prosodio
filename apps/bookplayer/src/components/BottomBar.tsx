@@ -22,7 +22,7 @@ interface BottomBarProps {
 export function BottomBar({ lead, children, settings }: BottomBarProps) {
   return (
     <div
-      className="flex h-16 shrink-0 items-center gap-3 whitespace-nowrap border-t border-border bg-surface px-4 text-sm tabular-nums text-quiet sm:gap-5 sm:text-base"
+      className="flex h-16 shrink-0 items-center gap-3 whitespace-nowrap border-t border-border bg-surface px-4 text-sm tabular-nums text-faint sm:gap-5 sm:text-base"
       data-testid="bottom-bar"
     >
       <div className="flex shrink-0 items-center gap-2">{lead}</div>

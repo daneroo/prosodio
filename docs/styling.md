@@ -5,20 +5,20 @@
 Every color in Bookplayer and the ebook is one of 12 values, written once, in
 `apps/bookplayer/src/styles.css`. Use the name: `bg-page`, `text-quiet`.
 
-| Name               | Role                                                     |
-| ------------------ | -------------------------------------------------------- |
-| `page`             | page background, dark ebook background, web manifest     |
-| `surface`          | top and bottom bars, cards                               |
-| `raised`           | fields, slider tracks, hover, neutral badges             |
-| `content`          | text you came to read, dark ebook text, hovered icons    |
-| `quiet`            | titles and times in bars, icons, buttons, secondary text |
-| `faint`            | cue times, side notes, disabled controls, placeholders   |
-| `primary`          | the logo's amber: on, or playing now                     |
-| `error`            | failed                                                   |
-| `warning`          | needs attention                                          |
-| `success`          | fine, connected                                          |
-| `paper`            | light ebook background                                   |
-| `search-highlight` | search result                                            |
+| Name               | Role                                                  |
+| ------------------ | ----------------------------------------------------- |
+| `page`             | page background, dark ebook background, web manifest  |
+| `surface`          | top and bottom bars, cards                            |
+| `raised`           | fields, slider tracks, hover, neutral badges          |
+| `content`          | text you came to read, dark ebook text, hovered icons |
+| `quiet`            | titles in bars, icons, buttons, secondary text        |
+| `faint`            | bottom bar, cue times, notes, disabled, placeholders  |
+| `primary`          | the logo's amber: on, or playing now                  |
+| `error`            | failed                                                |
+| `warning`          | needs attention                                       |
+| `success`          | fine, connected                                       |
+| `paper`            | light ebook background                                |
+| `search-highlight` | search result                                         |
 
 - **Content is bright, everything around it is quiet.** On the player only the
   ebook's text, the active word and a hovered icon are `content`; at home the

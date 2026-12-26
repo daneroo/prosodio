@@ -36,8 +36,9 @@ const MOTION: Partial<Record<StatusIconName, string>> = {
   connecting: "animate-spin",
 };
 
+/** "quiet" is all well: as dim as the rest of the bottom bar. */
 const TONES: Record<StatusTone, string> = {
-  quiet: "text-quiet",
+  quiet: "text-faint",
   warning: "text-warning",
   error: "text-error",
 };
