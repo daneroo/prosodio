@@ -13,7 +13,6 @@ export function useAudioTransport(bookId: string) {
   const lastSaveRef = useRef(0);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState<number | null>(null);
   const [speed, setSpeed] = useState(1);
   const [volume, setVolumeState] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +40,6 @@ export function useAudioTransport(bookId: string) {
       }
     };
     const onLoadedMetadata = () => {
-      setDuration(Number.isFinite(audio.duration) ? audio.duration : null);
       try {
         const saved = Number.parseFloat(
           localStorage.getItem(audioPosKey(bookId)) ?? "",
@@ -158,7 +156,6 @@ export function useAudioTransport(bookId: string) {
     ref,
     playing,
     currentTime,
-    duration,
     speed,
     volume,
     error,
