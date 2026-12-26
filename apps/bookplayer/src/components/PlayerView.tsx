@@ -1,11 +1,4 @@
-import { Link } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  BookOpenText,
-  Columns2,
-  Link2,
-  Link2Off,
-} from "lucide-react";
+import { BookOpenText, Columns2 } from "lucide-react";
 import {
   Suspense,
   lazy,
@@ -18,15 +11,12 @@ import type { FormEvent, ReactNode } from "react";
 
 import { epubLocatorAt } from "@prosodio/align/browser";
 
-import {
-  EMPTY_SEARCH,
-  FONT_NAMES,
-  NO_PAGE_TURNS,
-  THEME_NAMES,
-} from "#/components/EpubReader";
-import { PerfMeter } from "#/components/PerfMeter";
-import { ReaderToolbar } from "#/components/ReaderToolbar";
+import { EbookChapterLine } from "#/components/EbookChapterLine";
+import { EMPTY_SEARCH, NO_PAGE_TURNS } from "#/components/EpubReader";
+import { LinkToggle } from "#/components/LinkToggle";
+import { ScrollingTitle } from "#/components/ScrollingTitle";
 import { SearchPanel } from "#/components/SearchPanel";
+import { TopBar } from "#/components/TopBar";
 import { TranscriptPanel } from "#/components/TranscriptPanel";
 import {
   ebookNavigationEnabled,
@@ -44,11 +34,6 @@ import type {
   TranscriptView,
 } from "#/lib/player-rules";
 import { tokenInfoAt } from "#/lib/token-info";
-import {
-  DEFAULT_TRAIL_PERSISTENCE_MS,
-  stepTrailPersistence,
-} from "#/lib/trail-persistence";
-import { firstMatchedToken } from "#/lib/transcript-rows";
 import { seekTargetForBookPoint, usePlayerSync } from "#/lib/player-sync";
 import type { ActiveTokenInfo } from "#/lib/player-sync";
 import { NO_CHAPTER_SNAPSHOT } from "#/lib/ebook-chapters";
@@ -59,12 +44,10 @@ import type {
 import { useWakeLock } from "#/lib/wake-lock";
 import type { BookRow } from "#/server/library";
 import type {
-  FontName,
   LocateResult,
   PageTurns,
   ReaderController,
   SearchState,
-  ThemeName,
   WordActivatePoint,
 } from "#/components/EpubReader";
 
@@ -96,17 +79,20 @@ interface PlayerViewProps {
   /** Skips the audio by seconds, for the arrow keys while the audio has
    *  them. Absent in follow mode. */
   onSkip?: (seconds: number) => void;
-  /** Bottom bar content, owned by the player that renders this view. */
+  /** The settings panel's groups, for the top bar's icon. */
+  settings: ReactNode;
+  /** The bottom bar, owned by the player that renders this view. */
   bottomBar: ReactNode;
 }
 
-// Shared player view, three bands: single-row top bar, dominant ebook panel
+// Shared player view, three bands: top bar, dominant ebook panel
 // (plus the transcript panel), and the bottom bar its caller supplies.
 export function PlayerView({
   book,
   audioPosition,
   onSeek,
   onSkip,
+  settings,
   bottomBar,
 }: PlayerViewProps) {
   // Screen stays awake on both player screens: always on, no setting.
@@ -116,43 +102,6 @@ export function PlayerView({
     useState<EbookChapterSnapshot>(NO_CHAPTER_SNAPSHOT);
   const [pageTurns, setPageTurns] = useState<PageTurns>(NO_PAGE_TURNS);
   const [searchState, setSearchState] = useState<SearchState>(EMPTY_SEARCH);
-  // Reading theme/font (plan T2): fed by EpubReader's onThemeChange/
-  // onFontChange (fired once on init with the localStorage-derived value,
-  // and again on every setTheme/setFont), same shape as chapters/controller
-  // above. "default"/"iowan" are placeholder initial values only — the real
-  // first-paint-correct value comes from the init callback, same reasoning
-  // as EpubReader's own lazy initializers (design §4, §6 decision 3).
-  const [theme, setTheme] = useState<ThemeName>("default");
-  const [font, setFont] = useState<FontName>("iowan");
-  // Same shape for the trail persistence: the real value arrives from
-  // EpubReader's init callback.
-  const [trailPersistenceMs, setTrailPersistenceMs] = useState(
-    DEFAULT_TRAIL_PERSISTENCE_MS,
-  );
-  // Performance meter: off on every load, so it never runs by accident.
-  const [perfOn, setPerfOn] = useState(false);
-  const cycleTheme = useCallback(() => {
-    // `?? "default"` is defensive only (noUncheckedIndexedAccess): `theme`
-    // always came from THEME_NAMES itself, so the modulo index is always in
-    // range.
-    const next =
-      THEME_NAMES[(THEME_NAMES.indexOf(theme) + 1) % THEME_NAMES.length] ??
-      "default";
-    controller?.setTheme(next);
-  }, [controller, theme]);
-  const cycleFont = useCallback(() => {
-    const next =
-      FONT_NAMES[(FONT_NAMES.indexOf(font) + 1) % FONT_NAMES.length] ?? "iowan";
-    controller?.setFont(next);
-  }, [controller, font]);
-  const changeTrailPersistence = useCallback(
-    (direction: 1 | -1) => {
-      controller?.setTrailPersistence(
-        stepTrailPersistence(trailPersistenceMs, direction),
-      );
-    },
-    [controller, trailPersistenceMs],
-  );
   const [panelOpen, setPanelOpen] = useState(false);
   const [queryInput, setQueryInput] = useState("");
   const [readerError, setReaderError] = useState<string | null>(null);
@@ -413,7 +362,7 @@ export function PlayerView({
     [controller, navigateEbook],
   );
   // Who has the arrow keys. The ebook panel gets them from a click, tap or
-  // focus inside it (its text, toolbar, search) and gives them back to the
+  // focus inside it (its text, the line above it, search) and gives them back to the
   // audio on one anywhere else in the page; nothing yet means the audio.
   // Kept as state, not read from document.activeElement: epub.js replaces
   // its frame on every section change, which drops the focus to the body
@@ -491,24 +440,17 @@ export function PlayerView({
 
   // Transcript panel gestures: the rules decide, this carries out.
   const onCueClick = useCallback(
-    (cueIndex: number) => {
-      const prepared = sync.prepared;
-      if (!prepared) return;
-      const seq = firstMatchedToken(prepared, cueIndex);
+    (startSec: number) =>
       carryOut(
         resolveGesture({
           gesture: "row-click",
           mode,
-          view: "alignment",
-          wordMatched: seq !== null,
+          view: viewSelection.view,
+          wordMatched: false,
         }),
-        {
-          seekSec: prepared.artifact.vtt.cues.startSec[cueIndex] ?? 0,
-          token: seq === null ? null : tokenInfo(seq),
-        },
-      );
-    },
-    [sync.prepared, mode, carryOut, tokenInfo],
+        { seekSec: startSec },
+      ),
+    [mode, viewSelection.view, carryOut],
   );
   const onWordClick = useCallback(
     (seq: number) => {
@@ -526,20 +468,6 @@ export function PlayerView({
       );
     },
     [sync.prepared, mode, carryOut, tokenInfo],
-  );
-
-  const onCuesRowClick = useCallback(
-    (startSec: number) =>
-      carryOut(
-        resolveGesture({
-          gesture: "row-click",
-          mode,
-          view: "cues",
-          wordMatched: false,
-        }),
-        { seekSec: startSec },
-      ),
-    [mode, carryOut],
   );
 
   // Reverse-sync gesture (plan S4): double-click a word in the reader ->
@@ -662,12 +590,6 @@ export function PlayerView({
     );
   }, [linked, sync.activeToken, mode, carryOut]);
 
-  // Header toggles: one string serves as both the accessible name and the
-  // hover tooltip, and names the action a click performs.
-  const LinkIcon = linked ? Link2 : Link2Off;
-  const linkLabel = linked
-    ? "Unlink ebook from audio"
-    : "Move ebook to audio position";
   const transcriptPanel = (
     <TranscriptPanel
       bookId={book.id}
@@ -682,83 +604,55 @@ export function PlayerView({
       canSeek={onSeek !== undefined}
       onCueClick={onCueClick}
       onWordClick={onWordClick}
-      onCuesRowClick={onCuesRowClick}
       locateFailure={locateFailure}
     />
   );
+  // Both the toggle's accessible name and its tooltip: what a click does.
   const alignLabel = alignOpen
     ? "Hide transcript panel"
     : "Show transcript panel";
 
   return (
-    <div className="flex h-dvh flex-col bg-slate-900 text-white">
-      {/* Top bar: navigation + book identity + link/alignment/lab toggles.
-          Reader controls (Chapters/pager/search) live with the ebook panel
-          below (plan player-sync-core T2.4). */}
-      <header className="relative z-10 flex shrink-0 items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
-        {/* Performance meter (gauge toggle in the reader toolbar): centred
-            here, outside the ebook panel it measures. */}
-        {perfOn && <PerfMeter />}
-        <Link
-          to="/"
-          className="shrink-0 p-1 text-slate-400 transition-colors hover:text-white"
-          aria-label="Back to library"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <span className="min-w-0 truncate text-sm font-medium">
-          {book.title}
-        </span>
-        {book.author && (
-          <span className="hidden min-w-0 truncate text-xs text-slate-500 sm:inline">
-            — {book.author}
-          </span>
-        )}
-        <div className="flex-1" />
-        {canAlign && showsLinkToggle(mode) && (
-          <button
-            type="button"
-            onClick={toggleLink}
-            className={`p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-              linked ? "text-cyan-400" : "text-slate-400"
-            }`}
-            aria-label={linkLabel}
-            aria-pressed={linked}
-            title={linkLabel}
-          >
-            <LinkIcon className="h-4 w-4" />
-          </button>
-        )}
-        {canAlign && (
-          <button
-            type="button"
-            onClick={toggleAlign}
-            className={`p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-              alignOpen ? "text-cyan-400" : "text-slate-400"
-            }`}
-            aria-label={alignLabel}
-            aria-pressed={alignOpen}
-            title={alignLabel}
-          >
-            <Columns2 className="h-4 w-4" />
-          </button>
-        )}
-        {canAlign && import.meta.env.DEV && (
-          <a
-            href={`/lab/locate/${book.id}`}
-            className="p-1 text-xs text-slate-400 transition-colors hover:text-slate-300"
-            title="Locate-coverage sweep (lab)"
-          >
-            lab
-          </a>
-        )}
-      </header>
+    <div className="flex h-dvh flex-col bg-page text-quiet">
+      {/* Reader controls (chapters, pages, search) live in the ebook panel. */}
+      <TopBar
+        title={
+          <ScrollingTitle
+            text={book.title}
+            after={
+              book.author && (
+                <span className="hidden text-faint sm:inline">
+                  {" "}
+                  — {book.author}
+                </span>
+              )
+            }
+          />
+        }
+        settings={settings}
+        actions={
+          canAlign && (
+            <button
+              type="button"
+              onClick={toggleAlign}
+              className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
+                alignOpen ? "text-primary" : "text-quiet"
+              }`}
+              aria-label={alignLabel}
+              aria-pressed={alignOpen}
+              title={alignLabel}
+            >
+              <Columns2 className="h-4 w-4" />
+            </button>
+          )
+        }
+      />
 
       {/* Reverse-sync refusal notice (plan S4/S5): transient, centered under
           the top bar; auto-dismisses via reverseSyncTimerRef above. */}
       {reverseSyncNotice && (
-        <div className="pointer-events-none absolute inset-x-0 top-12 z-20 flex justify-center">
-          <div className="rounded-full border border-slate-700 bg-slate-900/95 px-3 py-1 text-xs text-rose-300 shadow-xl backdrop-blur-sm">
+        <div className="pointer-events-none relative z-20">
+          <div className="absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-border bg-page px-3 py-1 text-xs text-error">
             {reverseSyncNotice}
           </div>
         </div>
@@ -771,8 +665,8 @@ export function PlayerView({
         ) : !book.hasEpub ? (
           <div className="flex h-full items-center justify-center p-8">
             <div className="text-center">
-              <BookOpenText className="mx-auto mb-3 h-12 w-12 text-slate-600" />
-              <p className="text-sm text-slate-400">
+              <BookOpenText className="mx-auto mb-3 h-12 w-12 text-faint" />
+              <p className="text-sm text-quiet">
                 No EPUB for this title — audio-only book.
               </p>
             </div>
@@ -781,101 +675,95 @@ export function PlayerView({
           // Transcript split (plan D3): desktop side-by-side 50/50, mobile
           // stacks vertically; closed = full-band reader (EpubReader's
           // ResizeObserver re-paginates on toggle). The ebook panel is a
-          // flex column: ReaderToolbar on top, then the reader fills the
-          // rest; SearchPanel is anchored to the content area below the
-          // toolbar (plan player-sync-core T2.4) so it belongs visually to
-          // the reader instead of the whole page.
+          // flex column: the ebook chapter line on top, then the reader fills the
+          // rest; SearchPanel is anchored to the content area below the line
+          // (plan player-sync-core T2.4) so it belongs visually to the
+          // reader instead of the whole page.
           <div className="flex h-full min-h-0 flex-col sm:flex-row">
-            <div
-              ref={ebookPanelRef}
-              className="relative flex min-h-0 min-w-0 flex-1 flex-col"
-            >
-              {/* The ebook panel has the arrow keys: a quiet outline, drawn
-                  over everything so the frame and toolbar can't cover it. */}
-              {ebookHasKeys && navigable && (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 z-30 border border-cyan-500/40"
-                />
-              )}
-              <ReaderToolbar
-                chapters={chapterSnapshot.chapters}
-                onScreenId={chapterSnapshot.onScreenId}
-                canStep={chapterSnapshot.canStep}
-                canTurn={pageTurns}
-                navigable={navigable}
-                panelOpen={panelOpen}
-                onOpenSearch={() => setPanelOpen(true)}
-                onCloseSearch={closeSearch}
-                onPageTurn={turnPage}
-                onChapterPick={pickChapter}
-                onChapterStep={stepChapter}
-                theme={theme}
-                onCycleTheme={cycleTheme}
-                font={font}
-                onCycleFont={cycleFont}
-                trailPersistenceMs={trailPersistenceMs}
-                onStepTrailPersistence={changeTrailPersistence}
-                perfOn={perfOn}
-                onTogglePerf={() => setPerfOn((on) => !on)}
-              />
-              <div className="relative min-h-0 flex-1">
-                {readerError ? (
-                  // The error stays inside the ebook panel: a usable
-                  // transcript panel beside it remains available.
-                  <div className="flex h-full items-center justify-center p-8">
-                    <div className="text-center">
-                      <p className="mb-1 text-sm text-red-400">
-                        Unable to load EPUB
-                      </p>
-                      <p className="text-xs text-slate-500">{readerError}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <Suspense
-                      fallback={
-                        <div className="flex h-full items-center justify-center">
-                          <p className="animate-pulse text-sm text-slate-400">
-                            Loading EPUB…
-                          </p>
-                        </div>
-                      }
-                    >
-                      <EpubReader
-                        bookId={book.id}
-                        epubUrl={`/api/epub/${book.id}`}
-                        onController={setController}
-                        onChapterSnapshot={setChapterSnapshot}
-                        onPageTurns={setPageTurns}
-                        onSearchState={setSearchState}
-                        onError={setReaderError}
-                        onWordActivate={canAlign ? onWordActivate : undefined}
-                        onTextLink={followTextLink}
-                        onFrameKeyDown={onFrameKeyDown}
-                        onFramePointerDown={onFramePointerDown}
-                        onSwipe={turnPage}
-                        onThemeChange={setTheme}
-                        onFontChange={setFont}
-                        onTrailPersistenceChange={setTrailPersistenceMs}
-                      />
-                    </Suspense>
-                    <SearchPanel
-                      panelOpen={panelOpen}
-                      searchState={searchState}
-                      queryInput={queryInput}
-                      onQueryInput={setQueryInput}
-                      onSubmit={submitSearch}
-                      onClose={closeSearch}
-                      onGotoResult={gotoResult}
-                      onShowResults={showResults}
-                    />
-                  </>
+            {/* The link toggle is on the ebook panel's edge but not in the
+                panel: using it must not give the ebook the arrow keys. */}
+            <div className="relative flex min-h-0 min-w-0 flex-1">
+              <div
+                ref={ebookPanelRef}
+                className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+              >
+                {/* The ebook panel has the arrow keys: a faint outline, drawn
+                    over the text so the frame can't cover it. */}
+                {ebookHasKeys && navigable && (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 z-10 border border-faint"
+                  />
                 )}
+                <EbookChapterLine
+                  snapshot={chapterSnapshot}
+                  canTurn={pageTurns}
+                  navigable={navigable}
+                  searchOpen={panelOpen}
+                  onOpenSearch={() => setPanelOpen(true)}
+                  onCloseSearch={closeSearch}
+                  onPageTurn={turnPage}
+                  onChapterPick={pickChapter}
+                  onChapterStep={stepChapter}
+                />
+                <div className="relative min-h-0 flex-1">
+                  {readerError ? (
+                    // The error stays inside the ebook panel: a usable
+                    // transcript panel beside it remains available.
+                    <div className="flex h-full items-center justify-center p-8">
+                      <div className="text-center">
+                        <p className="mb-1 text-sm text-error">
+                          Unable to load EPUB
+                        </p>
+                        <p className="text-xs text-faint">{readerError}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <Suspense
+                        fallback={
+                          <div className="flex h-full items-center justify-center">
+                            <p className="animate-pulse text-sm text-quiet">
+                              Loading EPUB…
+                            </p>
+                          </div>
+                        }
+                      >
+                        <EpubReader
+                          bookId={book.id}
+                          epubUrl={`/api/epub/${book.id}`}
+                          onController={setController}
+                          onChapterSnapshot={setChapterSnapshot}
+                          onPageTurns={setPageTurns}
+                          onSearchState={setSearchState}
+                          onError={setReaderError}
+                          onWordActivate={canAlign ? onWordActivate : undefined}
+                          onTextLink={followTextLink}
+                          onFrameKeyDown={onFrameKeyDown}
+                          onFramePointerDown={onFramePointerDown}
+                          onSwipe={turnPage}
+                        />
+                      </Suspense>
+                      <SearchPanel
+                        panelOpen={panelOpen}
+                        searchState={searchState}
+                        queryInput={queryInput}
+                        onQueryInput={setQueryInput}
+                        onSubmit={submitSearch}
+                        onClose={closeSearch}
+                        onGotoResult={gotoResult}
+                        onShowResults={showResults}
+                      />
+                    </>
+                  )}
+                </div>
               </div>
+              {canAlign && showsLinkToggle(mode) && (
+                <LinkToggle linked={linked} onToggle={toggleLink} />
+              )}
             </div>
             {canAlign && alignOpen && (
-              <div className="min-h-0 min-w-0 flex-1 border-t border-slate-700 sm:border-l sm:border-t-0">
+              <div className="min-h-0 min-w-0 flex-1 border-t border-border sm:border-l sm:border-t-0">
                 {transcriptPanel}
               </div>
             )}

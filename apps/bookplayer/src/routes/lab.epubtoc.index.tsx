@@ -30,7 +30,7 @@ export const Route = createFileRoute("/lab/epubtoc/")({
 
 function EpubTocRoute() {
   if (!import.meta.env.DEV) {
-    return <p className="p-4 text-sm text-slate-400">EPUB TOC is dev-only.</p>;
+    return <p className="p-4 text-sm text-quiet">EPUB TOC is dev-only.</p>;
   }
   return <EpubTocPage />;
 }
@@ -179,11 +179,11 @@ function EpubTocPage() {
   }
 
   const button =
-    "rounded border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:text-white disabled:opacity-40";
+    "rounded border border-border px-2 py-1 text-xs text-quiet hover:text-content disabled:text-faint";
 
   return (
     <div className="p-4" data-testid="epubtoc-page">
-      <h2 className="mb-3 text-sm font-medium text-slate-300">
+      <h2 className="mb-3 text-sm font-medium text-quiet">
         EPUB TOC — ebook chapter targets, target repair
       </h2>
       <div className="mb-3 flex items-center gap-2">
@@ -197,7 +197,7 @@ function EpubTocPage() {
         </button>
         <button
           type="button"
-          className="rounded border border-rose-800 px-2 py-1 text-xs text-rose-400 hover:text-rose-300 disabled:opacity-40"
+          className="rounded border border-error-tint px-2 py-1 text-xs text-error hover:text-content disabled:text-faint"
           disabled={!running}
           onClick={() => {
             cancelledRef.current = true;
@@ -206,15 +206,15 @@ function EpubTocPage() {
           Stop
         </button>
         {elapsed !== null && (
-          <span className="text-xs text-slate-500">last run {elapsed}s</span>
+          <span className="text-xs text-faint">last run {elapsed}s</span>
         )}
       </div>
 
       {loadError && (
-        <p className="text-xs text-rose-400">Load failed: {loadError}</p>
+        <p className="text-xs text-error">Load failed: {loadError}</p>
       )}
       {!rows && !loadError && (
-        <p className="text-xs text-slate-500">Loading library…</p>
+        <p className="text-xs text-faint">Loading library…</p>
       )}
       {rows && totals && (
         <>
@@ -368,7 +368,7 @@ function corpusTotals(rows: Array<Row>): CorpusTotals {
 function BookList({ books }: { books: Array<BookRef> }) {
   if (books.length === 0) return null;
   return (
-    <span className="text-slate-500">
+    <span className="text-faint">
       {" — "}
       {books.map((book, i) => (
         <span key={book.id}>
@@ -376,11 +376,11 @@ function BookList({ books }: { books: Array<BookRef> }) {
           <Link
             to="/lab/epubtoc/$bookId"
             params={{ bookId: book.id }}
-            className="underline hover:text-white"
+            className="underline hover:text-content"
           >
             {book.title}
           </Link>
-          {book.note && <span className="text-slate-600"> ({book.note})</span>}
+          {book.note && <span className="text-faint"> ({book.note})</span>}
         </span>
       ))}
     </span>
@@ -392,24 +392,24 @@ function Totals({ totals, rows }: { totals: CorpusTotals; rows: number }) {
     STATUSES.map((s) => `${s} ${counts[s]}`).join(" · ");
   return (
     <div
-      className="mb-4 space-y-1 text-xs tabular-nums text-slate-300"
+      className="mb-4 space-y-1 text-xs tabular-nums text-quiet"
       data-testid="epubtoc-totals"
     >
       <p>
         {totals.done}/{rows} books run
         {totals.errors > 0 && (
-          <span className="text-rose-400"> · {totals.errors} errors</span>
+          <span className="text-error"> · {totals.errors} errors</span>
         )}{" "}
         · {totals.chapters} ebook chapters · direct {totals.direct} ·{" "}
         {CANDIDATES.map((name) => `${name} ${totals.wins[name]}`).join(" · ")} ·
         descendant {totals.descendant} · external dropped {totals.externals} ·{" "}
-        <span className={totals.broken > 0 ? "text-rose-400" : ""}>
+        <span className={totals.broken > 0 ? "text-error" : ""}>
           broken {totals.broken}
         </span>{" "}
         in {totals.brokenBooks.length} books (epub.js's own reading leaves{" "}
         {totals.brokenToday} broken today)
       </p>
-      <p className="text-slate-400">
+      <p className="text-quiet">
         Rescues. toc-relative is the standard reading and always stays. A unique
         rescue is a book where the candidate fixes chapters that nothing else in
         the set fixes. "vs today" counts books where the candidate on its own
@@ -418,7 +418,7 @@ function Totals({ totals, rows }: { totals: CorpusTotals; rows: number }) {
       <ul className="ml-4">
         {CANDIDATES.map((name) => (
           <li key={name}>
-            <span className="text-cyan-300">{name}</span>
+            <span className="text-content">{name}</span>
             {name === "toc-relative" && " (standard, always kept)"}:{" "}
             {totals.wins[name]} chapters won · vs today{" "}
             {totals.rescuesVsToday[name].length} books · unique rescues{" "}
@@ -491,12 +491,12 @@ function buildColumns(
   return [
     {
       header: "title",
-      className: "max-w-[260px] truncate text-slate-300",
+      className: "max-w-[260px] truncate text-quiet",
       cell: (row) => (
         <Link
           to="/lab/epubtoc/$bookId"
           params={{ bookId: row.id }}
-          className="underline hover:text-white"
+          className="underline hover:text-content"
         >
           {row.title}
         </Link>
@@ -504,12 +504,12 @@ function buildColumns(
     },
     {
       header: "reads",
-      className: "text-slate-400",
+      className: "text-quiet",
       cell: (row) => resultOf(row)?.tocSource ?? "",
     },
     {
       header: "nav",
-      className: "text-slate-400",
+      className: "text-quiet",
       cell: (row) => {
         const result = resultOf(row);
         return result ? STATUS_GLYPH[result.nav.status] : "";
@@ -517,7 +517,7 @@ function buildColumns(
     },
     {
       header: "ncx",
-      className: "text-slate-400",
+      className: "text-quiet",
       cell: (row) => {
         const result = resultOf(row);
         return result ? STATUS_GLYPH[result.ncx.status] : "";
@@ -525,52 +525,52 @@ function buildColumns(
     },
     {
       header: "chapters",
-      className: "tabular-nums text-slate-300",
+      className: "tabular-nums text-quiet",
       cell: (row) => count(row, (s) => s.chapters),
     },
     {
       header: "levels",
-      className: "tabular-nums text-slate-400",
+      className: "tabular-nums text-quiet",
       cell: (row) => count(row, (s) => s.levels),
     },
     {
       header: "multi files",
-      className: "tabular-nums text-slate-400",
+      className: "tabular-nums text-quiet",
       cell: (row) => count(row, (s) => s.multiChapterFiles),
     },
     {
       header: "direct",
-      className: "tabular-nums text-emerald-400",
+      className: "tabular-nums text-success",
       cell: (row) => count(row, (s) => s.outcomes.direct),
     },
     ...CANDIDATES.map((name): LabColumn<Row> => ({
       header: name,
-      className: "tabular-nums text-cyan-300",
+      className: "tabular-nums text-content",
       cell: (row) => count(row, (s) => s.outcomes[name]),
     })),
     {
       header: "descendant",
-      className: "tabular-nums text-slate-400",
+      className: "tabular-nums text-quiet",
       cell: (row) => count(row, (s) => s.outcomes.descendant),
     },
     {
       header: "external",
-      className: "tabular-nums text-slate-400",
+      className: "tabular-nums text-quiet",
       cell: (row) => count(row, (s) => s.externals),
     },
     {
       header: "broken",
-      className: "tabular-nums font-semibold text-rose-400",
+      className: "tabular-nums font-semibold text-error",
       cell: (row) => count(row, (s) => s.outcomes.broken),
     },
     {
       header: "conflicts",
-      className: "tabular-nums text-amber-400",
+      className: "tabular-nums text-warning",
       cell: (row) => count(row, (s) => s.conflicts),
     },
     {
       header: "min gap",
-      className: "tabular-nums text-slate-400",
+      className: "tabular-nums text-quiet",
       cell: (row) => {
         const summary = mainSummary(resultOf(row));
         return summary?.minGap ?? "";
@@ -578,7 +578,7 @@ function buildColumns(
     },
     {
       header: "ms",
-      className: "tabular-nums text-slate-500",
+      className: "tabular-nums text-faint",
       cell: (row) => resultOf(row)?.ms ?? "",
     },
     {
@@ -587,16 +587,16 @@ function buildColumns(
       cell: (row) => {
         switch (row.live.status) {
           case "idle":
-            return <span className="text-slate-600">—</span>;
+            return <span className="text-faint">—</span>;
           case "queued":
-            return <span className="text-slate-500">queued</span>;
+            return <span className="text-faint">queued</span>;
           case "running":
-            return <span className="text-slate-400">running…</span>;
+            return <span className="text-quiet">running…</span>;
           case "done":
-            return <span className="text-emerald-400">done</span>;
+            return <span className="text-success">done</span>;
           case "error":
             return (
-              <span className="text-rose-400">error: {row.live.message}</span>
+              <span className="text-error">error: {row.live.message}</span>
             );
         }
       },
@@ -608,7 +608,7 @@ function buildColumns(
           type="button"
           onClick={() => runRow(row.id)}
           disabled={running}
-          className="rounded border border-slate-700 px-1.5 py-0.5 text-[11px] text-slate-300 hover:text-white disabled:opacity-40"
+          className="rounded border border-border px-1.5 py-0.5 text-[11px] text-quiet hover:text-content disabled:text-faint"
         >
           Run
         </button>

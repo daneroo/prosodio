@@ -1,8 +1,8 @@
 /**
- * Performance meter readout, centred in the top bar, outside the ebook panel
- * it measures, so its own repaints don't land in the measured area. Mounted
- * only while the gauge toggle in the reader toolbar is on; unmounting stops
- * all measuring.
+ * Performance meter readout, on a line of its own in the top bar, outside the
+ * ebook panel it measures, so its own repaints don't land in the measured area.
+ * Shown only while its switch in the settings panel is on; hiding it stops all
+ * measuring.
  *
  * One row: the last few seconds. ▶ starts a timed run: it measures for
  * RUN_MS, showing only a countdown (reading the log mid-run would add work to
@@ -13,8 +13,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { formatRow } from "#/lib/perf-meter";
-import { startPerfMeter } from "#/lib/perf-meter-runtime";
+import { perfMeterOn, startPerfMeter } from "#/lib/perf-meter-runtime";
 import type { PerfMeterHandle } from "#/lib/perf-meter-runtime";
+import { useStore } from "#/lib/store";
 import { reportPerf } from "#/server/perf";
 
 const UPDATE_MS = 500;
@@ -29,6 +30,10 @@ type RunState =
   | { kind: "failed" };
 
 export function PerfMeter() {
+  return useStore(perfMeterOn) ? <Readout /> : null;
+}
+
+function Readout() {
   const [meter, setMeter] = useState<PerfMeterHandle | null>(null);
   const [row, setRow] = useState("");
   const [run, setRun] = useState<RunState>({ kind: "idle" });
@@ -74,18 +79,18 @@ export function PerfMeter() {
           : `▶ ${RUN_MS / 1000}s`;
 
   return (
-    <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 font-mono text-[10px] leading-tight tabular-nums text-slate-300">
+    <div className="mb-0.5 flex items-center justify-center gap-1 font-mono text-[10px] leading-tight tabular-nums text-quiet">
       <button
         type="button"
         onClick={startRun}
         disabled={run.kind === "running"}
-        className="pointer-events-auto rounded border border-slate-600 bg-slate-900 px-1.5 py-0.5"
+        className="shrink-0 rounded border border-border bg-page px-1.5 py-0.5"
         aria-label="Performance meter: timed run, sent to the dev server"
       >
         {runLabel}
       </button>
       <span
-        className="whitespace-pre rounded border border-slate-600 bg-slate-900 px-1.5 py-0.5"
+        className="min-w-0 overflow-hidden text-ellipsis whitespace-pre rounded border border-border bg-page px-1.5 py-0.5"
         title="last 5 s: fps · dropped · highlight-to-frame p50/p95 · long-frame coverage (Chromium) · word trail copies"
       >
         {run.kind === "running" ? "measuring…" : row}

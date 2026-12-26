@@ -1,7 +1,7 @@
 /**
  * Board 5 · Icons: the generated files themselves, as served from `public/`
  * (names and sizes from `ICONS`, @prosodio/logo), each at its natural pixel
- * size on a white and a dark card; the small ones also enlarged, unsmoothed,
+ * size on a light and a dark card; the small ones also enlarged, unsmoothed,
  * so their pixels can be judged. An <img> shows one frame of favicon.ico,
  * the browser's pick.
  */
@@ -24,7 +24,7 @@ const FILES: ReadonlyArray<{ file: string; size: number }> = [
 export function IconsBoard() {
   return (
     <Board number={5} open={false} title="Icons">
-      <div className="text-[11px] text-[#6b6a72]" style={{ fontFamily: MONO }}>
+      <div className="text-[11px] text-quiet" style={{ fontFamily: MONO }}>
         the generated files in public/ · {ICONS.favicon.file} holds{" "}
         {ICONS.favicon.sizes.join(" + ")} px frames; an img shows one, the
         browser&apos;s pick
@@ -72,7 +72,7 @@ function Icon({
         />
       )}
       <span
-        className={`text-[10px] tabular-nums ${dark ? "text-slate-400" : "text-[#6b6a72]"}`}
+        className={`text-[10px] tabular-nums ${dark ? "text-quiet" : "text-faint"}`}
         style={{ fontFamily: MONO }}
       >
         {label}

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { SPEED_STEPS } from "#/components/PlayerDock";
+import { parseStoredRate, stepRate } from "#/lib/rate";
 
 /**
  * Audio element lifecycle + transport commands + keyboard transport + position
  * persistence. Manages the hidden <audio> element: play/pause, seek, speed,
- * volume, resume from saved position, and keyboard shortcuts (Space, arrows).
+ * volume, resume from saved position, and Space for play/pause.
  * Consumed by LocalPlayer.
  */
 export function useAudioTransport(bookId: string) {
@@ -13,7 +13,6 @@ export function useAudioTransport(bookId: string) {
   const lastSaveRef = useRef(0);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [volume, setVolumeState] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -22,26 +21,25 @@ export function useAudioTransport(bookId: string) {
     const audio = ref.current;
     if (!audio) return;
 
-    const savePos = (time: number) => {
+    const savePos = () => {
+      // Until the audio has loaded, its time is not where the book was left.
+      if (audio.readyState < HTMLMediaElement.HAVE_METADATA) return;
       try {
-        localStorage.setItem(audioPosKey(bookId), String(time));
+        localStorage.setItem(audioPosKey(bookId), String(audio.currentTime));
       } catch {
         /* persistence is best-effort */
       }
     };
-    const safeDuration = () =>
-      Number.isFinite(audio.duration) ? audio.duration : 0;
 
     const onTimeUpdate = () => {
       setCurrentTime(audio.currentTime);
       const now = Date.now();
       if (now - lastSaveRef.current > 2000) {
-        savePos(audio.currentTime);
+        savePos();
         lastSaveRef.current = now;
       }
     };
     const onLoadedMetadata = () => {
-      setDuration(safeDuration());
       try {
         const saved = Number.parseFloat(
           localStorage.getItem(audioPosKey(bookId)) ?? "",
@@ -53,40 +51,37 @@ export function useAudioTransport(bookId: string) {
         /* resume is best-effort */
       }
     };
-    const onDurationChange = () => setDuration(safeDuration());
     const onPlay = () => setPlaying(true);
     const onPause = () => {
       setPlaying(false);
-      savePos(audio.currentTime);
+      savePos();
     };
     const onError = () =>
       setError("file missing or unsupported — the reader still works");
 
-    // Restore the global speed preference. defaultPlaybackRate too: loading a
-    // media resource resets playbackRate to it.
+    // Restore the global speed preference.
     try {
-      const stored = Number(localStorage.getItem(SPEED_KEY));
-      if (SPEED_STEPS.includes(stored as (typeof SPEED_STEPS)[number])) {
-        audio.defaultPlaybackRate = stored;
-        audio.playbackRate = stored;
-        setSpeed(stored);
-      }
+      const stored = parseStoredRate(localStorage.getItem(SPEED_KEY));
+      applySpeed(audio, stored);
+      setSpeed(stored);
     } catch {
       /* persistence is best-effort */
     }
 
     audio.addEventListener("timeupdate", onTimeUpdate);
     audio.addEventListener("loadedmetadata", onLoadedMetadata);
-    audio.addEventListener("durationchange", onDurationChange);
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
     audio.addEventListener("ended", onPause);
     audio.addEventListener("error", onError);
+    // The server-rendered element starts loading before this effect runs, so
+    // either event may already have fired.
+    if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) onLoadedMetadata();
+    if (audio.error) onError();
     return () => {
-      if (audio.currentTime > 0) savePos(audio.currentTime);
+      if (audio.currentTime > 0) savePos();
       audio.removeEventListener("timeupdate", onTimeUpdate);
       audio.removeEventListener("loadedmetadata", onLoadedMetadata);
-      audio.removeEventListener("durationchange", onDurationChange);
       audio.removeEventListener("play", onPlay);
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("ended", onPause);
@@ -97,8 +92,11 @@ export function useAudioTransport(bookId: string) {
   const togglePlay = useCallback(() => {
     const audio = ref.current;
     if (!audio) return;
-    if (audio.paused) void audio.play();
-    else audio.pause();
+    if (audio.paused) {
+      audio.play().catch(() => {
+        /* missing audio is reported by its error event */
+      });
+    } else audio.pause();
   }, []);
 
   const seek = useCallback((sec: number) => {
@@ -116,24 +114,16 @@ export function useAudioTransport(bookId: string) {
     setCurrentTime(audio.currentTime);
   }, []);
 
-  const cycleSpeed = useCallback(() => {
-    setSpeed((current) => {
-      const index = SPEED_STEPS.indexOf(
-        current as (typeof SPEED_STEPS)[number],
-      );
-      const next = SPEED_STEPS[(index + 1) % SPEED_STEPS.length] ?? 1;
-      if (ref.current) {
-        ref.current.defaultPlaybackRate = next;
-        ref.current.playbackRate = next;
-      }
-      try {
-        localStorage.setItem(SPEED_KEY, String(next));
-      } catch {
-        /* persistence is best-effort */
-      }
-      return next;
-    });
-  }, []);
+  const stepSpeed = (direction: 1 | -1) => {
+    const next = stepRate(speed, direction);
+    setSpeed(next);
+    if (ref.current) applySpeed(ref.current, next);
+    try {
+      localStorage.setItem(SPEED_KEY, String(next));
+    } catch {
+      /* persistence is best-effort */
+    }
+  };
 
   const setVolume = useCallback((v: number) => {
     setVolumeState(v);
@@ -166,16 +156,22 @@ export function useAudioTransport(bookId: string) {
     ref,
     playing,
     currentTime,
-    duration,
     speed,
     volume,
     error,
     togglePlay,
     seek,
     skip,
-    cycleSpeed,
+    stepSpeed,
     setVolume,
   };
+}
+
+/** defaultPlaybackRate too: loading a media resource resets playbackRate to
+ *  it. */
+function applySpeed(audio: HTMLAudioElement, speed: number): void {
+  audio.defaultPlaybackRate = speed;
+  audio.playbackRate = speed;
 }
 
 /** localStorage key for the playback speed. Global, not per-book: a

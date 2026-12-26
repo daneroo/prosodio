@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { toRow } from "../server/library.ts";
 import { createLibrary } from "./library.ts";
 import type { ProbeFn, ProbeResult } from "@prosodio/corpus";
 import type { BookplayerConfig } from "./config.ts";
@@ -96,6 +97,27 @@ describe("library lifecycle", () => {
       readFileSync(config.cacheFile, "utf8"),
     ) as BookCache;
     expect(cache.books[0]?.metadata.durationSec).toBe(123);
+  });
+
+  test("book rows and the cached index carry no audio chapters", async () => {
+    const config = makeConfig();
+    addBook(config, "one", "Book One");
+    const probed = {
+      durationSec: 60,
+      chapters: [{ startSec: 0 }, { startSec: 30 }],
+    };
+    const library = createLibrary(config, stubProbe(probed, []));
+    library.getIndex();
+    await settle();
+
+    const cache = readFileSync(config.cacheFile, "utf8");
+    expect((JSON.parse(cache) as BookCache).version).toBe(5);
+    expect(cache).toContain('"durationSec":60');
+    expect(cache).not.toMatch(/chapter|startSec/i);
+
+    const rows = JSON.stringify(library.getIndex().books.map(toRow));
+    expect(rows).toContain('"durationSec":60');
+    expect(rows).not.toMatch(/chapter|startSec/i);
   });
 
   test("cache restore serves immediately and revalidation reuses fingerprints", async () => {

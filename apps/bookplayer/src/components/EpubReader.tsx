@@ -10,7 +10,7 @@
  * - on resize, the active search target is re-displayed so a reflow cannot
  *   lose the match (the desktop-to-mobile bug from visual review)
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import type {
   DomTokenLocator,
@@ -54,24 +54,8 @@ import {
 import type { PageDirection } from "#/lib/page-swipe";
 import { resolveTextLink } from "#/lib/text-link";
 import { markHighlight, setWordTrailCopyCount } from "#/lib/perf-meter-runtime";
-import { READER_THEME_ATTR, READER_THEME_KEY } from "#/lib/reader-theme";
-import {
-  TRAIL_PERSISTENCE_KEY,
-  parseStoredTrailPersistence,
-} from "#/lib/trail-persistence";
-
-/** Three-state reading surface (plan T1, design §6 decision 1): `default` is
- * the book's own CSS with nothing injected; `light`/`dark` layer proven
- * colors + the reading font as `!important` overrides. Not per-book — a
- * reader preference, not a book property (design §6 decision 3). */
-export type ThemeName = "default" | "light" | "dark";
-
-/** The three reading faces Daniel is living with for a few days (plan T2,
- * design §6 decision 2 REVISED): no clear winner on-device, so all three
- * system faces ship as a real toolbar preference instead of collapsing to
- * one. Literata dropped — the only non-system face, not worth the woff2 +
- * reflow gap for the candidate he rated lowest. */
-export type FontName = "iowan" | "charter" | "georgia";
+import { FONT_STACKS, readerSettings } from "#/lib/reader-settings";
+import { readEbookColors } from "#/lib/reader-theme";
 
 export interface SearchResult {
   cfi: string;
@@ -164,39 +148,6 @@ export interface ReaderController {
    * `{ ok: true, superseded: true }`.
    */
   locate: (locator: EpubTokenLocate) => Promise<LocateResult>;
-  /**
-   * Switch the reading theme (design §6 decision 5). Does all four things
-   * atomically so they can never drift apart: selects the epub.js theme
-   * (`themes.select`), repaints the wrapper `<div>` (React state — the
-   * wrapper's background is app-side and outside anything `rendition.themes`
-   * can reach, design §4), persists the choice globally, and reports it via
-   * `onThemeChange`. Redisplays the current position through the existing
-   * `displayScheduler` afterward (design §6 decision 6) so a font/color swap
-   * can't leave stale pagination or lose the reading position.
-   */
-  setTheme: (name: ThemeName) => void;
-  /**
-   * Switch the reading font (plan T2, mirrors `setTheme` exactly): updates
-   * React state, persists globally, reports via `onFontChange`, and
-   * redisplays the current position — same four-things-atomically shape as
-   * `setTheme`, same reasoning (design §6 decision 6).
-   *
-   * The one place this differs from `setTheme`: whether the change is
-   * actually INJECTED depends on the current theme. The stack travels as
-   * the `--reader-font` custom property, set with `themes.override` —
-   * override state is global and independent of `themes.select`, re-applied
-   * to every future content load by its own content hook regardless of
-   * which theme is selected. Left unguarded, a font choice made once would
-   * leak into `default` forever, breaking the "book default is genuinely
-   * unstyled" guarantee (design §3, §6 decision 1). So the property is only
-   * ever set while `light`/`dark` is selected; under `default` the standing
-   * override is actively cleared instead. See `applyFont` below.
-   */
-  setFont: (name: FontName) => void;
-  /** Set the trail persistence in ms (0: no word trail): applies it to the
-   * word trail, persists it globally and reports it via
-   * `onTrailPersistenceChange`. Takes effect on the next word change. */
-  setTrailPersistence: (ms: number) => void;
 }
 
 export const EMPTY_SEARCH: SearchState = {
@@ -240,17 +191,6 @@ interface EpubReaderProps {
    * clicked word's DOM point. Optional — omit to disable the listener
    * entirely (e.g. when the book has no alignment to map against). */
   onWordActivate?: (point: WordActivatePoint) => void;
-  /** Fired once on init (with the localStorage-derived initial theme) and
-   * again on every `ReaderController.setTheme` call — mirrors how `onChapterSnapshot`
-   * reports state the toolbar needs to render (design §6 decision 5).
-   * Optional: T1 wires the model, T2 wires the toolbar control that consumes
-   * this. */
-  onThemeChange?: (name: ThemeName) => void;
-  /** Same shape as `onThemeChange`, for the font preference (plan T2): fired
-   * once on init and again on every `ReaderController.setFont` call. */
-  onFontChange?: (name: FontName) => void;
-  /** Same shape again, for the trail persistence in ms. */
-  onTrailPersistenceChange?: (ms: number) => void;
   /** A link in the book's text was clicked. epub.js no longer displays it:
    * the reader reports its display target (for `ReaderController.goTo`), or
    * null when its file or its anchor doesn't exist, and the player view
@@ -321,15 +261,6 @@ function cfiKey(bookId: string): string {
   return `bookplayer:${bookId}:cfi`;
 }
 
-// Global, not per-book (design §6 decision 3): a reading-face/theme
-// preference is a property of the reader, not the book — unlike CFI
-// position, which is inherently book-scoped. The key itself lives in
-// lib/reader-theme.ts because the pre-hydration script in __root.tsx reads
-// the same storage before this module ever loads.
-function themeKey(): string {
-  return READER_THEME_KEY;
-}
-
 /** Highlight pill shape, as fractions of each rect's height: side padding,
  *  vertical padding and corner radius. The height is the unit rather than em
  *  because the rect is available here and the word's font size is not. */
@@ -365,82 +296,6 @@ function padHighlights(container: HTMLElement): void {
  *  trail); styles.css fades them over `--trail-persistence`. */
 const WORD_TRAIL_CLASS = "bp-word-trail";
 
-/** Synchronous localStorage read for the trail persistence `useState` lazy
- * initializer, same shape as `readStoredTheme`. */
-function readStoredTrailPersistence(): number {
-  try {
-    return parseStoredTrailPersistence(
-      localStorage.getItem(TRAIL_PERSISTENCE_KEY),
-    );
-  } catch {
-    return parseStoredTrailPersistence(null);
-  }
-}
-
-export const THEME_NAMES: ReadonlyArray<ThemeName> = [
-  "default",
-  "light",
-  "dark",
-];
-
-/** Synchronous localStorage read for the `useState` lazy initializer (design
- * §4): must run before first paint so a dark preference never flashes white.
- * Any unrecognized/missing value falls back to "default" (today's book-CSS
- * baseline minus the old forced slate/cyan, see design §3). */
-function readStoredTheme(): ThemeName {
-  try {
-    const stored = localStorage.getItem(themeKey());
-    if (stored && (THEME_NAMES as ReadonlyArray<string>).includes(stored)) {
-      return stored as ThemeName;
-    }
-  } catch {
-    /* storage blocked — fall through to the default */
-  }
-  return "default";
-}
-
-// Global, not per-book (same reasoning as themeKey above): a reading-face
-// preference is a property of the reader, not the book.
-function fontKey(): string {
-  return "bookplayer:reader-font";
-}
-
-export const FONT_NAMES: ReadonlyArray<FontName> = [
-  "iowan",
-  "charter",
-  "georgia",
-];
-
-/** Synchronous localStorage read for the font `useState` lazy initializer,
- * same shape as `readStoredTheme` — no first-paint flash concern here (a
- * font only affects iframe content, design §6 decision 3), read lazily
- * anyway for symmetry with the theme preference. */
-function readStoredFont(): FontName {
-  try {
-    const stored = localStorage.getItem(fontKey());
-    if (stored && (FONT_NAMES as ReadonlyArray<string>).includes(stored)) {
-      return stored as FontName;
-    }
-  } catch {
-    /* storage blocked — fall through to the default */
-  }
-  return "iowan";
-}
-
-// Shipping cycle (plan T2, design §6 decision 2 REVISED): three system
-// faces, Iowan -> Charter -> Georgia. Iowan is Daniel's stated preference
-// (from Apple Books) and a genuine system face on both his reading devices
-// (macOS + iOS); Charter and Georgia are also bundled on those platforms —
-// no webfont, no font-load reflow gap (design §2, §7) for any of the three.
-// Literata dropped: the only non-system face, so keeping it in the cycle
-// would mean shipping a woff2 + OFL attribution and carrying the reflow gap,
-// for the candidate Daniel rated lowest ("a bit too spread out").
-const FONT_STACKS: Record<FontName, string> = {
-  iowan: '"Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif',
-  charter: 'Charter, "Bitstream Charter", "Sitka Text", Cambria, serif',
-  georgia: 'Georgia, "Nimbus Roman No9 L", serif',
-};
-
 // Carries the chosen stack into the content document (see `applyFont`);
 // `fontRule` reads it on every element so book rules can't outrank it.
 const READER_FONT_PROPERTY = "--reader-font";
@@ -463,27 +318,30 @@ function fontRule(themeClass: string): Record<string, Record<string, string>> {
 /** The light/dark color rule, same reasoning as `fontRule`: the body color
  * alone loses to any book rule on the element itself (e.g. Keynes' General
  * Theory sets `color: black` on its paragraph classes, unreadable on dark).
- * Every non-link element inherits instead, so the body color flows down and
- * link descendants take the link color. Backgrounds go transparent with it,
- * or a book's light boxes (#eee asides, white table cells: 187 of 664 corpus
+ * Every element inherits instead, so the body color flows down; links are
+ * told apart by their underline. Backgrounds go transparent with it, or a
+ * book's light boxes (#eee asides, white table cells: 187 of 664 corpus
  * books) would hold light text on dark. Readium CSS's pattern:
  * https://github.com/readium/readium-css/blob/develop/css/src/modules/user-settings-submodules/ReadiumCSS-customColors_pref.css
  * Word/search highlights are SVG overlays outside the content document, so
  * this can't reach them. */
-function colorRule(themeClass: string): Record<string, Record<string, string>> {
+function colorRule(
+  themeClass: "light" | "dark",
+): Record<string, Record<string, string>> {
+  const { page, text } = readEbookColors(themeClass);
+  const scope = `body.${themeClass}`;
   return {
-    [`body.${themeClass} *:not(a)`]: { color: "inherit !important" },
-    [`body.${themeClass} *`]: { "background-color": "transparent !important" },
+    [scope]: {
+      background: `${page} !important`,
+      color: `${text} !important`,
+    },
+    [`${scope} *`]: {
+      color: "inherit !important",
+      "background-color": "transparent !important",
+    },
+    [`${scope} a[href]`]: { "text-decoration": "underline !important" },
   };
 }
-
-// Toolbar display label per face (plan T2): the user is on an iPad with no
-// tooltip, so the toolbar button must show the current pick as visible text.
-export const FONT_LABELS: Record<FontName, string> = {
-  iowan: "Iowan",
-  charter: "Charter",
-  georgia: "Georgia",
-};
 
 export function EpubReader({
   bookId,
@@ -494,9 +352,6 @@ export function EpubReader({
   onSearchState,
   onError,
   onWordActivate,
-  onThemeChange,
-  onFontChange,
-  onTrailPersistenceChange,
   onTextLink,
   onFrameKeyDown,
   onFramePointerDown,
@@ -510,9 +365,6 @@ export function EpubReader({
     onSearchState,
     onError,
     onWordActivate,
-    onThemeChange,
-    onFontChange,
-    onTrailPersistenceChange,
     onTextLink,
     onFrameKeyDown,
     onFramePointerDown,
@@ -525,9 +377,6 @@ export function EpubReader({
     onSearchState,
     onError,
     onWordActivate,
-    onThemeChange,
-    onFontChange,
-    onTrailPersistenceChange,
     onTextLink,
     onFrameKeyDown,
     onFramePointerDown,
@@ -535,40 +384,6 @@ export function EpubReader({
   };
   const bookIdRef = useRef(bookId);
   bookIdRef.current = bookId;
-
-  // Lazy initializer (design §4): runs synchronously on first render, before
-  // anything paints, so the wrapper `<div>`'s className below is already
-  // correct on the very first frame — a dark preference never flashes white.
-  // `themeRef` hands this same value into the imperative init() effect
-  // (mirrors `bookIdRef` above) so the effect doesn't re-read localStorage.
-  const [theme, setThemeState] = useState<ThemeName>(() => readStoredTheme());
-  const themeRef = useRef(theme);
-  themeRef.current = theme;
-
-  // Lazy initializer, same shape as theme's (no first-paint flash concern
-  // for a font — it only reaches iframe content, design §6 decision 3).
-  // `fontRef` lets `setTheme` read the current font choice when it decides
-  // whether to (re)inject or clear the override (see `applyFont`).
-  const [font, setFontState] = useState<FontName>(() => readStoredFont());
-  const fontRef = useRef(font);
-  fontRef.current = font;
-
-  // Lazy initializer, same shape as font's. The ref lets `leaveWordTrail`
-  // read the current value without re-running the reader's lifecycle.
-  const [trailPersistenceMs, setTrailPersistenceMs] = useState(() =>
-    readStoredTrailPersistence(),
-  );
-  const trailPersistenceMsRef = useRef(trailPersistenceMs);
-  trailPersistenceMsRef.current = trailPersistenceMs;
-
-  // Set from an effect rather than rendered as a style: the server cannot
-  // read the stored value, and a hydration mismatch would keep its default.
-  useEffect(() => {
-    containerRef.current?.style.setProperty(
-      "--trail-persistence",
-      `${trailPersistenceMs}ms`,
-    );
-  }, [trailPersistenceMs]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -789,13 +604,10 @@ export function EpubReader({
     const displayScheduler = createLatestWins<string>((cfi) =>
       rendition ? rendition.display(cfi) : Promise.resolve(),
     );
-    // Shared by theme switches and the dev-only font cycle (design §6
-    // decision 6): `themes.select`/`themes.font` inject CSS into already-
-    // rendered content but never repaginate — a theme/font change alone can
-    // clip text or (for a webfont) never even notice the swap, since epub.js's
-    // font-load-listener repagination hook is commented out upstream (design
-    // §2). Redisplaying the current position through the existing
-    // latest-wins scheduler fixes both, and keeps the reading position (no
+    // For theme and font changes: `themes.select`/`override` inject CSS into
+    // already-rendered content but never repaginate, so the change alone can
+    // clip text. Redisplaying the current position through the existing
+    // latest-wins scheduler fixes it, and keeps the ebook position (no
     // scroll-to-top surprise) — same mechanism already used to re-show
     // `resumeTarget.cfi` after a container resize, below.
     const redisplayCurrentPosition = () => {
@@ -812,34 +624,60 @@ export function EpubReader({
         /* currentLocation can throw early in the lifecycle; nothing to redisplay */
       }
     };
-    // Keeps book-default honest (plan T2, `ReaderController.setFont` doc
-    // above): `themes.override` state is global, independent of
-    // `themes.select`, and re-applied to every future content load
-    // regardless of which theme is current (themes.js:22,145-150,232-240).
-    // So `--reader-font` is only ever set while `light`/`dark` is selected;
-    // switching TO `default` actively clears the standing override instead
-    // of leaving it to leak through. `removeOverride` exists at runtime
-    // (themes.js:218) but isn't in epubjs's .d.ts, hence the cast.
+    // Puts the reading font on the book. Keeps book-default honest:
+    // `themes.override` state is global, independent of `themes.select`, and
+    // re-applied to every future content load regardless of which theme is
+    // current (themes.js:22,145-150,232-240). So `--reader-font` is only ever
+    // set while `light`/`dark` is selected; `default` actively clears the
+    // standing override instead of leaving it to leak through.
+    // `removeOverride` exists at runtime (themes.js:218) but isn't in
+    // epubjs's .d.ts, hence the cast.
     //
     // Why a custom property and not `themes.font()`: that sets an inline
     // `font-family !important` on <body> (contents.js:251-255), which
     // children only INHERIT — and any book rule naming the element directly
     // beats an inherited value, `!important` or not. PRH's 1873 sets
-    // `font-family: serif` on `.p` and 66 other classes, so the cycle never
+    // `font-family: serif` on `.p` and 66 other classes, so the font never
     // reached its paragraphs. The themes' `fontRule` reads the property on
     // every element instead.
-    const applyFont = (themeName: ThemeName, fontName: FontName) => {
+    const applyFont = () => {
       if (!rendition) return;
-      if (themeName === "default") {
+      const { theme, font } = readerSettings.get();
+      if (theme === "default") {
         (
           rendition.themes as unknown as {
             removeOverride: (name: string) => void;
           }
         ).removeOverride(READER_FONT_PROPERTY);
       } else {
-        rendition.themes.override(READER_FONT_PROPERTY, FONT_STACKS[fontName]);
+        rendition.themes.override(READER_FONT_PROPERTY, FONT_STACKS[font]);
       }
     };
+    const showTrailPersistence = () =>
+      container.style.setProperty(
+        "--trail-persistence",
+        `${readerSettings.get().trailPersistenceMs}ms`,
+      );
+    showTrailPersistence();
+    let applied = readerSettings.get();
+    const unsubscribeSettings = readerSettings.subscribe(() => {
+      const previous = applied;
+      applied = readerSettings.get();
+      showTrailPersistence();
+      if (previous.theme === applied.theme && previous.font === applied.font) {
+        return;
+      }
+      // The text reflows, so word trail copies would sit at stale positions.
+      clearWordTrail();
+      // Only a theme that changed: each select adds its rules once more.
+      if (previous.theme !== applied.theme) {
+        rendition?.themes.select(applied.theme);
+      }
+      // After a theme change too: the Book theme takes no font.
+      applyFont();
+      redisplayCurrentPosition();
+    });
+
     const cacheSection = (href: string, document: Document) => {
       sectionCache.delete(href);
       sectionCache.set(href, document);
@@ -906,7 +744,7 @@ export function EpubReader({
     // carry `data-pill`, so the copy keeps its pill shape and the pill
     // observer leaves it alone.
     const leaveWordTrail = () => {
-      if (trailPersistenceMsRef.current <= 0) return;
+      if (readerSettings.get().trailPersistenceMs <= 0) return;
       for (const g of container.querySelectorAll("g.bp-align-hl")) {
         const copy = g.cloneNode(true) as SVGGElement;
         copy.classList.replace("bp-align-hl", WORD_TRAIL_CLASS);
@@ -1030,10 +868,9 @@ export function EpubReader({
         );
 
         // Three-state theme model (plan T1, design §6 decision 1): `default`
-        // has NO rules — book CSS fully governs, replacing the old always-on
-        // forced slate/cyan. `light` is that old forced palette (proven
-        // legible), `dark` is a new inverted palette matching the app
-        // chrome's own bg-slate-900 (design §7). `register`, not `override`,
+        // has NO rules — book CSS fully governs. `light` and `dark` take
+        // their colors from the app's list (`colorRule`); dark's page is the
+        // app's own (design §7). `register`, not `override`,
         // so `default` genuinely injects zero CSS. `select` (below) swaps
         // between them; only `select` changes what's on the page, so book
         // default stays byte-for-byte the book's own stylesheet.
@@ -1056,48 +893,14 @@ export function EpubReader({
         // the book sets, exactly as `dark` does.
         rendition.themes.register({
           default: {},
-          light: {
-            "body.light": {
-              background: "#ffffff !important",
-              color: "#1e293b !important",
-            },
-            "body.light a, body.light a:link, body.light a:visited": {
-              color: "#0e7490 !important",
-            },
-            ...colorRule("light"),
-            ...fontRule("light"),
-          },
-          dark: {
-            "body.dark": {
-              background: "#0f172a !important",
-              color: "#e2e8f0 !important",
-            },
-            "body.dark a, body.dark a:link, body.dark a:visited": {
-              color: "#22d3ee !important",
-            },
-            ...colorRule("dark"),
-            ...fontRule("dark"),
-          },
+          light: { ...colorRule("light"), ...fontRule("light") },
+          dark: { ...colorRule("dark"), ...fontRule("dark") },
         });
-        // The font STACK is intentionally NOT part of these rule objects
-        // (only the `fontRule` that reads it): it's applied separately below
-        // via `applyFont`, as a `--reader-font` override gated on the current
-        // theme (see the doc on `ReaderController.setFont`) — that's the
-        // only way to keep `default` genuinely un-injected while still
-        // letting the font cycle independently of the theme cycle.
-        //
-        // themeRef/fontRef, not a fresh localStorage read (design §4): the
-        // lazy `useState` initializers already read them once,
-        // synchronously, before first paint — re-reading here would risk
-        // racing a `setTheme`/`setFont` call that landed between mount and
-        // this async init() resuming.
-        rendition.themes.select(themeRef.current);
-        applyFont(themeRef.current, fontRef.current);
-        callbacksRef.current.onThemeChange?.(themeRef.current);
-        callbacksRef.current.onFontChange?.(fontRef.current);
-        callbacksRef.current.onTrailPersistenceChange?.(
-          trailPersistenceMsRef.current,
-        );
+        // The font stack is not part of these rules (only the `fontRule` that
+        // reads it): `applyFont` sets it apart, so `default` stays
+        // genuinely un-injected.
+        rendition.themes.select(readerSettings.get().theme);
+        applyFont();
 
         rendition.on("resized", clearWordTrail);
 
@@ -1670,61 +1473,6 @@ export function EpubReader({
               activeIndex: null,
             });
           },
-          setTheme: (name) => {
-            if (!rendition) return;
-            // The text reflows, so word trail copies would sit at stale
-            // positions; the same for a font change.
-            clearWordTrail();
-            rendition.themes.select(name);
-            // Re-apply (or clear) the standing font override for the NEW
-            // theme — a font choice made under `light` must not silently
-            // persist once the user cycles to `default` (see `applyFont`).
-            applyFont(name, fontRef.current);
-            setThemeState(name);
-            // Keep the <html> attribute in step: it, not React state, drives
-            // the wrapper background (see the return statement below and the
-            // pre-hydration script in routes/__root.tsx). `default` and
-            // `light` share the light surface, so only `dark` sets it.
-            if (name === "dark") {
-              document.documentElement.setAttribute(READER_THEME_ATTR, name);
-            } else {
-              document.documentElement.removeAttribute(READER_THEME_ATTR);
-            }
-            try {
-              localStorage.setItem(themeKey(), name);
-            } catch {
-              /* storage full/blocked — preference just won't persist */
-            }
-            callbacksRef.current.onThemeChange?.(name);
-            redisplayCurrentPosition();
-          },
-          setFont: (name) => {
-            if (!rendition) return;
-            clearWordTrail();
-            // Gated the same way as the theme-change path above: under
-            // `default` this clears the override rather than injecting the
-            // new font, so book-default stays honest even while the
-            // preference itself is recorded for when the user next picks
-            // `light`/`dark`.
-            applyFont(themeRef.current, name);
-            setFontState(name);
-            try {
-              localStorage.setItem(fontKey(), name);
-            } catch {
-              /* storage full/blocked — preference just won't persist */
-            }
-            callbacksRef.current.onFontChange?.(name);
-            redisplayCurrentPosition();
-          },
-          setTrailPersistence: (ms) => {
-            setTrailPersistenceMs(ms);
-            try {
-              localStorage.setItem(TRAIL_PERSISTENCE_KEY, String(ms));
-            } catch {
-              /* storage full/blocked — preference just won't persist */
-            }
-            callbacksRef.current.onTrailPersistenceChange?.(ms);
-          },
         });
 
         // Initial position, NON-BLOCKING, through the same latest-wins
@@ -1800,6 +1548,7 @@ export function EpubReader({
 
     return () => {
       destroyed = true;
+      unsubscribeSettings();
       container.removeEventListener("wheel", handleWheel);
       for (const document of [...frameListeners.keys()]) {
         disposeFrame(document);
@@ -1829,7 +1578,7 @@ export function EpubReader({
   // stamps on <html>.
   //
   // Why: the theme is read from localStorage, which the SERVER cannot see, so
-  // a state-driven className renders `bg-white` on the server and `bg-slate-900`
+  // a state-driven className renders a white pane on the server and a dark one
   // on the client. React makes no guarantee that attribute mismatches are
   // patched up (react.dev/reference/react-dom/client/hydrateRoot), so the
   // server's white survived hydration — the exact white-frame flash the stored

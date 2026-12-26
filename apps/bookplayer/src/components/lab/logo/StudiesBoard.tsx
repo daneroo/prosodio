@@ -88,10 +88,10 @@ export function StudiesBoard() {
         {studies.map((study) => (
           <div
             key={study.id}
-            className="flex flex-col gap-4 rounded-2xl bg-white px-6 py-5 shadow-[0_0_0_1px_rgba(0,0,0,.05)]"
+            className="flex flex-col gap-4 rounded-2xl bg-paper px-6 py-5 text-page"
           >
             <div className="flex items-baseline gap-2.5 text-[13px]">
-              <span className="text-[#6b6a72]" style={{ fontFamily: MONO }}>
+              <span className="text-faint" style={{ fontFamily: MONO }}>
                 {study.id}
               </span>
               <span>{study.title}</span>
@@ -107,11 +107,8 @@ export function StudiesBoard() {
                   >
                     <LogoTile logo={drawLogo(params)} fit={fit} size={SIZE} />
                     <div
-                      className="text-[11px]"
-                      style={{
-                        fontFamily: MONO,
-                        color: settled ? "#1c1d26" : "#8a8992",
-                      }}
+                      className={`text-[11px] ${settled ? "text-page" : "text-faint"}`}
+                      style={{ fontFamily: MONO }}
                     >
                       {study.label(value)}
                       {settled && " ●"}

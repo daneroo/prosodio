@@ -67,7 +67,7 @@ export function LabTable<T>({
         className={`w-full ${minWidthClassName ?? ""} border-collapse text-left text-xs`}
       >
         <thead>
-          <tr className="border-b border-slate-700 text-slate-500">
+          <tr className="border-b border-border text-faint">
             {renderDetail && <th className="py-1 pr-3 font-medium"></th>}
             {columns.map((column) => (
               <th key={column.header} className="py-1 pr-3 font-medium">
@@ -82,14 +82,14 @@ export function LabTable<T>({
             const isExpanded = expanded.has(key);
             return (
               <Fragment key={key}>
-                <tr className="border-b border-slate-800">
+                <tr className="border-b border-border">
                   {renderDetail && (
                     <td className="py-1 pr-3">
                       <button
                         type="button"
                         onClick={() => toggle(key)}
                         aria-label={isExpanded ? "Collapse" : "Expand"}
-                        className="text-slate-500 hover:text-white"
+                        className="text-faint hover:text-content"
                       >
                         {isExpanded ? (
                           <ChevronDown size={14} />
@@ -109,8 +109,8 @@ export function LabTable<T>({
                   ))}
                 </tr>
                 {renderDetail && isExpanded && (
-                  <tr className="border-b border-slate-800">
-                    <td colSpan={columnCount} className="bg-slate-900/60 p-3">
+                  <tr className="border-b border-border">
+                    <td colSpan={columnCount} className="p-3">
                       {renderDetail(row)}
                     </td>
                   </tr>

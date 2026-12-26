@@ -1,3 +1,6 @@
+import { HERO_COLORS } from "@prosodio/logo";
+import type { CSSProperties } from "react";
+
 import { HERO_OPENINGS } from "./openings.ts";
 
 /** Line height in em units for the ruled-paper effect. */
@@ -15,10 +18,9 @@ const NUM_LINES = 4;
  * one after each text line).
  *
  * Deliberate "physical paper" colors, independent of the page it sits on:
- * cream paper and sepia ink (Tailwind's amber-50, amber-950: the logo's cream
- * `#fffbeb` and sepia `#461901`, colors.ts), or warm charcoal and warm gray
- * (stone-950, stone-200) inside a `data-theme="dark"` ancestor, the
- * prototype's dark-mode switch. Kept as Tailwind classes for that switch.
+ * `HERO_COLORS` (@prosodio/logo), its dark paper inside a `data-theme="dark"`
+ * ancestor, the prototype's dark-mode switch. Passed as CSS variables, so
+ * classes can make that switch.
  */
 export function LogoHero({
   text = HERO_OPENINGS.nameOfTheWind.text,
@@ -30,33 +32,39 @@ export function LogoHero({
     // (4rem: the p-8 padding).
     // text-2xl: the flowing text; text-[8rem]: the pilcrow clef.
     <div
-      className="w-full max-w-2xl overflow-hidden rounded-3xl bg-amber-50 p-8 text-2xl text-amber-950 shadow-xl shadow-stone-900/10 in-data-[theme=dark]:bg-stone-950 in-data-[theme=dark]:text-stone-200"
-      style={{
-        maxHeight: `calc(${LINE_HEIGHT}em * ${NUM_LINES} + ${LINE_WIDTH}px + 4rem)`,
-      }}
+      className="w-full max-w-2xl overflow-hidden rounded-3xl bg-(--paper) p-8 text-2xl text-(--ink) shadow-xl in-data-[theme=dark]:bg-(--dark-paper) in-data-[theme=dark]:text-(--dark-ink)"
+      style={
+        {
+          "--paper": HERO_COLORS.light.paper,
+          "--ink": HERO_COLORS.light.ink,
+          "--dark-paper": HERO_COLORS.dark.paper,
+          "--dark-ink": HERO_COLORS.dark.ink,
+          maxHeight: `calc(${LINE_HEIGHT}em * ${NUM_LINES} + ${LINE_WIDTH}px + 4rem)`,
+        } as CSSProperties
+      }
     >
       {/* Two stacked staff gradients, as in the prototype (the outer one
-          always amber-950; the inner one follows the paper): together they
-          set the lines' weight. */}
+          always sepia; the inner one follows the text): together they set
+          the lines' weight. */}
       <div
         className="flex items-stretch gap-4"
         style={{
           backgroundImage: `repeating-linear-gradient(
             to bottom,
-            rgb(from var(--color-amber-950) r g b / 0.3) 0,
-            rgb(from var(--color-amber-950) r g b / 0.3) ${LINE_WIDTH}px,
+            color-mix(in srgb, var(--ink) 30%, transparent) 0,
+            color-mix(in srgb, var(--ink) 30%, transparent) ${LINE_WIDTH}px,
             transparent ${LINE_WIDTH}px,
             transparent ${LINE_HEIGHT}em
           )`,
         }}
       >
         <div
-          className="flex grow items-stretch gap-4 [--line-color:rgba(69,26,3,0.3)] in-data-[theme=dark]:[--line-color:rgba(231,229,228,0.3)]"
+          className="flex grow items-stretch gap-4"
           style={{
             backgroundImage: `repeating-linear-gradient(
               to bottom,
-              var(--line-color) 0,
-              var(--line-color) ${LINE_WIDTH}px,
+              color-mix(in srgb, currentColor 30%, transparent) 0,
+              color-mix(in srgb, currentColor 30%, transparent) ${LINE_WIDTH}px,
               transparent ${LINE_WIDTH}px,
               transparent ${LINE_HEIGHT}em
             )`,

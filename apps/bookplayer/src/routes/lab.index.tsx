@@ -14,7 +14,7 @@ export const Route = createFileRoute("/lab/")({
 
 function LabIndexRoute() {
   if (!import.meta.env.DEV) {
-    return <p className="p-4 text-sm text-slate-400">Lab is dev-only.</p>;
+    return <p className="p-4 text-sm text-quiet">Lab is dev-only.</p>;
   }
   return <LabIndexPage />;
 }
@@ -94,23 +94,23 @@ function LabIndexPage() {
 function SurfaceTile({ surface }: { surface: SurfaceCard }) {
   const body = (
     <>
-      <h2 className="text-sm font-medium text-slate-200">{surface.title}</h2>
-      <p className="mt-1 text-xs text-slate-500">{surface.description}</p>
+      <h2
+        className={`text-sm font-medium ${surface.to ? "text-content" : "text-faint"}`}
+      >
+        {surface.title}
+      </h2>
+      <p className="mt-1 text-xs text-faint">{surface.description}</p>
     </>
   );
 
   if (!surface.to) {
-    return (
-      <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 opacity-50">
-        {body}
-      </div>
-    );
+    return <div className="rounded-lg border border-border p-3">{body}</div>;
   }
 
   return (
     <Link
       to={surface.to}
-      className="block rounded-lg border border-slate-700 bg-slate-800/60 p-3 transition-colors hover:border-slate-500"
+      className="block rounded-lg border border-border bg-surface p-3 transition-colors hover:border-faint"
     >
       {body}
     </Link>

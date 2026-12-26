@@ -6,11 +6,17 @@ import { statSync } from "node:fs";
 
 import { createServerFn } from "@tanstack/react-start";
 
+import { readAudioChapters } from "@prosodio/corpus";
+
 import { getConfig } from "#/lib/config";
 import { getLibrary } from "#/lib/library";
 import { assetPath, BOOK_ID_RE } from "#/lib/media";
 import { loadTranscript } from "#/lib/transcript";
-import type { BookRecord, MatchClass } from "@prosodio/corpus";
+import type {
+  AudioChapterStart,
+  BookRecord,
+  MatchClass,
+} from "@prosodio/corpus";
 import type { BookplayerConfig } from "#/lib/config";
 
 export interface BookRow {
@@ -23,7 +29,7 @@ export interface BookRow {
   hasVtt: boolean;
 }
 
-function toRow(book: BookRecord): BookRow {
+export function toRow(book: BookRecord): BookRow {
   return {
     id: book.id,
     title: book.metadata.title,
@@ -113,7 +119,6 @@ export const fetchLibrary = createServerFn({ method: "GET" }).handler(() => {
     scannedAt: index.scannedAt,
     scanDurationMs: index.scanDurationMs,
     findingCount: index.findings.length,
-    scanning: lib.isScanning(),
   };
 });
 
@@ -132,21 +137,28 @@ export const fetchScanReport = createServerFn({ method: "GET" }).handler(() => {
 
 export const fetchBook = createServerFn({ method: "GET" })
   .validator(validBookId)
-  .handler(({ data: bookId }) => {
-    library().getIndex();
-    const book = library().getBook(bookId);
-    if (!book) throw new Error("Book not found.");
-    return toRow(book);
-  });
+  .handler(({ data: bookId }) => toRow(findBook(bookId)));
 
 export const fetchTranscript = createServerFn({ method: "GET" })
   .validator(validBookId)
-  .handler(({ data: bookId }) => {
-    library().getIndex();
-    const book = library().getBook(bookId);
-    if (!book) throw new Error("Book not found.");
-    return { cues: loadTranscript(getConfig(), book) };
+  .handler(({ data: bookId }) => ({
+    cues: loadTranscript(getConfig(), findBook(bookId)),
+  }));
+
+/** Read from the audiobook on each call, for the open book only. */
+export const fetchAudioChapters = createServerFn({ method: "GET" })
+  .validator(validBookId)
+  .handler(async ({ data: bookId }): Promise<Array<AudioChapterStart>> => {
+    const path = assetPath(getConfig(), findBook(bookId), "audio");
+    return path ? readAudioChapters(path) : [];
   });
+
+function findBook(bookId: string): BookRecord {
+  library().getIndex();
+  const book = library().getBook(bookId);
+  if (!book) throw new Error("Book not found.");
+  return book;
+}
 
 export const triggerRescan = createServerFn({ method: "POST" }).handler(() => {
   const lib = library();

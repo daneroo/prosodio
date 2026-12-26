@@ -1,8 +1,8 @@
 /**
  * The browser side of the performance meter: feeds `perf-meter.ts` from
  * requestAnimationFrame and the Long Animation Frames observer. It exists
- * only while the meter is on (the gauge toggle in the reader toolbar). While
- * off, nothing here measures anything and `markHighlight` is a no-op.
+ * only while the meter is on (its switch in the settings panel). While off,
+ * nothing here measures anything and `markHighlight` is a no-op.
  *
  * Between timed runs the log keeps only the rolling window. During a timed
  * run nothing is read or sorted: frames, highlights and long frames are only
@@ -15,7 +15,12 @@ import {
   readWindow,
   trimLog,
 } from "#/lib/perf-meter";
+import { createStore } from "#/lib/store";
 import type { PerfLog, Readings } from "#/lib/perf-meter";
+
+/** Whether the meter is on. Never stored: off on every load, so it never runs
+ *  by accident. */
+export const perfMeterOn = createStore(false);
 
 /** The live window: long enough to read, short enough to follow the feel. */
 export const ROLLING_MS = 5000;

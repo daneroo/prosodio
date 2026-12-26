@@ -37,7 +37,7 @@ export const Route = createFileRoute("/lab/epubtoc/$bookId")({
 
 function EpubTocBookRoute() {
   if (!import.meta.env.DEV) {
-    return <p className="p-4 text-sm text-slate-400">EPUB TOC is dev-only.</p>;
+    return <p className="p-4 text-sm text-quiet">EPUB TOC is dev-only.</p>;
   }
   return <EpubTocBookPage />;
 }
@@ -87,21 +87,21 @@ function EpubTocBookPage() {
   return (
     <div className="p-4" data-testid="epubtoc-book">
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-sm font-medium text-slate-300">
+        <h2 className="text-sm font-medium text-quiet">
           EPUB TOC — {title ?? bookId}
         </h2>
         <Link
           to="/lab/epubtoc"
-          className="text-xs text-slate-400 underline hover:text-slate-300"
+          className="text-xs text-quiet underline hover:text-content"
         >
           all books
         </Link>
       </div>
       {state.status === "loading" && (
-        <p className="text-xs text-slate-500">Checking ebook chapters…</p>
+        <p className="text-xs text-faint">Checking ebook chapters…</p>
       )}
       {state.status === "error" && (
-        <p className="text-xs text-rose-400">Failed: {state.message}</p>
+        <p className="text-xs text-error">Failed: {state.message}</p>
       )}
       {state.status === "done" && (
         <BookReport
@@ -140,11 +140,11 @@ function BookReport({
   const summary = shown ? summarise(shown) : null;
   return (
     <div className="space-y-3">
-      <div className="space-y-1 text-xs text-slate-400">
+      <div className="space-y-1 text-xs text-quiet">
         <p>
           epub.js reads:{" "}
-          <span className="text-slate-200">{analysis.tocSource ?? "none"}</span>{" "}
-          · {analysis.ms} ms
+          <span className="text-content">{analysis.tocSource ?? "none"}</span> ·{" "}
+          {analysis.ms} ms
         </p>
         {(["nav", "ncx"] as const).map((name) => (
           <p key={name}>
@@ -153,10 +153,10 @@ function BookReport({
               disabled={analysis[name].targets === null}
               aria-pressed={source === name}
               onClick={() => onSource(name)}
-              className={`mr-2 rounded border px-2 py-0.5 disabled:opacity-40 ${
+              className={`mr-2 rounded border px-2 py-0.5 disabled:text-faint ${
                 source === name
-                  ? "border-cyan-500 text-cyan-300"
-                  : "border-slate-700 text-slate-400 hover:text-slate-200"
+                  ? "border-primary text-primary"
+                  : "border-border text-quiet hover:text-content"
               }`}
             >
               {name}
@@ -166,7 +166,7 @@ function BookReport({
         ))}
       </div>
       {summary && (
-        <p className="text-xs tabular-nums text-slate-300">
+        <p className="text-xs tabular-nums text-quiet">
           {summary.chapters} ebook chapters · {summary.levels} levels ·{" "}
           {summary.multiChapterFiles} files with several · direct{" "}
           {summary.outcomes.direct} · toc-relative{" "}
@@ -174,9 +174,7 @@ function BookReport({
           {summary.outcomes["path-end"]} · other-extension{" "}
           {summary.outcomes["other-extension"]} · descendant{" "}
           {summary.outcomes.descendant} · external dropped {summary.externals} ·{" "}
-          <span className="text-rose-400">
-            broken {summary.outcomes.broken}
-          </span>{" "}
+          <span className="text-error">broken {summary.outcomes.broken}</span>{" "}
           (broken today {summary.brokenToday}) · unique rescues{" "}
           {summary.uniqueRescues.join(", ") || "none"} · rescues vs today{" "}
           {summary.rescuesVsToday.join(", ") || "none"} · conflicts{" "}
@@ -252,23 +250,23 @@ function ChapterTable({
 }
 
 const OUTCOME_CLASS: Record<Outcome, string> = {
-  direct: "text-emerald-400",
-  "toc-relative": "text-cyan-300",
-  "path-end": "text-cyan-300",
-  "other-extension": "text-cyan-300",
-  descendant: "text-slate-300",
-  broken: "font-semibold text-rose-400",
+  direct: "text-success",
+  "toc-relative": "text-content",
+  "path-end": "text-content",
+  "other-extension": "text-content",
+  descendant: "text-quiet",
+  broken: "font-semibold text-error",
 };
 
 const COLUMNS: Array<LabColumn<ChapterRow>> = [
   {
     header: "#",
-    className: "tabular-nums text-slate-500",
+    className: "tabular-nums text-faint",
     cell: (row) => row.index,
   },
   {
     header: "label",
-    className: "max-w-[320px] truncate text-slate-200",
+    className: "max-w-[320px] truncate text-content",
     cell: (row) => (
       <span style={{ paddingLeft: `${row.entry.depth}em` }}>
         {row.outcome === "broken" && "✗ "}
@@ -278,14 +276,13 @@ const COLUMNS: Array<LabColumn<ChapterRow>> = [
   },
   {
     header: "depth",
-    className: "tabular-nums text-slate-500",
+    className: "tabular-nums text-faint",
     cell: (row) => row.entry.depth,
   },
   {
     header: "target as written",
-    className: "max-w-[260px] truncate text-slate-400",
-    cell: (row) =>
-      row.entry.target || <span className="text-slate-600">∅</span>,
+    className: "max-w-[260px] truncate text-quiet",
+    cell: (row) => row.entry.target || <span className="text-faint">∅</span>,
   },
   {
     header: "winner",
@@ -303,16 +300,16 @@ const COLUMNS: Array<LabColumn<ChapterRow>> = [
     header: "anchor",
     cell: (row) =>
       row.anchorFound === null ? (
-        <span className="text-slate-600">—</span>
+        <span className="text-faint">—</span>
       ) : row.anchorFound ? (
-        <span className="text-emerald-400">✓</span>
+        <span className="text-success">✓</span>
       ) : (
-        <span className="text-rose-400">✗</span>
+        <span className="text-error">✗</span>
       ),
   },
   {
     header: "lands in",
-    className: "max-w-[260px] truncate text-slate-400",
+    className: "max-w-[260px] truncate text-quiet",
     cell: (row) =>
       row.resolution.kind === "broken"
         ? ""
@@ -320,7 +317,7 @@ const COLUMNS: Array<LabColumn<ChapterRow>> = [
   },
   {
     header: "offset",
-    className: "tabular-nums text-slate-500",
+    className: "tabular-nums text-faint",
     cell: (row) => row.offset ?? "",
   },
 ];
@@ -328,7 +325,7 @@ const COLUMNS: Array<LabColumn<ChapterRow>> = [
 function Candidates({ row }: { row: ChapterRow }) {
   if (row.candidates.length === 0) {
     return (
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-faint">
         No target of its own: goes to its first navigable descendant.
       </p>
     );
@@ -336,7 +333,7 @@ function Candidates({ row }: { row: ChapterRow }) {
   return (
     <table className="text-left text-xs">
       <thead>
-        <tr className="text-slate-500">
+        <tr className="text-faint">
           <th className="pr-3 font-medium">candidate</th>
           <th className="pr-3 font-medium">path</th>
           <th className="pr-3 font-medium">anchor</th>
@@ -347,10 +344,10 @@ function Candidates({ row }: { row: ChapterRow }) {
       <tbody>
         {row.candidates.map((candidate) => (
           <tr key={candidate.name}>
-            <td className="pr-3 text-cyan-300">{candidate.name}</td>
-            <td className="pr-3 text-slate-400">{candidate.path ?? "—"}</td>
-            <td className="pr-3 text-slate-400">{candidate.anchor ?? "—"}</td>
-            <td className="pr-3 text-slate-400">
+            <td className="pr-3 text-content">{candidate.name}</td>
+            <td className="pr-3 text-quiet">{candidate.path ?? "—"}</td>
+            <td className="pr-3 text-quiet">{candidate.anchor ?? "—"}</td>
+            <td className="pr-3 text-quiet">
               {candidate.spineHref ??
                 (candidate.matches > 1
                   ? `${candidate.matches} matches, not unique`
@@ -358,9 +355,9 @@ function Candidates({ row }: { row: ChapterRow }) {
             </td>
             <td className="pr-3">
               {candidateHolds(candidate, row.targets.found) ? (
-                <span className="text-emerald-400">✓</span>
+                <span className="text-success">✓</span>
               ) : (
-                <span className="text-rose-400">✗</span>
+                <span className="text-error">✗</span>
               )}
             </td>
           </tr>

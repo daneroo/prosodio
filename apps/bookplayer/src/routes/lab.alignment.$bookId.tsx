@@ -29,7 +29,7 @@ export const Route = createFileRoute("/lab/alignment/$bookId")({
 // hooks run and nothing fetches outside dev.
 function DevAlignmentDetailRoute() {
   if (!import.meta.env.DEV) {
-    return <p className="p-4 text-sm text-slate-400">Alignment is dev-only.</p>;
+    return <p className="p-4 text-sm text-quiet">Alignment is dev-only.</p>;
   }
   return <AlignmentDetailPage />;
 }
@@ -96,26 +96,26 @@ function AlignmentDetailPage() {
   return (
     <div className="p-4" data-testid="alignment-detail">
       <div className="mb-3 flex items-baseline justify-between">
-        <h1 className="text-sm font-medium text-slate-300">
+        <h1 className="text-sm font-medium text-quiet">
           Alignment — {state.status === "ready" ? state.title : bookId}
         </h1>
         <a
           href="/lab/alignment"
-          className="text-xs text-slate-400 underline hover:text-slate-300"
+          className="text-xs text-quiet underline hover:text-content"
         >
           all pairs
         </a>
       </div>
       {state.status === "loading" && (
-        <p className="text-xs text-slate-500">Loading alignment…</p>
+        <p className="text-xs text-faint">Loading alignment…</p>
       )}
       {state.status === "unavailable" && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-faint">
           No alignment for this book (needs both EPUB and transcript).
         </p>
       )}
       {state.status === "error" && (
-        <p className="text-xs text-rose-400">Load failed: {state.message}</p>
+        <p className="text-xs text-error">Load failed: {state.message}</p>
       )}
       {state.status === "ready" && <ArtifactReport artifact={state.artifact} />}
     </div>
@@ -129,7 +129,7 @@ function ArtifactReport({ artifact }: { artifact: AlignmentArtifact }) {
       <MetricsLine metrics={metrics} />
 
       <section className="mb-6">
-        <h2 className="mb-2 text-sm font-medium text-slate-300">Passes</h2>
+        <h2 className="mb-2 text-sm font-medium text-quiet">Passes</h2>
         <LabTable
           rows={metrics.passes}
           rowKey={(row) => row.passId}
@@ -139,7 +139,7 @@ function ArtifactReport({ artifact }: { artifact: AlignmentArtifact }) {
       </section>
 
       <section className="mb-6">
-        <h2 className="mb-2 text-sm font-medium text-slate-300">Spines</h2>
+        <h2 className="mb-2 text-sm font-medium text-quiet">Spines</h2>
         <LabTable
           rows={metrics.spines}
           rowKey={(row) => String(row.spineIndex)}
@@ -169,7 +169,7 @@ function percent1(ratio: number): string {
 
 function MetricsLine({ metrics }: { metrics: Metrics }) {
   return (
-    <p className="mb-4 text-xs tabular-nums text-slate-400">
+    <p className="mb-4 text-xs tabular-nums text-quiet">
       narration {playerPercent(metrics.vttCoverage)} · book{" "}
       {playerPercent(metrics.epubCoverage)} · {metrics.spanCount} spans ·{" "}
       {metrics.gapCount} gaps · vtt {metrics.vttMatchedTokens}/
@@ -180,25 +180,25 @@ function MetricsLine({ metrics }: { metrics: Metrics }) {
 }
 
 const PASS_COLUMNS: Array<LabColumn<PassRow>> = [
-  { header: "pass", className: "text-slate-300", cell: (row) => row.passId },
+  { header: "pass", className: "text-quiet", cell: (row) => row.passId },
   {
     header: "candidates",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (row) => row.candidates,
   },
   {
     header: "selected",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (row) => row.selected,
   },
   {
     header: "survival",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (row) => percent1(row.survivalRate),
   },
   {
     header: "accepted spans",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (row) => row.acceptedSpans,
   },
 ];
@@ -206,32 +206,32 @@ const PASS_COLUMNS: Array<LabColumn<PassRow>> = [
 const SPINE_COLUMNS: Array<LabColumn<SpineRow>> = [
   {
     header: "index",
-    className: "tabular-nums text-slate-500",
+    className: "tabular-nums text-faint",
     cell: (row) => row.spineIndex,
   },
   {
     header: "href",
-    className: "max-w-[360px] truncate font-mono text-slate-300",
+    className: "max-w-[360px] truncate font-mono text-quiet",
     cell: (row) => row.spineHref,
   },
   {
     header: "tokens",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (row) => row.tokens,
   },
   {
     header: "matched",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (row) => row.matchedTokens,
   },
   {
     header: "ratio",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (row) => percent1(row.matchRatio),
   },
   {
     header: "anchor spans",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (row) => row.anchorSpans,
   },
   { header: "flags", cell: (row) => <SpineFlags spine={row} /> },
@@ -240,19 +240,19 @@ const SPINE_COLUMNS: Array<LabColumn<SpineRow>> = [
 function SpineFlags({ spine }: { spine: SpineRow }) {
   if (spine.zeroMatch) {
     return (
-      <span className="rounded bg-rose-900/60 px-1.5 py-0.5 text-[10px] font-medium text-rose-400">
+      <span className="rounded bg-error-tint px-1.5 py-0.5 text-[10px] font-medium text-error">
         zero
       </span>
     );
   }
   if (spine.lowMatch) {
     return (
-      <span className="rounded bg-amber-900/60 px-1.5 py-0.5 text-[10px] font-medium text-amber-400">
+      <span className="rounded bg-warning-tint px-1.5 py-0.5 text-[10px] font-medium text-warning">
         low
       </span>
     );
   }
-  return <span className="text-slate-600">—</span>;
+  return <span className="text-faint">—</span>;
 }
 
 /** Denormalized once per gap (plan-required columns: token counts derived
@@ -277,27 +277,27 @@ const GAP_ROW_CAP = 500;
 const GAP_COLUMNS: Array<LabColumn<GapRowView>> = [
   {
     header: "#",
-    className: "tabular-nums text-slate-500",
+    className: "tabular-nums text-faint",
     cell: (row) => row.index,
   },
   {
     header: "vtt tokens",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (row) => row.vttTokens,
   },
   {
     header: "epub tokens",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (row) => row.epubTokens,
   },
   {
     header: "vtt range",
-    className: "tabular-nums text-slate-500",
+    className: "tabular-nums text-faint",
     cell: (row) => `${row.vttStart}–${row.vttEnd}`,
   },
   {
     header: "epub range",
-    className: "tabular-nums text-slate-500",
+    className: "tabular-nums text-faint",
     cell: (row) => `${row.epubStart}–${row.epubEnd}`,
   },
 ];
@@ -335,8 +335,8 @@ function GapsSection({ gaps }: { gaps: ReadonlyArray<GapEntry> }) {
   return (
     <section>
       <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="text-sm font-medium text-slate-300">Gaps</h2>
-        <label className="flex items-center gap-1.5 text-xs text-slate-400">
+        <h2 className="text-sm font-medium text-quiet">Gaps</h2>
+        <label className="flex items-center gap-1.5 text-xs text-quiet">
           min epub tokens
           <input
             type="number"
@@ -345,21 +345,19 @@ function GapsSection({ gaps }: { gaps: ReadonlyArray<GapEntry> }) {
             onChange={(event) =>
               setMinEpubTokens(Math.max(0, Number(event.target.value) || 0))
             }
-            className="w-16 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-xs tabular-nums text-slate-200"
+            className="w-16 rounded border border-border bg-raised px-1.5 py-0.5 text-xs tabular-nums text-content"
           />
         </label>
       </div>
 
       {capped && (
-        <p className="mb-2 text-[11px] text-slate-500">
+        <p className="mb-2 text-[11px] text-faint">
           showing {GAP_ROW_CAP} of {filtered.length}
         </p>
       )}
 
       {visible.length === 0 ? (
-        <p className="text-xs text-slate-500">
-          No gaps match the current filter.
-        </p>
+        <p className="text-xs text-faint">No gaps match the current filter.</p>
       ) : (
         <LabTable
           rows={visible}

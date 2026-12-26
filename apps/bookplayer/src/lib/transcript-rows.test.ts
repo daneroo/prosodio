@@ -10,19 +10,19 @@ import type { PreparedAlignment } from "./alignment-client.ts";
 import { loadTranscript } from "./transcript.ts";
 import type { BookplayerConfig } from "./config.ts";
 import {
+  LONG_GAP_WORDS,
   anchorCueIndex,
   anchorRowIndex,
-  buildAlignmentRows,
-  buildCueSegments,
-  buildCuesRows,
+  buildRows,
   cuesFromArtifact,
+  rowParts,
 } from "./transcript-rows.ts";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
 
 /**
  * Hand-built PreparedAlignment inputs: only the columns the row builder reads
- * (vtt cue starts/texts, vtt token char ranges + cueIndex, the per-cue token
- * ranges, the gap columns) are real; the rest are empty placeholders. The
+ * (vtt cue starts/texts, vtt token char ranges, the per-cue token
+ * ranges, epubSeq, the gap columns) are real; the rest are empty placeholders. The
  * artifact is partial, so it is cast once here.
  */
 interface CueSpec {
@@ -30,6 +30,8 @@ interface CueSpec {
   text: string;
   /** [charStart, charEnd) per token, in cue text order. Empty = no tokens. */
   tokens: Array<[number, number]>;
+  /** Which of the tokens matched no ebook word. */
+  unmatched?: Array<number>;
 }
 
 function fixture({
@@ -44,16 +46,18 @@ function fixture({
   const charStart: Array<number> = [];
   const charEnd: Array<number> = [];
   const cueIndex: Array<number> = [];
+  const epubSeq: Array<number> = [];
   const cueTokenStart: Array<number> = [];
   const cueTokenCount: Array<number> = [];
   cues.forEach((cue, index) => {
     cueTokenStart.push(cue.tokens.length > 0 ? charStart.length : -1);
     cueTokenCount.push(cue.tokens.length);
-    for (const [start, end] of cue.tokens) {
+    cue.tokens.forEach(([start, end], token) => {
+      epubSeq.push(cue.unmatched?.includes(token) ? -1 : charStart.length);
       charStart.push(start);
       charEnd.push(end);
       cueIndex.push(index);
-    }
+    });
   });
   const tokenCount = charStart.length;
   const artifact = {
@@ -73,7 +77,7 @@ function fixture({
     artifact,
     tokenStart: new Array<number>(tokenCount).fill(0),
     tokenEnd: new Array<number>(tokenCount).fill(0),
-    epubSeq: new Array<number>(tokenCount).fill(-1),
+    epubSeq,
     matchedRatio: cues.map(() => 0),
     gapEpubTokens,
     leadingGapEpubTokens,
@@ -82,187 +86,118 @@ function fixture({
   };
 }
 
-/** Joins segment text back together: must equal the cue text exactly. */
-function joined(prepared: PreparedAlignment, cueIndex: number): string {
-  return buildCueSegments(prepared, cueIndex)
-    .map((segment) => segment.text)
-    .join("");
+const rowsOf = (prepared: PreparedAlignment) =>
+  buildRows(cuesFromArtifact(prepared), prepared);
+
+/** The view as text, one line per row: `[x]` an unmatched part, `|` before a
+ *  gap note, `-` a row without a cue. */
+function lines(prepared: PreparedAlignment, view: "alignment" | "cues") {
+  const cues = cuesFromArtifact(prepared);
+  const alignment = view === "alignment" ? prepared : null;
+  return buildRows(cues, alignment).map((row) => {
+    const text = rowParts(row, cues, alignment)
+      .map((part) =>
+        part.mark === "unmatched"
+          ? `[${part.text}]`
+          : part.mark === "gap"
+            ? `|${part.text}`
+            : part.text,
+      )
+      .join("");
+    return row.cueIndex === null ? `-${text}` : text;
+  });
 }
 
-describe("buildAlignmentRows", () => {
-  test("leading gap row comes first when the stream starts with skipped EPUB tokens", () => {
-    const prepared = fixture({
-      cues: [{ startSec: 1, text: "one", tokens: [[0, 3]] }],
-      leadingGapEpubTokens: 2,
-    });
-
-    expect(buildAlignmentRows(prepared)).toEqual([
-      { kind: "gap", key: "leading-gap", tokens: 2 },
-      { kind: "cue", key: "cue-1-0", cueIndex: 0 },
-    ]);
-  });
-
-  test("no leading gap row when leadingGapEpubTokens is zero", () => {
-    const prepared = fixture({
-      cues: [{ startSec: 1, text: "one", tokens: [[0, 3]] }],
-    });
-
-    expect(buildAlignmentRows(prepared)).toEqual([
-      { kind: "cue", key: "cue-1-0", cueIndex: 0 },
-    ]);
-  });
-
-  test("a gap row follows the cue whose gap has EPUB tokens", () => {
+describe("gap notes in the alignment view", () => {
+  const long = LONG_GAP_WORDS;
+  test.each([
+    ["no gap", 0, [0, 0], ["one", "two"]],
+    ["a missing gap entry", 0, [], ["one", "two"]],
+    ["one word", 0, [1, 0], ["one|~1 word~", "two"]],
+    ["several words", 0, [2, 0], ["one|~2 words~", "two"]],
+    ["after the last cue", 0, [0, 3], ["one", "two|~3 words~"]],
+    [
+      "just short of long",
+      0,
+      [long - 1, 0],
+      [`one|~${long - 1} words~`, "two"],
+    ],
+    ["long", 0, [long, 0], ["one", `-|~${long} words~`, "two"]],
+    ["leading, one word", 1, [0, 0], ["-|~1 word~", "one", "two"]],
+    ["leading, long", long, [0, 0], [`-|~${long} words~`, "one", "two"]],
+  ])("%s", (_name, leadingGapEpubTokens, gapEpubTokens, expected) => {
     const prepared = fixture({
       cues: [
         { startSec: 1, text: "one", tokens: [[0, 3]] },
         { startSec: 4, text: "two", tokens: [[0, 3]] },
       ],
-      gapEpubTokens: [3, 0],
+      leadingGapEpubTokens,
+      gapEpubTokens,
     });
 
-    expect(buildAlignmentRows(prepared)).toEqual([
-      { kind: "cue", key: "cue-1-0", cueIndex: 0 },
-      { kind: "gap", key: "gap-1-0", tokens: 3 },
-      { kind: "cue", key: "cue-4-1", cueIndex: 1 },
-    ]);
-  });
-
-  test("zero-token gaps are skipped, including a missing gap entry", () => {
-    const prepared = fixture({
-      cues: [
-        { startSec: 1, text: "one", tokens: [[0, 3]] },
-        { startSec: 4, text: "two", tokens: [[0, 3]] },
-        { startSec: 7, text: "three", tokens: [[0, 5]] },
-      ],
-      gapEpubTokens: [0, 0],
-    });
-
-    expect(buildAlignmentRows(prepared)).toEqual([
-      { kind: "cue", key: "cue-1-0", cueIndex: 0 },
-      { kind: "cue", key: "cue-4-1", cueIndex: 1 },
-      { kind: "cue", key: "cue-7-2", cueIndex: 2 },
-    ]);
-  });
-
-  test("a cue with no tokens still gets its row", () => {
-    const prepared = fixture({
-      cues: [
-        { startSec: 1, text: "♪", tokens: [] },
-        { startSec: 4, text: "two", tokens: [[0, 3]] },
-      ],
-      gapEpubTokens: [2, 0],
-    });
-
-    expect(buildAlignmentRows(prepared)).toEqual([
-      { kind: "cue", key: "cue-1-0", cueIndex: 0 },
-      { kind: "gap", key: "gap-1-0", tokens: 2 },
-      { kind: "cue", key: "cue-4-1", cueIndex: 1 },
-    ]);
+    expect(lines(prepared, "alignment")).toEqual(expected);
+    expect(lines(prepared, "cues")).toEqual(["one", "two"]);
   });
 });
 
-describe("buildCueSegments", () => {
-  test("a cue with no tokens is one plain segment with the whole text", () => {
-    const prepared = fixture({
-      cues: [{ startSec: 1, text: "♪ music ♪", tokens: [] }],
-    });
-
-    expect(buildCueSegments(prepared, 0)).toEqual([
-      { key: "plain-0", text: "♪ music ♪", tokenSeq: null },
-    ]);
-  });
-
-  test("segments keep the punctuation and whitespace between tokens", () => {
-    // "Hello, world!" — tokens "Hello" [0,5) and "world" [7,12).
-    const prepared = fixture({
-      cues: [
-        {
-          startSec: 1,
-          text: "Hello, world!",
-          tokens: [
-            [0, 5],
-            [7, 12],
-          ],
-        },
+describe("a cue's words and marks", () => {
+  const cues: Array<CueSpec> = [
+    { startSec: 1, text: "♪ music ♪", tokens: [] },
+    {
+      startSec: 2,
+      text: "Hello, world!",
+      tokens: [
+        [0, 5],
+        [7, 12],
       ],
-    });
-
-    expect(buildCueSegments(prepared, 0)).toEqual([
-      { key: "tok-0", text: "Hello", tokenSeq: 0 },
-      { key: "gap-1", text: ", ", tokenSeq: null },
-      { key: "tok-1", text: "world", tokenSeq: 1 },
-      { key: "trail", text: "!", tokenSeq: null },
-    ]);
-    expect(joined(prepared, 0)).toBe("Hello, world!");
-  });
-
-  test("trailing text after the last token becomes a trail segment", () => {
-    const prepared = fixture({
-      cues: [{ startSec: 1, text: "wait...", tokens: [[0, 4]] }],
-    });
-
-    expect(buildCueSegments(prepared, 0)).toEqual([
-      { key: "tok-0", text: "wait", tokenSeq: 0 },
-      { key: "trail", text: "...", tokenSeq: null },
-    ]);
-  });
-
-  test("no trail segment when the last token ends the cue text", () => {
-    const prepared = fixture({
-      cues: [{ startSec: 1, text: "done", tokens: [[0, 4]] }],
-    });
-
-    expect(buildCueSegments(prepared, 0)).toEqual([
-      { key: "tok-0", text: "done", tokenSeq: 0 },
-    ]);
-  });
-
-  test("leading text before the first token is kept, and the cue text is preserved", () => {
-    // "  «Oui» ok" — leading quote/space before "Oui" [3,6), "ok" [8,10).
-    const text = "  «Oui» ok";
-    const prepared = fixture({
-      cues: [
-        {
-          startSec: 1,
-          text,
-          tokens: [
-            [3, 6],
-            [8, 10],
-          ],
-        },
+      unmatched: [1],
+    },
+    {
+      startSec: 3,
+      text: "  «Oui» ok",
+      tokens: [
+        [3, 6],
+        [8, 10],
       ],
-    });
+      unmatched: [0],
+    },
+  ];
 
-    expect(buildCueSegments(prepared, 0)).toEqual([
-      { key: "gap-0", text: "  «", tokenSeq: null },
-      { key: "tok-0", text: "Oui", tokenSeq: 0 },
-      { key: "gap-1", text: "» ", tokenSeq: null },
-      { key: "tok-1", text: "ok", tokenSeq: 1 },
+  test("each view shows the cue's text as it is, marked only when aligned", () => {
+    const prepared = fixture({ cues });
+
+    expect(lines(prepared, "alignment")).toEqual([
+      "[♪ music ♪]",
+      "Hello, [world]!",
+      "  «[Oui]» ok",
     ]);
-    expect(joined(prepared, 0)).toBe(text);
+    expect(lines(prepared, "cues")).toEqual(cues.map(({ text }) => text));
   });
 
-  test("token seqs are flat across cues", () => {
-    const prepared = fixture({
-      cues: [
-        { startSec: 1, text: "a", tokens: [[0, 1]] },
-        {
-          startSec: 2,
-          text: "b c",
-          tokens: [
-            [0, 1],
-            [2, 3],
-          ],
-        },
-      ],
-    });
+  test("the words carry their place in the whole VTT; other parts have none", () => {
+    const prepared = fixture({ cues, gapEpubTokens: [0, 0, 2] });
+    const row = rowsOf(prepared)[2]!;
 
-    expect(buildCueSegments(prepared, 1)).toEqual([
-      { key: "tok-1", text: "b", tokenSeq: 1 },
-      { key: "gap-2", text: " ", tokenSeq: null },
-      { key: "tok-2", text: "c", tokenSeq: 2 },
+    expect(
+      rowParts(row, cues, prepared).map(({ text, tokenSeq }) => [
+        text,
+        tokenSeq,
+      ]),
+    ).toEqual([
+      ["  «", null],
+      ["Oui", 2],
+      ["» ", null],
+      ["ok", 3],
+      ["~2 words~", null],
     ]);
+  });
+
+  test("keys are unique in a row", () => {
+    const prepared = fixture({ cues, gapEpubTokens: [1, 1, 1] });
+    for (const row of rowsOf(prepared)) {
+      const keys = rowParts(row, cues, prepared).map(({ key }) => key);
+      expect(new Set(keys).size).toBe(keys.length);
+    }
   });
 });
 
@@ -277,26 +212,12 @@ function columns(
   };
 }
 
-describe("cues view rows", () => {
+describe("cues", () => {
   const specs: Array<CueSpec> = [
     { startSec: 1, text: "one", tokens: [[0, 3]] },
     { startSec: 4, text: "♪", tokens: [] },
     { startSec: 7, text: "three", tokens: [[0, 5]] },
   ];
-
-  test("one cue row per cue, with no gap rows", () => {
-    const prepared = fixture({
-      cues: specs,
-      leadingGapEpubTokens: 2,
-      gapEpubTokens: [3, 1, 0],
-    });
-
-    expect(buildCuesRows(cuesFromArtifact(prepared))).toEqual([
-      { kind: "cue", key: "cue-1-0", cueIndex: 0 },
-      { kind: "cue", key: "cue-4-1", cueIndex: 1 },
-      { kind: "cue", key: "cue-7-2", cueIndex: 2 },
-    ]);
-  });
 
   describe("the artifact's cues and the transcript loader's cues", () => {
     const tempDirs: Array<string> = [];
@@ -345,7 +266,7 @@ three
       return loadTranscript(config, book);
     }
 
-    test("the same VTT yields the same complete cues and rows", () => {
+    test("the same VTT yields the same complete cues", () => {
       // The artifact path: the cue table the alignment stores for this VTT.
       const prepared = {
         artifact: { vtt: { cues: columns(buildVttSequence(VTT).cues) } },
@@ -359,17 +280,6 @@ three
         { startSec: 7, endSec: 3616, text: "three" },
       ]);
       expect(fromLoader).toEqual(fromArtifact);
-      expect(buildCuesRows(fromLoader ?? [])).toEqual(
-        buildCuesRows(fromArtifact),
-      );
-    });
-
-    test("the cues rows are the alignment view's cue rows", () => {
-      const prepared = fixture({ cues: specs, gapEpubTokens: [3, 0, 0] });
-
-      expect(buildCuesRows(cuesFromArtifact(prepared))).toEqual(
-        buildAlignmentRows(prepared).filter((row) => row.kind === "cue"),
-      );
     });
   });
 
@@ -382,7 +292,7 @@ three
   });
 
   test("no cues, no rows", () => {
-    expect(buildCuesRows([])).toEqual([]);
+    expect(buildRows([], null)).toEqual([]);
   });
 });
 
@@ -410,9 +320,9 @@ describe("scroll anchor", () => {
         { startSec: 2, text: "b", tokens: [[0, 1]] },
       ],
       leadingGapEpubTokens: 2,
-      gapEpubTokens: [3, 0],
+      gapEpubTokens: [LONG_GAP_WORDS, 0],
     });
-    const rows = buildAlignmentRows(prepared);
+    const rows = rowsOf(prepared);
 
     // rows: leading gap, cue 0, gap, cue 1
     expect(anchorRowIndex(rows, 0)).toBe(1);
@@ -420,7 +330,7 @@ describe("scroll anchor", () => {
   });
 
   test("no cue, or a cue without a row: no anchor row", () => {
-    const rows = buildCuesRows([{ startSec: 1 }]);
+    const rows = buildRows([{ startSec: 1 }], null);
 
     expect(anchorRowIndex(rows, -1)).toBe(-1);
     expect(anchorRowIndex(rows, 5)).toBe(-1);

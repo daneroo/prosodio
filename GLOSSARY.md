@@ -15,8 +15,13 @@ audio position to.\
 _Avoid_: reading position, book position, location
 
 **Rate**: Audio seconds per real (wall-clock) second; the listener's playback
-speed.\
+speed. A setting with steps of 0.05; in follow mode the remote clock measures it
+from ticks and snaps it to the nearest step.\
 _Avoid_: speed multiplier, pace
+
+**Listening time**: Real time spent listening: audio seconds divided by the
+rate. The bottom bar shows positions and time left in it.\
+_Avoid_: real time left, adjusted time
 
 **Link**: The state in which the ebook panel keeps the ebook position on the
 active word as the audio position moves. Navigating the ebook by hand unlinks
@@ -134,7 +139,8 @@ playing and its audio position, stamped with when it was received.\
 _Avoid_: heartbeat, progress update, sync
 
 **Remote clock**: In follow mode, the estimate of the other client's current
-audio position, interpolated from the last tick at the observed rate.\
+audio position, interpolated from the last tick at the rate measured from
+ticks.\
 _Avoid_: remote player, interpolator
 
 **Freeze**: An inferred pause: the remote clock holds still because an expected
@@ -147,8 +153,15 @@ _Avoid_: delay, latency, lag
 
 ## Bookplayer UI
 
-**Top bar**: The strip across the top of the player: navigation, book identity,
-and toggles.
+**Top bar**: The strip across the top of every page: the logo as the link home,
+where you are, then actions on the right, the settings icon last.
+
+**Settings panel**: The one place for settings: a narrow column that opens
+beside the settings icon, on every page. In the player the bottom bar has the
+icon too. Its groups are App (rescan, lab, performance meter, forget the
+audiobookshelf key), Ebook (theme, font, trail persistence) and, in the player,
+the audio group.\
+_Avoid_: settings page, preferences, menu
 
 **Status bar**: The device's strip above the app, with the clock and battery
 (iPad, Pixel). Not part of the app: the app can only color it.\
@@ -158,11 +171,13 @@ _Avoid_: top bar (for this strip)
 present when Prosodio runs in a tab rather than from the Home Screen icon.\
 _Avoid_: top bar (for this strip)
 
-**Ebook panel**: The EPUB, with its toolbar and search.\
+**Ebook panel**: The EPUB and its search, under a line with the ebook chapter on
+screen between the page and chapter steps.\
 _Avoid_: reader pane, reader band
 
-**Ebook chapter selector**: The ebook panel's list of ebook chapters. It shows
-the ebook chapter on screen.\
+**Ebook chapter selector**: The ebook panel's list of ebook chapters, opened
+from the ebook chapter on screen, which it marks. In follow mode it is only to
+look at.\
 _Avoid_: chapter selector (unqualified), chapters menu, TOC dropdown
 
 **Ebook navigation**: Any move of the ebook position that the user makes, such
@@ -195,17 +210,20 @@ each word matched the ebook. Always say "alignment view", never just
 without anything from the ebook. Always say "cues view", never just "cues".\
 _Avoid_: plain view, transcript view
 
-**Bottom bar**: The strip across the bottom of the player. It holds the audio
-control panel, or in follow mode the follow panel.\
-_Avoid_: dock
+**Bottom bar**: The strip across the bottom of the player: the rate, and the
+position and time left in the audio chapter and in the book. Before them, local
+mode has the play button; follow mode has the state of the connection and the
+remote clock, and the time since the last tick.\
+_Avoid_: dock, follow panel, follow bar
 
-**Audio control panel**: Play, seek, skip, speed and volume for Bookplayer's own
-audio.\
-_Avoid_: transport
+**Audio group**: The settings panel's group for the audio. In local mode: skips,
+speed and volume for Bookplayer's own audio. In follow mode: offset and stop
+following.\
+_Avoid_: audio control panel, transport
 
-**Follow panel**: Follow mode's replacement for the audio control panel:
-connection, remote clock state, and the offset control.\
-_Avoid_: follow bar
+**Link toggle**: The button that links and unlinks, on the ebook panel's bottom
+edge: faint while linked, prominent when unlinked. Local mode only.\
+_Avoid_: follow button, sync button
 
 ## Logo
 
@@ -223,7 +241,8 @@ colors, for places with no page behind it (favicon, Home Screen icon).\
 _Avoid_: app icon, badge
 
 **Lockup**: The logo with the name "Prosodio" beside it, in the logo's own font
-and colors; the app's identity in its header. It holds the logo, never a tile.\
+and colors; the app's identity in the home page's top bar. It holds the logo,
+never a tile.\
 _Avoid_: brand, wordmark, logo with title
 
 **Small variant**: The simplified logo, with fewer and heavier sound waves,
@@ -239,3 +258,23 @@ and notes on the lines; for medium and large sizes.
 
 **Hero logo**: The pilcrow as clef at the head of a ruled page, with a famous
 book's opening lines written on the staff; a page-scale illustration.
+
+## Tickets and T3 Code
+
+**Spec**: A parent GitHub issue describing a feature to deliver through a set of
+tickets.
+
+**Ticket**: A child GitHub issue of a spec, with its own acceptance criteria.
+
+**Thread**: A T3 Code conversation.\
+_Avoid_: session
+
+**Owner**: Daniel. The T3 skill says "the owner"; elsewhere, say Daniel.
+
+**Coordinator**: The T3 Code thread where Daniel starts a spec. It assigns
+tickets one at a time, checks the results and reports back.
+
+**Implementer**: A separate top-level T3 Code thread that works on one ticket.
+
+**T3 run**: One turn in a T3 Code thread; a thread can span several.\
+_Avoid_: run (unqualified)

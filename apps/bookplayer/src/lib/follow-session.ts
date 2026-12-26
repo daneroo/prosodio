@@ -84,6 +84,16 @@ export function nudgeFollowOffset(direction: 1 | -1): void {
   set({ offsetSec });
 }
 
+/** Whether this device has a key stored, on any page. Only follow views hold
+ *  the session, so without one the key is looked up here. */
+export function useHasApiKey(): boolean {
+  const { hasKey } = useSyncExternalStore(subscribe, getState, getServerState);
+  useEffect(() => {
+    if (!socket) set({ hasKey: readApiKey() !== null });
+  }, []);
+  return hasKey;
+}
+
 export function saveApiKey(key: string): void {
   const apiKey = key.trim();
   if (!apiKey) return;

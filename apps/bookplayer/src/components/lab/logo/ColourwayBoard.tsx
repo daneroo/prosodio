@@ -27,9 +27,7 @@ export function ColourwayBoard() {
             className="grid items-center gap-6"
             style={{ gridTemplateColumns: "160px minmax(0,1fr)" }}
           >
-            <div className="text-[13px] text-[#4a4a52]">
-              {TILE_SCHEMES[scheme].name}
-            </div>
+            <div className="text-[13px]">{TILE_SCHEMES[scheme].name}</div>
             <div className="flex flex-wrap gap-8">
               {TILE_FINISHES.map((finish) => {
                 const chosen = scheme === TILE_SCHEME && finish === TILE_FINISH;
@@ -40,11 +38,8 @@ export function ColourwayBoard() {
                   >
                     <LogoTile size={SIZE} scheme={scheme} finish={finish} />
                     <div
-                      className="text-[11px]"
-                      style={{
-                        fontFamily: MONO,
-                        color: chosen ? "#1c1d26" : "#8a8992",
-                      }}
+                      className={`text-[11px] ${chosen ? "text-page" : "text-faint"}`}
+                      style={{ fontFamily: MONO }}
                     >
                       {finish}
                       {chosen && " ●"}

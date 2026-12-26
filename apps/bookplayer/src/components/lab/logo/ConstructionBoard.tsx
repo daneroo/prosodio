@@ -2,7 +2,8 @@
  * Board 0 · Construction: the settled logo on a large tile with its guides
  * (pilcrow top, bowl centre, arc centre, stem midpoint, tile centre,
  * baseline) and a readout of the values that place them. Claude Design's
- * "Construction · 1a", drawn from `drawLogo` and `placeOnTile`.
+ * "Construction · 1a", drawn from `drawLogo` and `placeOnTile`. On a dark card,
+ * where the guides' colors read well.
  */
 import {
   ARC,
@@ -22,7 +23,7 @@ import { Board, Card, MONO } from "./board";
 export function ConstructionBoard() {
   return (
     <Board number={0} title="Construction">
-      <Card className="flex flex-wrap items-start gap-12 p-10">
+      <Card dark className="flex flex-wrap items-start gap-12 p-10">
         <div
           className="relative max-w-full flex-none"
           style={{ width: 600, height: SIZE }}
@@ -46,9 +47,8 @@ export function ConstructionBoard() {
                 y={round(placement.y + placement.scale * top)}
                 width={round(placement.scale * width)}
                 height={round(placement.scale * height)}
+                className="fill-none stroke-faint"
                 style={{
-                  fill: "none",
-                  stroke: "oklch(0.6 0.02 270)",
                   strokeWidth: 0.25,
                   strokeDasharray: "1 1",
                 }}
@@ -65,32 +65,24 @@ export function ConstructionBoard() {
                   }}
                 />
               </g>
-              <circle
-                cx="50"
-                cy="50"
-                r=".9"
-                style={{ fill: "oklch(0.6 0.2 25)" }}
-              />
+              <circle cx="50" cy="50" r=".9" className="fill-error" />
             </svg>
           </div>
           {placedGuides.map((guide) => (
-            <div key={guide.label}>
+            <div key={guide.label} className={guide.color}>
               <div
-                className="absolute left-0 max-w-full opacity-90"
+                className="absolute left-0 max-w-full border-t border-dashed border-current"
                 style={{
                   width: 600,
                   top: guide.lineTop,
-                  borderTop: `1px dashed ${guide.color}`,
                 }}
               />
               <div
-                className="absolute px-1 text-[11px] leading-4 whitespace-nowrap"
+                className="absolute bg-page px-1 text-[11px] leading-4 whitespace-nowrap"
                 style={{
                   left: SIZE + 16,
                   top: guide.labelTop,
                   fontFamily: MONO,
-                  color: guide.color,
-                  background: "#fff",
                 }}
               >
                 {guide.label}
@@ -102,14 +94,14 @@ export function ConstructionBoard() {
           {readout.map(({ k, v }) => (
             <div
               key={k}
-              className="grid gap-3 border-b border-black/[.07] pb-3 text-[13px] leading-snug"
+              className="grid gap-3 border-b border-border pb-3 text-[13px] leading-snug"
               style={{ gridTemplateColumns: "150px minmax(0,1fr)" }}
             >
-              <div className="text-[#6b6a72]">{k}</div>
+              <div className="text-quiet">{k}</div>
               <div>{v}</div>
             </div>
           ))}
-          <p className="m-0 text-xs leading-normal text-[#6b6a72]">
+          <p className="m-0 text-xs leading-normal text-quiet">
             u = construction unit; pilcrow cap height {PILCROW.height}u, stem{" "}
             {PILCROW.stem}u. Red dot is the tile&apos;s geometric centre; the
             dashed box is the logo&apos;s box after optical offset.
@@ -138,27 +130,27 @@ const height = bottom - top;
 const tileY = (u: number) => placement.y + placement.scale * u;
 
 const guides = [
-  { label: "pilcrow top · 0u", y: tileY(0), color: "#8a8992" },
+  { label: "pilcrow top · 0u", y: tileY(0), color: "text-faint" },
   {
     label: `bowl centre · ${PILCROW.bowl / 2}u`,
     y: tileY(PILCROW.bowl / 2),
-    color: "oklch(0.5 0.2 290)",
+    color: "text-quiet",
   },
   {
     label: `arc centre · ${round(logo.arcCenter.y, 1)}u`,
     y: tileY(logo.arcCenter.y),
-    color: "oklch(0.55 0.23 350)",
+    color: "text-success",
   },
   {
     label: `stem midpoint · ${PILCROW.height / 2}u`,
     y: tileY(PILCROW.height / 2),
-    color: "#8a8992",
+    color: "text-faint",
   },
-  { label: "tile centre", y: 50, color: "oklch(0.6 0.2 25)" },
+  { label: "tile centre", y: 50, color: "text-error" },
   {
     label: `baseline · ${PILCROW.height}u`,
     y: tileY(PILCROW.height),
-    color: "#8a8992",
+    color: "text-faint",
   },
 ].sort((a, b) => a.y - b.y);
 

@@ -7,12 +7,12 @@ import type { MatchClass } from "@prosodio/corpus";
 
 export function MatchBadge({ match }: { match: MatchClass }) {
   if (match === "absent") {
-    return <span className="text-slate-600">{"—"}</span>;
+    return <span className="text-faint">{"—"}</span>;
   }
   const tones: Record<Exclude<MatchClass, "absent">, string> = {
-    exact: "bg-emerald-900/60 text-emerald-400",
-    near: "bg-amber-900/60 text-amber-400",
-    mismatch: "bg-rose-900/60 text-rose-400",
+    exact: "bg-success-tint text-success",
+    near: "bg-warning-tint text-warning",
+    mismatch: "bg-error-tint text-error",
   };
   return (
     <span

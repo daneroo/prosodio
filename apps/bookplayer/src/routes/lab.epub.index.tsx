@@ -23,7 +23,7 @@ export const Route = createFileRoute("/lab/epub/")({
 
 function EpubRoute() {
   if (!import.meta.env.DEV) {
-    return <p className="p-4 text-sm text-slate-400">Epub is dev-only.</p>;
+    return <p className="p-4 text-sm text-quiet">Epub is dev-only.</p>;
   }
   return <EpubPage />;
 }
@@ -61,15 +61,15 @@ function EpubPage() {
 
   return (
     <div className="p-4">
-      <h2 className="mb-3 text-sm font-medium text-slate-300">
+      <h2 className="mb-3 text-sm font-medium text-quiet">
         Epub — books with an epub
       </h2>
 
       {state.status === "loading" && (
-        <p className="text-xs text-slate-500">Loading scan report…</p>
+        <p className="text-xs text-faint">Loading scan report…</p>
       )}
       {state.status === "error" && (
-        <p className="text-xs text-rose-400">Load failed: {state.message}</p>
+        <p className="text-xs text-error">Load failed: {state.message}</p>
       )}
       {state.status === "ready" && <EpubReport data={state.data} />}
     </div>
@@ -95,13 +95,13 @@ function EpubReport({ data }: { data: ScanReport }) {
 
   return (
     <>
-      <p className="mb-3 text-xs tabular-nums text-slate-500">
+      <p className="mb-3 text-xs tabular-nums text-faint">
         {rows.length} epubs
         {classCounts.length > 0 ? ` · ${classCounts.join(" · ")}` : ""}
       </p>
 
       {rows.length === 0 ? (
-        <p className="text-xs text-slate-500">No epubs found.</p>
+        <p className="text-xs text-faint">No epubs found.</p>
       ) : (
         <LabTable
           rows={rows}
@@ -120,10 +120,8 @@ const BOOK_COLUMNS: Array<LabColumn<ScanReportBookRow>> = [
     className: "max-w-[320px] truncate",
     cell: (book) => (
       <span className="truncate">
-        <span className="text-slate-300">{book.title}</span>
-        {book.author && (
-          <span className="text-slate-500"> — {book.author}</span>
-        )}
+        <span className="text-quiet">{book.title}</span>
+        {book.author && <span className="text-faint"> — {book.author}</span>}
       </span>
     ),
   },
@@ -133,7 +131,7 @@ const BOOK_COLUMNS: Array<LabColumn<ScanReportBookRow>> = [
   },
   {
     header: "size",
-    className: "tabular-nums text-slate-400",
+    className: "tabular-nums text-quiet",
     cell: (book) =>
       book.epubSizeBytes === null ? "—" : formatBytes(book.epubSizeBytes),
   },

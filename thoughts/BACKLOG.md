@@ -6,25 +6,17 @@ into a spec. Once its spec is published, delete the line. Rules:
 
 ## player-ux
 
-- [ ] settings-panel — one full-screen settings overlay opened from the top bar,
-      for reader and app-wide settings (font, theme, trail persistence, and
-      later home-page options). Replaces the small controls in the reader
-      toolbar, which are stopgaps. Needs its own grilling, together with the top
-      bar and app theming.
 - [ ] page-position — show "page x of y" in the ebook panel, per ebook chapter
       and maybe for the whole book. epub.js gives the page within the current
       file for free; a whole-book count needs `book.locations`, which measures
       characters, not screen pages.
-- [ ] link-toggle-placement — the link toggle (ebook panel ↔ audio position)
-      does not belong in the top bar; find it a home. Icon and rename land with
-      follow mode v1 (#10).
 - [ ] bookplayer-epub-teardown-race — rapid hard navigation can tear down
       epub.js while async `Rendition.start`/`replaceCss` work is still running,
       emitting warnings. Separate from the resolved OOM and locate-sweep console
       noise.
 - [ ] bookplayer-epub-unclosed-anchor — self-closing page markers
       (`<a id="page_567"/>`) don't close in the reader, so the anchor swallows
-      the rest of the section and `light`/`dark` paint it link-teal. Seen
+      the rest of the section and `light`/`dark` underline it as a link. Seen
       2026-10-17 validating the font override: Cryptonomicon `chapter_54.html`
       (7 markers; manifest says `application/xhtml+xml`), Neuromancer
       `TOCREF-20.html` (5). Points at the section being parsed as HTML, not

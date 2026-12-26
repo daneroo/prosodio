@@ -16,22 +16,22 @@ export interface BookDetailFields {
 export function BookDetail({ book }: { book: BookDetailFields }) {
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-      <dt className="text-slate-500">id</dt>
-      <dd className="text-slate-400">{book.id}</dd>
-      <dt className="text-slate-500">basename</dt>
-      <dd className="text-slate-400">{book.basename}</dd>
-      <dt className="text-slate-500">relDir</dt>
-      <dd className="text-slate-400">{book.relDir}</dd>
+      <dt className="text-faint">id</dt>
+      <dd className="text-quiet">{book.id}</dd>
+      <dt className="text-faint">basename</dt>
+      <dd className="text-quiet">{book.basename}</dd>
+      <dt className="text-faint">relDir</dt>
+      <dd className="text-quiet">{book.relDir}</dd>
       {book.narrator && (
         <>
-          <dt className="text-slate-500">narrator</dt>
-          <dd className="text-slate-400">{book.narrator}</dd>
+          <dt className="text-faint">narrator</dt>
+          <dd className="text-quiet">{book.narrator}</dd>
         </>
       )}
       {book.series && book.series.length > 0 && (
         <>
-          <dt className="text-slate-500">series</dt>
-          <dd className="text-slate-400">
+          <dt className="text-faint">series</dt>
+          <dd className="text-quiet">
             {book.series
               .map((s) =>
                 s.position !== null ? `${s.name} #${s.position}` : s.name,

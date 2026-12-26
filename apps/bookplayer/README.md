@@ -90,8 +90,8 @@ and
   guard -> `cfiFromRange` -> `EpubCFI` round-trip. Reports totals + per-section
   detail (incl. `parseMode` vs extension-predicted mode) in the UI and via
   `window.__locateSweepReport`; auto-persists its report on completion; never
-  runs outside `import.meta.env.DEV`. Player top bar carries a dev-only "lab"
-  link to it.
+  runs outside `import.meta.env.DEV`. In the player, "Inspect Book (lab)" in the
+  settings panel opens it.
 - `/lab/locate` (`src/routes/lab.locate.index.tsx`) runs the same sweep across
   every book with both EPUB and transcript, sequentially one book at a time;
   "Run all"/"Run missing" plus a per-row "Run", live per-book progress, and a

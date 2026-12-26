@@ -123,6 +123,43 @@ describe("remote clock", () => {
     expect(readAt(back.clock, 22)?.audioPosition).toBeCloseTo(52);
   });
 
+  test("jittery ticks at a true 1.3 give exactly 1.3, and the position follows it", () => {
+    // Every 15 s ± 0.5 s, received up to 0.25 s late.
+    const late = [0, 0.25, 0.05, 0.2, 0, 0.25, 0.1, 0];
+    let clock = START;
+    late.forEach((delay, i) => {
+      const sentAt = i * 15 + (i % 3) / 2;
+      const position = 100 + sentAt * 1.3;
+      const receivedAt = sentAt + delay;
+      clock = play([[receivedAt, position]], clock).clock;
+      if (i === 0) return;
+      expect(clock.rate).toBe(1.3);
+      expect(readAt(clock, receivedAt + 10)?.audioPosition).toBeCloseTo(
+        position + 13,
+      );
+    });
+  });
+
+  test.each([
+    // [measured, kind, rate]
+    [1.7, "steady", 1.7],
+    [1.27, "steady", 1.25],
+    [3.01, "steady", 3],
+    [3.1, "jump", 1],
+    [0.49, "steady", 0.5],
+    [0.4, "jump", 1],
+  ] as const)(
+    "a rate measured as %p is a %p, at %p",
+    (measured, kind, rate) => {
+      const { clock, kinds } = play([
+        [0, 100],
+        [10, 100 + measured * 10],
+      ]);
+      expect(kinds.at(-1)).toBe(kind);
+      expect(clock.rate).toBe(rate);
+    },
+  );
+
   test("speed change: the mixed tick lands between, the next one catches up", () => {
     // 1× until 15 s, then 2×.
     const mixed = play([
