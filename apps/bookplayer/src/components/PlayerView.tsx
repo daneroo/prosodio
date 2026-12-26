@@ -688,7 +688,17 @@ export function PlayerView({
     <div className="flex h-dvh flex-col bg-page text-quiet">
       {/* Reader controls (chapters, pages, search) live in the ebook panel. */}
       <TopBar
-        title={book.title}
+        title={
+          <>
+            {book.title}
+            {book.author && (
+              <span className="hidden text-faint sm:inline">
+                {" "}
+                — {book.author}
+              </span>
+            )}
+          </>
+        }
         secondLine={perfOn && <PerfMeter />}
         actions={
           <>
