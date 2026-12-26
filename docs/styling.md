@@ -1,11 +1,46 @@
 # Styling
 
+## Colors: one closed list
+
+Every color in Bookplayer and the ebook is one of 13 values, written once, in
+`apps/bookplayer/src/styles.css`. Use the name: `bg-page`, `text-quiet`.
+
+| Name               | Role                                                  |
+| ------------------ | ----------------------------------------------------- |
+| `page`             | page background, dark ebook background, web manifest  |
+| `surface`          | bottom bar, cards                                     |
+| `raised`           | fields, slider tracks, hover, neutral badges          |
+| `content`          | text you came to read, dark ebook text, hovered icons |
+| `quiet`            | icons, buttons, secondary text                        |
+| `faint`            | times, side notes, disabled controls, placeholders    |
+| `primary`          | on, or playing now                                    |
+| `error`            | failed                                                |
+| `warning`          | needs attention                                       |
+| `success`          | fine, connected                                       |
+| `paper`            | light ebook background                                |
+| `word-highlight`   | active word, word trail                               |
+| `search-highlight` | search result                                         |
+
+- **Same color, other role**: point a name at the list (`border`, `focus`,
+  `on-primary`, `word-unmatched`, …), so a role can move without a new value.
+- **Tints** are a name at the one shared strength, `--tint` (`primary-tint`,
+  `success-tint`). Never `bg-primary/40`.
+- **A new value needs Daniel's yes.** Changing one, or moving a role, doesn't.
+- **Disabled** is `disabled:text-faint`; a filled button also gets
+  `disabled:bg-raised`.
+- **The ebook** gets `--ebook-page` and `--ebook-text` per reading theme, read
+  from the stylesheet and injected into its iframe. The Book theme injects
+  nothing.
+- The logo keeps its own colors in `@prosodio/logo`.
+
+`test/colors.test.ts` fails on a raw color in a component, a value outside the
+list, two values that look alike, and a web manifest that differs from `page`.
+The lab still has raw colors, until #103.
+
+## The rest
+
 - Tailwind v4 ignores `node_modules`; scan workspace UI with
   `@source "../../../components"`. (Why `components/` is separate from
   `packages/`.)
-- Dark-shell reader/player palette (`slate`):
-  - `bg-slate-900` page, `bg-slate-800` panels, `bg-slate-700` active
-  - `border-slate-700/600` separators; `text-white/300/400/500` hierarchy
-  - reading surface high-contrast against shell (e.g. white on dark)
 - `tabular-nums` for time displays (no jitter).
-- Subtle `transition-colors`; in-palette accents (`accent-slate-400`).
+- Subtle `transition-colors`.

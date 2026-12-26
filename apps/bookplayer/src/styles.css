@@ -1,47 +1,63 @@
 @import "tailwindcss";
 @source "../../../components";
 
-/* Transcript panel colour roles (#38). Each name is defined once here with
-   today's palette value; components use the name, never the raw palette
-   class. Opacity-bearing values are `color-mix(in oklab, …)`, the same form
-   Tailwind emits for `bg-<palette>/<n>`, so the rendered colour is unchanged. */
+/* Every color of the app and the ebook: 13 values, each written once (the lab
+   still has its own, until #103).
+   docs/styling.md has their roles and the rules; test/colors.test.ts enforces
+   them. Adding a value needs Daniel's yes. */
 @theme {
-  /* Time column in each cue row. */
-  --color-cue-time: var(--color-slate-600);
-  /* Cue text in the cues view; the matched word's text in the alignment view. */
-  --color-cue-text: var(--color-slate-300);
-  /* Background of the active cue row. */
-  --color-cue-active-bg: color-mix(
+  --color-page: #0f172a;
+  --color-surface: #1d293d;
+  --color-raised: #314158;
+  --color-content: #e2e8f0;
+  --color-quiet: #90a1b9;
+  --color-faint: #62748e;
+  --color-primary: #00b8db;
+  --color-error: #ff637e;
+  --color-warning: #fe9a00;
+  --color-success: #00d492;
+  --color-paper: #ffffff;
+  /* Drawn over the ebook's text, so their transparency is part of them. */
+  --color-word-highlight: rgb(251 191 36 / 0.22);
+  --color-search-highlight: rgb(166 132 255 / 0.35);
+}
+
+/* Roles that share a value: each points to a name above, or is a tint of one,
+   all tints at the same strength. */
+@theme {
+  --tint: 25%;
+  --color-border: var(--color-raised);
+  --color-focus: var(--color-primary);
+  --color-on-primary: var(--color-page);
+  --color-primary-tint: color-mix(
     in oklab,
-    var(--color-cyan-900) 50%,
+    var(--color-primary) var(--tint),
     transparent
   );
-  /* Text of the words in the active cue. */
-  --color-cue-active-text: var(--color-cyan-300);
-  /* Background of the active word. */
-  --color-word-active-bg: color-mix(
+  --color-success-tint: color-mix(
     in oklab,
-    var(--color-cyan-400) 30%,
+    var(--color-success) var(--tint),
     transparent
   );
-  /* Text of the active word. */
-  --color-word-active-text: var(--color-white);
-  /* Text of a word the ebook does not match. */
-  --color-word-unmatched: color-mix(
-    in oklab,
-    var(--color-rose-400) 90%,
-    transparent
-  );
-  /* "~N words not narrated" note between cues. */
-  --color-gap-note: color-mix(
-    in oklab,
-    var(--color-amber-500) 80%,
-    transparent
-  );
-  /* Location error marker (same hue as word-unmatched for now, kept separate). */
-  --color-locate-error: var(--color-rose-400);
-  /* Background of a cue row on hover. */
-  --color-row-hover-bg: var(--color-slate-800);
+  /* Transcript panel. */
+  --color-cue-active: var(--color-primary-tint);
+  --color-cue-active-text: var(--color-primary);
+  --color-word-unmatched: var(--color-error);
+  --color-gap-note: var(--color-faint);
+}
+
+/* The ebook's own roles per reading theme. EpubReader reads them from here and
+   injects them into the ebook's iframe, which can't see this stylesheet. The
+   Book theme uses only the page, behind a book that sets no background. */
+:root,
+[data-reader-theme="light"] {
+  --ebook-page: var(--color-paper);
+  --ebook-text: var(--color-page);
+}
+
+[data-reader-theme="dark"] {
+  --ebook-page: var(--color-page);
+  --ebook-text: var(--color-content);
 }
 
 * {
@@ -60,11 +76,11 @@ body {
 
 /* Page color on html and body themselves, not only on a wrapper div (#34):
    Safari 26 colors the status bar and its toolbar from the body background,
-   not from theme-color. Same value as the `bg-slate-900` page class.
-   manifest.webmanifest repeats it as hex #0f172a (JSON has no var()). */
+   not from theme-color. manifest.webmanifest repeats the value (JSON has no
+   var()); a test keeps them equal. */
 html,
 body {
-  background-color: var(--color-slate-900);
+  background-color: var(--color-page);
 }
 
 /* Reader surface background (see docs/bookplayer/reader-iframe.md and the
@@ -72,41 +88,17 @@ body {
    <html>, not by React state: the stored theme lives in localStorage, which
    the server cannot read, and React does not guarantee that hydration patches
    up attribute mismatches — so a state-rendered background kept the server's
-   white behind a dark page. `light` and `default` both keep white; only `dark`
-   differs, and it matches the app chrome exactly so the pane and the toolbar
-   read as one surface. */
+   white behind a dark page. In `dark` it matches the app's page exactly, so
+   the pane and the toolbar read as one surface. */
 .reader-surface {
-  background: #fff;
-}
-
-:root[data-reader-theme="dark"] .reader-surface {
-  background: #0f172a;
+  background: var(--ebook-page);
 }
 
 /* Word highlight and search result: rounded pills drawn by epub.js in an SVG
    overlay above the book, so they never move the text. Their shape is set in
-   EpubReader; their colours live here, one token per kind of highlight and
-   reader theme, transparency included, keyed on the class names EpubReader
-   passes. The rules override epub.js's own default attributes (yellow fill,
-   0.3 fill-opacity, multiply blend). */
-:root {
-  --color-word-highlight: rgb(14 116 144 / 0.21);
-  --color-search-highlight: color-mix(
-    in oklab,
-    var(--color-violet-600) 30%,
-    transparent
-  );
-}
-
-:root[data-reader-theme="dark"] {
-  --color-word-highlight: rgb(251 191 36 / 0.22);
-  --color-search-highlight: color-mix(
-    in oklab,
-    var(--color-violet-400) 35%,
-    transparent
-  );
-}
-
+   EpubReader; their colors come from the list, transparency included, the
+   same in every reading theme. The rules override epub.js's own default
+   attributes (yellow fill, 0.3 fill-opacity, multiply blend). */
 g.bp-align-hl,
 g.bp-search-hl {
   fill-opacity: 1;

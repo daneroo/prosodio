@@ -96,25 +96,25 @@ function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white">
-      <header className="sticky top-0 z-10 border-b border-slate-700 bg-slate-900/95 px-4 py-3 backdrop-blur-sm sm:px-6">
+    <div className="min-h-screen bg-page text-content">
+      <header className="sticky top-0 z-10 border-b border-border bg-page px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-7xl items-center gap-3">
           <LogoLockup heading />
           {import.meta.env.DEV && (
             <a
               href="/lab"
-              className="text-xs text-slate-400 underline hover:text-slate-300"
+              className="text-xs text-quiet underline hover:text-content"
             >
               lab
             </a>
           )}
           <Link
             to="/player/follow"
-            className="text-xs text-slate-400 underline transition-colors hover:text-slate-300"
+            className="text-xs text-quiet underline transition-colors hover:text-content"
           >
             Follow audiobookshelf
           </Link>
-          <span className="ml-auto text-xs tabular-nums text-slate-500">
+          <span className="ml-auto text-xs tabular-nums text-faint">
             {filtered.length}/{data.books.length} books · {data.rootName} ·{" "}
             {data.scanDurationMs}ms
             {data.findingCount > 0 && ` · ${data.findingCount} findings`}
@@ -123,7 +123,7 @@ function Home() {
             type="button"
             onClick={() => void rescan()}
             disabled={rescanning || data.scanning}
-            className="flex items-center gap-1.5 rounded border border-slate-600 px-2 py-1 text-xs text-slate-300 transition-colors hover:text-white disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded border border-border px-2 py-1 text-xs text-quiet transition-colors hover:text-content disabled:text-faint"
             aria-label="Rescan library"
           >
             <RefreshCw
@@ -138,7 +138,7 @@ function Home() {
         {/* Search / sort / capability filters */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
             <input
               type="text"
               placeholder="Search by title or author…"
@@ -147,7 +147,7 @@ function Home() {
                 setSearch(e.target.value);
                 setPage(0);
               }}
-              className="w-full rounded-lg border border-slate-700 bg-slate-800 py-2 pl-10 pr-9 text-sm text-white outline-none transition-colors placeholder:text-slate-500 focus:border-cyan-500"
+              className="w-full rounded-lg border border-border bg-raised py-2 pl-10 pr-9 text-sm text-content outline-none transition-colors placeholder:text-faint focus:border-focus"
             />
             {search && (
               <button
@@ -156,7 +156,7 @@ function Home() {
                   setSearch("");
                   setPage(0);
                 }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-white"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-faint hover:text-content"
                 aria-label="Clear search"
               >
                 <X className="h-4 w-4" />
@@ -164,7 +164,7 @@ function Home() {
             )}
           </div>
           <div className="flex items-center gap-4">
-            <label className="flex items-center gap-1.5 text-xs text-slate-400">
+            <label className="flex items-center gap-1.5 text-xs text-quiet">
               Sort
               <select
                 value={sort}
@@ -172,14 +172,14 @@ function Home() {
                   setSort(e.target.value as SortKey);
                   setPage(0);
                 }}
-                className="rounded border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs text-slate-300 outline-none focus:border-cyan-500"
+                className="rounded border border-border bg-raised px-2 py-1.5 text-xs text-quiet outline-none focus:border-focus"
               >
                 <option value="title">Title</option>
                 <option value="author">Author</option>
                 <option value="duration">Duration</option>
               </select>
             </label>
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
+            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-quiet">
               <input
                 type="checkbox"
                 checked={filters.epub}
@@ -187,11 +187,11 @@ function Home() {
                   setFilters((f) => ({ ...f, epub: e.target.checked }));
                   setPage(0);
                 }}
-                className="accent-cyan-500"
+                className="accent-primary"
               />
               EPUB
             </label>
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
+            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-quiet">
               <input
                 type="checkbox"
                 checked={filters.vtt}
@@ -199,7 +199,7 @@ function Home() {
                   setFilters((f) => ({ ...f, vtt: e.target.checked }));
                   setPage(0);
                 }}
-                className="accent-cyan-500"
+                className="accent-primary"
               />
               VTT
             </label>
@@ -208,11 +208,11 @@ function Home() {
 
         {data.books.length === 0 ? (
           <div className="py-16 text-center">
-            <BookOpenText className="mx-auto mb-3 h-12 w-12 text-slate-700" />
-            <p className="text-sm text-slate-400">
+            <BookOpenText className="mx-auto mb-3 h-12 w-12 text-faint" />
+            <p className="text-sm text-quiet">
               No books found in the <b>{data.rootName}</b> root.
             </p>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-faint">
               A book directory needs one .m4b plus cover.jpg or cover.png.
               Switch roots with BOOKPLAYER_ROOT=fixtures|private in
               apps/bookplayer/.env.
@@ -220,10 +220,10 @@ function Home() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center">
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-quiet">
               No books match the current search/filters.
             </p>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-faint">
               Uncheck EPUB/VTT or clear the search to see all{" "}
               {data.books.length} books.
             </p>
@@ -244,11 +244,11 @@ function Home() {
                   type="button"
                   onClick={() => setPage(Math.max(safePage - 1, 0))}
                   disabled={safePage === 0}
-                  className="rounded border border-slate-700 px-3 py-1 text-xs text-slate-300 transition-colors hover:text-white disabled:opacity-40"
+                  className="rounded border border-border px-3 py-1 text-xs text-quiet transition-colors hover:text-content disabled:text-faint"
                 >
                   Prev
                 </button>
-                <span className="text-xs tabular-nums text-slate-500">
+                <span className="text-xs tabular-nums text-faint">
                   {safePage + 1} / {totalPages}
                 </span>
                 <button
@@ -257,7 +257,7 @@ function Home() {
                     setPage(Math.min(safePage + 1, totalPages - 1))
                   }
                   disabled={safePage >= totalPages - 1}
-                  className="rounded border border-slate-700 px-3 py-1 text-xs text-slate-300 transition-colors hover:text-white disabled:opacity-40"
+                  className="rounded border border-border px-3 py-1 text-xs text-quiet transition-colors hover:text-content disabled:text-faint"
                 >
                   Next
                 </button>
@@ -277,26 +277,24 @@ function BookCard({ book, hydrated }: { book: BookRow; hydrated: boolean }) {
       <Link
         to="/player/$bookId"
         params={{ bookId: book.id }}
-        className="group block overflow-hidden rounded-lg border border-slate-700 bg-slate-800 transition-colors hover:border-slate-500 focus-visible:ring-2 focus-visible:ring-cyan-500"
+        className="group block overflow-hidden rounded-lg border border-border bg-surface transition-colors hover:border-faint focus-visible:ring-2 focus-visible:ring-focus"
       >
         <CoverImage bookId={book.id} />
         <div className="p-2.5">
-          <p className="truncate text-sm font-medium text-white">
+          <p className="truncate text-sm font-medium text-content">
             {book.title}
           </p>
-          <p className="truncate text-xs text-slate-400">
-            {book.author ?? " "}
-          </p>
-          <p className="mt-1 text-[11px] tabular-nums text-slate-500">
+          <p className="truncate text-xs text-quiet">{book.author ?? " "}</p>
+          <p className="mt-1 text-[11px] tabular-nums text-faint">
             {formatDuration(book.durationSec)} ·{" "}
             {progress !== null
               ? `at ${formatDuration(progress)}`
               : "Not started"}
           </p>
           <div className="mt-1.5 flex gap-1">
-            <Badge label="M4B" tone="slate" />
-            {book.hasEpub && <Badge label="EPUB" tone="cyan" />}
-            {book.hasVtt && <Badge label="VTT" tone="emerald" />}
+            <Badge label="M4B" tone="quiet" />
+            {book.hasEpub && <Badge label="EPUB" tone="primary" />}
+            {book.hasVtt && <Badge label="VTT" tone="success" />}
           </div>
         </div>
       </Link>
@@ -323,7 +321,7 @@ function CoverImage({ bookId }: { bookId: string }) {
       alt=""
       loading="lazy"
       onError={retry}
-      className="aspect-square w-full bg-slate-700 object-cover"
+      className="aspect-square w-full bg-raised object-cover"
     />
   );
 }
@@ -341,13 +339,13 @@ function loadProgress(bookId: string): number | null {
 
 function Badge({ label, tone }: { label: string; tone: string }) {
   const tones: Record<string, string> = {
-    slate: "bg-slate-700 text-slate-400",
-    cyan: "bg-cyan-900/60 text-cyan-400",
-    emerald: "bg-emerald-900/60 text-emerald-400",
+    quiet: "bg-raised text-quiet",
+    primary: "bg-primary-tint text-primary",
+    success: "bg-success-tint text-success",
   };
   return (
     <span
-      className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${tones[tone] ?? tones.slate}`}
+      className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${tones[tone] ?? tones.quiet}`}
     >
       {label}
     </span>
@@ -356,16 +354,14 @@ function Badge({ label, tone }: { label: string; tone: string }) {
 
 function LoadingState() {
   return (
-    <div className="min-h-screen bg-slate-900 text-white">
-      <header className="border-b border-slate-700 px-6 py-3">
+    <div className="min-h-screen bg-page text-content">
+      <header className="border-b border-border px-6 py-3">
         <div className="mx-auto flex max-w-7xl items-center gap-3">
           <LogoLockup heading />
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-6 py-6">
-        <p className="animate-pulse text-sm text-slate-400">
-          Scanning library…
-        </p>
+        <p className="animate-pulse text-sm text-quiet">Scanning library…</p>
       </main>
     </div>
   );
@@ -375,21 +371,19 @@ function ErrorState({ error }: { error: unknown }) {
   const router = useRouter();
   const message = error instanceof Error ? error.message : String(error);
   return (
-    <div className="min-h-screen bg-slate-900 text-white">
-      <header className="border-b border-slate-700 px-6 py-3">
+    <div className="min-h-screen bg-page text-content">
+      <header className="border-b border-border px-6 py-3">
         <div className="mx-auto flex max-w-7xl items-center gap-3">
           <LogoLockup heading />
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-6 py-10 text-center">
-        <p className="mb-2 text-sm text-red-400">Library scan failed</p>
-        <p className="mx-auto mb-4 max-w-xl text-xs text-slate-500">
-          {message}
-        </p>
+        <p className="mb-2 text-sm text-error">Library scan failed</p>
+        <p className="mx-auto mb-4 max-w-xl text-xs text-faint">{message}</p>
         <button
           type="button"
           onClick={() => void router.invalidate()}
-          className="rounded border border-slate-600 px-3 py-1.5 text-xs text-slate-300 hover:text-white"
+          className="rounded border border-border px-3 py-1.5 text-xs text-quiet hover:text-content"
         >
           Retry
         </button>

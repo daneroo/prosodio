@@ -87,7 +87,7 @@ export function TranscriptPanel({
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col bg-slate-900/60"
+      className="flex h-full min-h-0 flex-col bg-page"
       data-testid="transcript-panel"
     >
       <Header
@@ -148,12 +148,12 @@ function Header({
     view === "alignment" ? "Show cues view" : "Show alignment view";
   const metrics = prepared?.artifact.match.metrics;
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-slate-700 px-3 py-1.5 text-[11px] text-slate-500">
+    <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] text-faint">
       {showToggle && (
         <button
           type="button"
           onClick={onToggleView}
-          className="-my-1 -ml-1 p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500"
+          className="-my-1 -ml-1 p-1 text-quiet transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus"
           aria-label={toggleLabel}
           title={toggleLabel}
         >
@@ -164,7 +164,7 @@ function Header({
         <>
           {locateFailure && (
             <span
-              className="font-medium text-locate-error"
+              className="font-medium text-error"
               title={`EPUB location failed: ${locateFailure.reason}. Open the console for details.`}
             >
               ✕ location
@@ -178,7 +178,7 @@ function Header({
             {metrics.spanCount} spans
           </span>
           {prepared.artifact.source.vttTiming === "interpolated" && (
-            <span className="text-slate-600">interpolated</span>
+            <span className="text-faint">interpolated</span>
           )}
         </>
       )}
@@ -223,7 +223,7 @@ function LoadedCuesView({
     <Message pulse={state.status === "loading"}>
       {message}
       {alignmentStatus === "loading" && (
-        <span className="mt-1 block text-slate-600">
+        <span className="mt-1 block text-faint">
           Computing alignment… (first run can take a while)
         </span>
       )}
@@ -235,7 +235,7 @@ function Message({ children, pulse }: { children: ReactNode; pulse: boolean }) {
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center p-4">
       <p
-        className={`text-center text-xs text-slate-500 ${pulse ? "animate-pulse" : ""}`}
+        className={`text-center text-xs text-faint ${pulse ? "animate-pulse" : ""}`}
       >
         {children}
       </p>
@@ -421,10 +421,10 @@ function CuesViewRow({
   if (!cue) return null;
   const content = (
     <>
-      <span className="mr-1.5 text-[10px] tabular-nums text-cue-time">
+      <span className="mr-1.5 text-[10px] tabular-nums text-faint">
         {formatDuration(cue.startSec)}
       </span>
-      <span className={isActive ? "text-cue-active-text" : "text-cue-text"}>
+      <span className={isActive ? "text-cue-active-text" : "text-quiet"}>
         {cue.text}
       </span>
     </>
@@ -433,7 +433,7 @@ function CuesViewRow({
     return (
       <div
         className={`block w-full rounded px-2 py-0.5 text-left text-xs ${
-          isActive ? "bg-cue-active-bg" : ""
+          isActive ? "bg-cue-active" : ""
         }`}
       >
         {content}
@@ -446,7 +446,7 @@ function CuesViewRow({
       onClick={() => onClick(cue.startSec)}
       title={title}
       className={`block w-full rounded px-2 py-0.5 text-left text-xs transition-colors ${
-        isActive ? "bg-cue-active-bg" : "hover:bg-row-hover-bg"
+        isActive ? "bg-cue-active" : "hover:bg-raised"
       }`}
     >
       {content}
@@ -481,7 +481,7 @@ function CueRow({
 
   const content = (
     <>
-      <span className="mr-1.5 text-[10px] tabular-nums text-cue-time">
+      <span className="mr-1.5 text-[10px] tabular-nums text-faint">
         {formatDuration(startSec)}
       </span>
       {segments.map((segment) => {
@@ -499,11 +499,11 @@ function CueRow({
         const matched = (prepared.epubSeq[seq] ?? -1) >= 0;
         const isActiveToken = isActive && seq === activeTokenSeq;
         const colour = isActiveToken
-          ? "rounded-sm bg-word-active-bg text-word-active-text"
+          ? "rounded-sm bg-word-highlight text-content"
           : matched
             ? isActive
               ? "text-cue-active-text"
-              : "text-cue-text"
+              : "text-quiet"
             : "text-word-unmatched";
         if (!onWordClick) {
           return (
@@ -544,7 +544,7 @@ function CueRow({
     return (
       <div
         className={`block w-full rounded px-2 py-0.5 text-left text-xs ${
-          isActive ? "bg-cue-active-bg" : ""
+          isActive ? "bg-cue-active" : ""
         }`}
       >
         {content}
@@ -556,7 +556,7 @@ function CueRow({
       type="button"
       onClick={() => onCueClick(cueIndex)}
       className={`block w-full rounded px-2 py-0.5 text-left text-xs transition-colors ${
-        isActive ? "bg-cue-active-bg" : "hover:bg-row-hover-bg"
+        isActive ? "bg-cue-active" : "hover:bg-raised"
       }`}
     >
       {content}

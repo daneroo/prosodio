@@ -25,11 +25,11 @@ export const Route = createFileRoute("/player/follow")({
 function FollowPage() {
   const config = Route.useLoaderData();
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-900 text-white">
-      <header className="flex items-center gap-2 border-b border-slate-700 px-3 py-2">
+    <div className="flex min-h-dvh flex-col bg-page text-content">
+      <header className="flex items-center gap-2 border-b border-border px-3 py-2">
         <Link
           to="/"
-          className="p-1 text-slate-400 transition-colors hover:text-white"
+          className="p-1 text-quiet transition-colors hover:text-content"
           aria-label="Back to library"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -40,7 +40,7 @@ function FollowPage() {
         {config.configured ? (
           <FollowConnection url={config.url} />
         ) : (
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-quiet">
             Follow mode is not configured: the Bookplayer server has no valid
             audiobookshelf URL and API key.
           </p>
@@ -70,7 +70,7 @@ function FollowConnection({ url }: { url: string }) {
         <button
           type="button"
           onClick={forgetApiKey}
-          className="text-xs text-slate-400 underline transition-colors hover:text-slate-300"
+          className="text-xs text-quiet underline transition-colors hover:text-content"
         >
           Forget key
         </button>
@@ -88,7 +88,7 @@ function FollowStatusView({ session }: { session: FollowState }) {
     case "rejected":
       return (
         <>
-          <p className="text-sm text-rose-300">
+          <p className="text-sm text-error">
             audiobookshelf rejected the key. Paste a new one.
           </p>
           <KeyForm />
@@ -122,7 +122,7 @@ function ResolutionNotice({ session }: { session: FollowState }) {
     return (
       <Notice>
         audiobookshelf is playing{" "}
-        <span className="font-medium text-white">{result.title}</span>, which
+        <span className="font-medium text-content">{result.title}</span>, which
         isn&apos;t in this library.
       </Notice>
     );
@@ -146,7 +146,7 @@ function KeyForm() {
   };
   return (
     <form onSubmit={submit} className="space-y-2">
-      <label className="block text-sm text-slate-300" htmlFor="follow-api-key">
+      <label className="block text-sm text-quiet" htmlFor="follow-api-key">
         audiobookshelf API key for this device
       </label>
       <input
@@ -155,12 +155,12 @@ function KeyForm() {
         autoComplete="off"
         value={key}
         onChange={(event) => setKey(event.target.value)}
-        className="w-full rounded border border-slate-600 bg-slate-800 px-2 py-1 text-sm"
+        className="w-full rounded border border-border bg-raised px-2 py-1 text-sm"
       />
       <button
         type="submit"
         disabled={!key.trim()}
-        className="rounded border border-slate-600 px-3 py-1 text-sm text-slate-200 transition-colors hover:text-white disabled:opacity-50"
+        className="rounded border border-border px-3 py-1 text-sm text-quiet transition-colors hover:text-content disabled:text-faint"
       >
         Save key
       </button>
@@ -173,20 +173,20 @@ function TickView({ tick }: { tick: Tick }) {
   const ageSec = Math.max(0, Math.round((now - tick.receivedAt) / 1000));
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm tabular-nums">
-      <dt className="text-slate-400">Item</dt>
+      <dt className="text-quiet">Item</dt>
       <dd className="truncate" data-testid="follow-item">
         {tick.itemId}
       </dd>
-      <dt className="text-slate-400">Audio position</dt>
+      <dt className="text-quiet">Audio position</dt>
       <dd data-testid="follow-audio-position">
         {formatDuration(tick.audioPosition)}
       </dd>
-      <dt className="text-slate-400">Tick age</dt>
+      <dt className="text-quiet">Tick age</dt>
       <dd data-testid="follow-tick-age">{ageSec} s</dd>
     </dl>
   );
 }
 
 function Notice({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-slate-300">{children}</p>;
+  return <p className="text-sm text-quiet">{children}</p>;
 }

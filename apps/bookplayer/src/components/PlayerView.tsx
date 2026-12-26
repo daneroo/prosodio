@@ -691,17 +691,17 @@ export function PlayerView({
     : "Show transcript panel";
 
   return (
-    <div className="flex h-dvh flex-col bg-slate-900 text-white">
+    <div className="flex h-dvh flex-col bg-page text-content">
       {/* Top bar: navigation + book identity + link/alignment/lab toggles.
           Reader controls (Chapters/pager/search) live with the ebook panel
           below (plan player-sync-core T2.4). */}
-      <header className="relative z-10 flex shrink-0 items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
+      <header className="relative z-10 flex shrink-0 items-center gap-2 border-b border-border bg-page px-3 py-2">
         {/* Performance meter (gauge toggle in the reader toolbar): centred
             here, outside the ebook panel it measures. */}
         {perfOn && <PerfMeter />}
         <Link
           to="/"
-          className="shrink-0 p-1 text-slate-400 transition-colors hover:text-white"
+          className="shrink-0 p-1 text-quiet transition-colors hover:text-content"
           aria-label="Back to library"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -710,7 +710,7 @@ export function PlayerView({
           {book.title}
         </span>
         {book.author && (
-          <span className="hidden min-w-0 truncate text-xs text-slate-500 sm:inline">
+          <span className="hidden min-w-0 truncate text-xs text-faint sm:inline">
             — {book.author}
           </span>
         )}
@@ -719,8 +719,8 @@ export function PlayerView({
           <button
             type="button"
             onClick={toggleLink}
-            className={`p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-              linked ? "text-cyan-400" : "text-slate-400"
+            className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
+              linked ? "text-primary" : "text-quiet"
             }`}
             aria-label={linkLabel}
             aria-pressed={linked}
@@ -733,8 +733,8 @@ export function PlayerView({
           <button
             type="button"
             onClick={toggleAlign}
-            className={`p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-              alignOpen ? "text-cyan-400" : "text-slate-400"
+            className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
+              alignOpen ? "text-primary" : "text-quiet"
             }`}
             aria-label={alignLabel}
             aria-pressed={alignOpen}
@@ -746,7 +746,7 @@ export function PlayerView({
         {canAlign && import.meta.env.DEV && (
           <a
             href={`/lab/locate/${book.id}`}
-            className="p-1 text-xs text-slate-400 transition-colors hover:text-slate-300"
+            className="p-1 text-xs text-quiet transition-colors hover:text-content"
             title="Locate-coverage sweep (lab)"
           >
             lab
@@ -758,7 +758,7 @@ export function PlayerView({
           the top bar; auto-dismisses via reverseSyncTimerRef above. */}
       {reverseSyncNotice && (
         <div className="pointer-events-none absolute inset-x-0 top-12 z-20 flex justify-center">
-          <div className="rounded-full border border-slate-700 bg-slate-900/95 px-3 py-1 text-xs text-rose-300 shadow-xl backdrop-blur-sm">
+          <div className="rounded-full border border-border bg-page px-3 py-1 text-xs text-error">
             {reverseSyncNotice}
           </div>
         </div>
@@ -771,8 +771,8 @@ export function PlayerView({
         ) : !book.hasEpub ? (
           <div className="flex h-full items-center justify-center p-8">
             <div className="text-center">
-              <BookOpenText className="mx-auto mb-3 h-12 w-12 text-slate-600" />
-              <p className="text-sm text-slate-400">
+              <BookOpenText className="mx-auto mb-3 h-12 w-12 text-faint" />
+              <p className="text-sm text-quiet">
                 No EPUB for this title — audio-only book.
               </p>
             </div>
@@ -795,7 +795,7 @@ export function PlayerView({
               {ebookHasKeys && navigable && (
                 <div
                   aria-hidden
-                  className="pointer-events-none absolute inset-0 z-30 border border-cyan-500/40"
+                  className="pointer-events-none absolute inset-0 z-30 border border-primary-tint"
                 />
               )}
               <ReaderToolbar
@@ -825,10 +825,10 @@ export function PlayerView({
                   // transcript panel beside it remains available.
                   <div className="flex h-full items-center justify-center p-8">
                     <div className="text-center">
-                      <p className="mb-1 text-sm text-red-400">
+                      <p className="mb-1 text-sm text-error">
                         Unable to load EPUB
                       </p>
-                      <p className="text-xs text-slate-500">{readerError}</p>
+                      <p className="text-xs text-faint">{readerError}</p>
                     </div>
                   </div>
                 ) : (
@@ -836,7 +836,7 @@ export function PlayerView({
                     <Suspense
                       fallback={
                         <div className="flex h-full items-center justify-center">
-                          <p className="animate-pulse text-sm text-slate-400">
+                          <p className="animate-pulse text-sm text-quiet">
                             Loading EPUB…
                           </p>
                         </div>
@@ -875,7 +875,7 @@ export function PlayerView({
               </div>
             </div>
             {canAlign && alignOpen && (
-              <div className="min-h-0 min-w-0 flex-1 border-t border-slate-700 sm:border-l sm:border-t-0">
+              <div className="min-h-0 min-w-0 flex-1 border-t border-border sm:border-l sm:border-t-0">
                 {transcriptPanel}
               </div>
             )}

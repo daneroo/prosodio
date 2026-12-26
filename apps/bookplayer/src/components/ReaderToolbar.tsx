@@ -118,12 +118,12 @@ export function ReaderToolbar({
   const trailPersistenceText =
     trailPersistenceMs === 0 ? "off" : `${trailPersistenceMs}ms`;
   return (
-    <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
+    <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-2 border-b border-border bg-page px-3 py-2">
       <button
         type="button"
         onClick={onTogglePerf}
-        className={`p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-          perfOn ? "text-cyan-400" : "text-slate-400"
+        className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
+          perfOn ? "text-primary" : "text-quiet"
         }`}
         aria-label={perfOn ? "Performance meter: on" : "Performance meter: off"}
         aria-pressed={perfOn}
@@ -133,8 +133,8 @@ export function ReaderToolbar({
       <button
         type="button"
         onClick={onCycleTheme}
-        className={`p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-          theme === "default" ? "text-slate-400" : "text-cyan-400"
+        className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
+          theme === "default" ? "text-quiet" : "text-primary"
         }`}
         aria-label={`${themeLabel} — tap to cycle`}
       >
@@ -144,7 +144,7 @@ export function ReaderToolbar({
         type="button"
         onClick={onCycleFont}
         disabled={theme === "default"}
-        className="flex items-center gap-1 p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
+        className="flex items-center gap-1 p-1 text-quiet transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus disabled:text-faint"
         aria-label={
           theme === "default"
             ? "Reading font: the book's own — pick light or dark to override it"
@@ -162,7 +162,7 @@ export function ReaderToolbar({
       </button>
       <div
         role="group"
-        className="flex items-center text-slate-400"
+        className="flex items-center text-quiet"
         aria-label={
           trailPersistenceMs === 0
             ? "Trail persistence: off"
@@ -174,7 +174,7 @@ export function ReaderToolbar({
           type="button"
           onClick={() => onStepTrailPersistence(-1)}
           disabled={trailPersistenceMs <= 0}
-          className="touch-manipulation p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
+          className="touch-manipulation p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus disabled:text-faint"
           aria-label="Shorter trail persistence"
         >
           <Minus className="h-3 w-3" />
@@ -186,7 +186,7 @@ export function ReaderToolbar({
           type="button"
           onClick={() => onStepTrailPersistence(1)}
           disabled={trailPersistenceMs >= MAX_TRAIL_PERSISTENCE_MS}
-          className="touch-manipulation p-1 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
+          className="touch-manipulation p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus disabled:text-faint"
           aria-label="Longer trail persistence"
         >
           <Plus className="h-3 w-3" />
@@ -195,8 +195,9 @@ export function ReaderToolbar({
       {chapters.length > 0 && (
         <select
           aria-label="Chapters"
+          // Not faint when disabled (follow mode): the name is still read.
           disabled={!navigable}
-          className="max-w-36 truncate rounded bg-slate-700 px-2 py-1 text-xs text-slate-300 outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:bg-slate-800 disabled:text-slate-400 sm:max-w-52"
+          className="max-w-36 truncate rounded bg-raised px-2 py-1 text-xs text-quiet outline-none focus-visible:ring-2 focus-visible:ring-focus sm:max-w-52"
           value={onScreenId ?? ""}
           onChange={(e) => {
             // Controlled: the selector keeps showing the chapter on screen
@@ -223,7 +224,7 @@ export function ReaderToolbar({
         type="button"
         onClick={() => onChapterStep(-1)}
         disabled={!navigable || !canStep.back}
-        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
+        className="p-1 text-quiet transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus disabled:text-faint"
         aria-label="Previous chapter"
       >
         <ChevronsLeft className="h-4 w-4" />
@@ -232,7 +233,7 @@ export function ReaderToolbar({
         type="button"
         onClick={() => onPageTurn(-1)}
         disabled={!navigable || !canTurn.back}
-        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
+        className="p-1 text-quiet transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus disabled:text-faint"
         aria-label="Previous page"
       >
         <ChevronLeft className="h-4 w-4" />
@@ -241,7 +242,7 @@ export function ReaderToolbar({
         type="button"
         onClick={() => onPageTurn(1)}
         disabled={!navigable || !canTurn.forward}
-        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
+        className="p-1 text-quiet transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus disabled:text-faint"
         aria-label="Next page"
       >
         <ChevronRight className="h-4 w-4" />
@@ -250,7 +251,7 @@ export function ReaderToolbar({
         type="button"
         onClick={() => onChapterStep(1)}
         disabled={!navigable || !canStep.forward}
-        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
+        className="p-1 text-quiet transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus disabled:text-faint"
         aria-label="Next chapter"
       >
         <ChevronsRight className="h-4 w-4" />
@@ -259,7 +260,7 @@ export function ReaderToolbar({
         type="button"
         onClick={() => (panelOpen ? onCloseSearch() : onOpenSearch())}
         disabled={!navigable}
-        className="p-1 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:text-slate-600 disabled:hover:text-slate-600"
+        className="p-1 text-quiet transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus disabled:text-faint"
         aria-label={panelOpen ? "Close search" : "Search book"}
       >
         {panelOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}

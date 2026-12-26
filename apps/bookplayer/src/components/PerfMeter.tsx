@@ -74,18 +74,18 @@ export function PerfMeter() {
           : `▶ ${RUN_MS / 1000}s`;
 
   return (
-    <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 font-mono text-[10px] leading-tight tabular-nums text-slate-300">
+    <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 font-mono text-[10px] leading-tight tabular-nums text-quiet">
       <button
         type="button"
         onClick={startRun}
         disabled={run.kind === "running"}
-        className="pointer-events-auto rounded border border-slate-600 bg-slate-900 px-1.5 py-0.5"
+        className="pointer-events-auto rounded border border-border bg-page px-1.5 py-0.5"
         aria-label="Performance meter: timed run, sent to the dev server"
       >
         {runLabel}
       </button>
       <span
-        className="whitespace-pre rounded border border-slate-600 bg-slate-900 px-1.5 py-0.5"
+        className="whitespace-pre rounded border border-border bg-page px-1.5 py-0.5"
         title="last 5 s: fps · dropped · highlight-to-frame p50/p95 · long-frame coverage (Chromium) · word trail copies"
       >
         {run.kind === "running" ? "measuring…" : row}

@@ -47,10 +47,10 @@ export function PlayerDock(props: PlayerDockProps) {
 
   return (
     <div className="shrink-0" data-testid="player-dock">
-      <div className="border-t border-slate-700 bg-slate-800 px-3 py-2">
+      <div className="border-t border-border bg-surface px-3 py-2">
         {audioError ? (
           <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-red-400">
+            <p className="text-xs text-error">
               Audio unavailable: {audioError}
             </p>
             <BookIdentity {...props} />
@@ -64,7 +64,7 @@ export function PlayerDock(props: PlayerDockProps) {
 
             {/* Seek row (full-width on mobile). */}
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <span className="w-16 shrink-0 text-right text-xs tabular-nums text-slate-500">
+              <span className="w-16 shrink-0 text-right text-xs tabular-nums text-faint">
                 {formatDuration(currentTime)}
               </span>
               <input
@@ -74,10 +74,10 @@ export function PlayerDock(props: PlayerDockProps) {
                 step={1}
                 value={Math.min(currentTime, duration || 0)}
                 onChange={(e) => onSeek(Number.parseFloat(e.target.value))}
-                className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-slate-700 accent-cyan-500"
+                className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-raised accent-primary"
                 aria-label="Seek"
               />
-              <span className="w-16 shrink-0 text-xs tabular-nums text-slate-500">
+              <span className="w-16 shrink-0 text-xs tabular-nums text-faint">
                 {formatDuration(duration)}
               </span>
             </div>
@@ -93,7 +93,7 @@ export function PlayerDock(props: PlayerDockProps) {
               <button
                 type="button"
                 onClick={onTogglePlay}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-cyan-600 text-white transition-colors hover:bg-cyan-500 focus-visible:ring-2 focus-visible:ring-cyan-300"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-on-primary focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
                 aria-label={playing ? "Pause" : "Play"}
               >
                 {playing ? (
@@ -111,7 +111,7 @@ export function PlayerDock(props: PlayerDockProps) {
               <button
                 type="button"
                 onClick={onCycleSpeed}
-                className="ml-1 rounded border border-slate-600 px-2 py-1 text-xs tabular-nums text-slate-300 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500"
+                className="ml-1 rounded border border-border px-2 py-1 text-xs tabular-nums text-quiet transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus"
                 aria-label="Playback speed"
               >
                 {speed}×
@@ -123,7 +123,7 @@ export function PlayerDock(props: PlayerDockProps) {
                 step={0.05}
                 value={volume}
                 onChange={(e) => onVolume(Number.parseFloat(e.target.value))}
-                className="h-1 w-16 cursor-pointer appearance-none rounded-full bg-slate-700 accent-cyan-500 sm:w-20"
+                className="h-1 w-16 cursor-pointer appearance-none rounded-full bg-raised accent-primary sm:w-20"
                 aria-label="Volume"
               />
             </div>
@@ -154,21 +154,19 @@ function BookIdentity({
       <div className="min-w-0">
         <p className="max-w-44 truncate text-xs font-semibold">{title}</p>
         {author && (
-          <p className="max-w-44 truncate text-[11px] text-slate-400">
-            {author}
-          </p>
+          <p className="max-w-44 truncate text-[11px] text-quiet">{author}</p>
         )}
         <div className="mt-0.5 flex gap-1">
-          <span className="rounded bg-slate-700 px-1 py-px text-[9px] text-slate-400">
+          <span className="rounded bg-raised px-1 py-px text-[9px] text-quiet">
             M4B
           </span>
           {hasEpub && (
-            <span className="rounded bg-cyan-900/60 px-1 py-px text-[9px] text-cyan-400">
+            <span className="rounded bg-primary-tint px-1 py-px text-[9px] text-primary">
               EPUB
             </span>
           )}
           {hasVtt && (
-            <span className="rounded bg-emerald-900/60 px-1 py-px text-[9px] text-emerald-400">
+            <span className="rounded bg-success-tint px-1 py-px text-[9px] text-success">
               VTT
             </span>
           )}
@@ -191,7 +189,7 @@ function TransportButton({
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col items-center gap-0 px-1 py-0.5 text-slate-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500"
+      className="flex flex-col items-center gap-0 px-1 py-0.5 text-quiet transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus"
       aria-label={`Skip ${label}`}
     >
       {children}

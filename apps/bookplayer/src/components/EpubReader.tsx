@@ -54,7 +54,11 @@ import {
 import type { PageDirection } from "#/lib/page-swipe";
 import { resolveTextLink } from "#/lib/text-link";
 import { markHighlight, setWordTrailCopyCount } from "#/lib/perf-meter-runtime";
-import { READER_THEME_ATTR, READER_THEME_KEY } from "#/lib/reader-theme";
+import {
+  READER_THEME_ATTR,
+  READER_THEME_KEY,
+  readEbookColors,
+} from "#/lib/reader-theme";
 import {
   TRAIL_PERSISTENCE_KEY,
   parseStoredTrailPersistence,
@@ -385,8 +389,8 @@ export const THEME_NAMES: ReadonlyArray<ThemeName> = [
 
 /** Synchronous localStorage read for the `useState` lazy initializer (design
  * §4): must run before first paint so a dark preference never flashes white.
- * Any unrecognized/missing value falls back to "default" (today's book-CSS
- * baseline minus the old forced slate/cyan, see design §3). */
+ * Any unrecognized/missing value falls back to "default" (the book's own
+ * CSS, see design §3). */
 function readStoredTheme(): ThemeName {
   try {
     const stored = localStorage.getItem(themeKey());
@@ -463,17 +467,28 @@ function fontRule(themeClass: string): Record<string, Record<string, string>> {
 /** The light/dark color rule, same reasoning as `fontRule`: the body color
  * alone loses to any book rule on the element itself (e.g. Keynes' General
  * Theory sets `color: black` on its paragraph classes, unreadable on dark).
- * Every non-link element inherits instead, so the body color flows down and
- * link descendants take the link color. Backgrounds go transparent with it,
- * or a book's light boxes (#eee asides, white table cells: 187 of 664 corpus
+ * Every element inherits instead, so the body color flows down; links are
+ * told apart by their underline. Backgrounds go transparent with it, or a
+ * book's light boxes (#eee asides, white table cells: 187 of 664 corpus
  * books) would hold light text on dark. Readium CSS's pattern:
  * https://github.com/readium/readium-css/blob/develop/css/src/modules/user-settings-submodules/ReadiumCSS-customColors_pref.css
  * Word/search highlights are SVG overlays outside the content document, so
  * this can't reach them. */
-function colorRule(themeClass: string): Record<string, Record<string, string>> {
+function colorRule(
+  themeClass: "light" | "dark",
+): Record<string, Record<string, string>> {
+  const { page, text } = readEbookColors(themeClass);
+  const scope = `body.${themeClass}`;
   return {
-    [`body.${themeClass} *:not(a)`]: { color: "inherit !important" },
-    [`body.${themeClass} *`]: { "background-color": "transparent !important" },
+    [scope]: {
+      background: `${page} !important`,
+      color: `${text} !important`,
+    },
+    [`${scope} *`]: {
+      color: "inherit !important",
+      "background-color": "transparent !important",
+    },
+    [`${scope} a[href]`]: { "text-decoration": "underline !important" },
   };
 }
 
@@ -1030,10 +1045,9 @@ export function EpubReader({
         );
 
         // Three-state theme model (plan T1, design §6 decision 1): `default`
-        // has NO rules — book CSS fully governs, replacing the old always-on
-        // forced slate/cyan. `light` is that old forced palette (proven
-        // legible), `dark` is a new inverted palette matching the app
-        // chrome's own bg-slate-900 (design §7). `register`, not `override`,
+        // has NO rules — book CSS fully governs. `light` and `dark` take
+        // their colors from the app's list (`colorRule`); dark's page is the
+        // app's own (design §7). `register`, not `override`,
         // so `default` genuinely injects zero CSS. `select` (below) swaps
         // between them; only `select` changes what's on the page, so book
         // default stays byte-for-byte the book's own stylesheet.
@@ -1056,28 +1070,8 @@ export function EpubReader({
         // the book sets, exactly as `dark` does.
         rendition.themes.register({
           default: {},
-          light: {
-            "body.light": {
-              background: "#ffffff !important",
-              color: "#1e293b !important",
-            },
-            "body.light a, body.light a:link, body.light a:visited": {
-              color: "#0e7490 !important",
-            },
-            ...colorRule("light"),
-            ...fontRule("light"),
-          },
-          dark: {
-            "body.dark": {
-              background: "#0f172a !important",
-              color: "#e2e8f0 !important",
-            },
-            "body.dark a, body.dark a:link, body.dark a:visited": {
-              color: "#22d3ee !important",
-            },
-            ...colorRule("dark"),
-            ...fontRule("dark"),
-          },
+          light: { ...colorRule("light"), ...fontRule("light") },
+          dark: { ...colorRule("dark"), ...fontRule("dark") },
         });
         // The font STACK is intentionally NOT part of these rule objects
         // (only the `fontRule` that reads it): it's applied separately below
@@ -1829,7 +1823,7 @@ export function EpubReader({
   // stamps on <html>.
   //
   // Why: the theme is read from localStorage, which the SERVER cannot see, so
-  // a state-driven className renders `bg-white` on the server and `bg-slate-900`
+  // a state-driven className renders a white pane on the server and a dark one
   // on the client. React makes no guarantee that attribute mismatches are
   // patched up (react.dev/reference/react-dom/client/hydrateRoot), so the
   // server's white survived hydration — the exact white-frame flash the stored

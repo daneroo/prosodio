@@ -45,34 +45,34 @@ export function SearchPanel({
   return (
     <>
       {showResultList && (
-        <div className="absolute inset-x-0 top-0 z-20 max-h-[45vh] overflow-y-auto border-b border-slate-700 bg-slate-900/95 p-2 shadow-xl backdrop-blur-sm sm:left-auto sm:right-2 sm:w-96 sm:rounded-b-lg sm:border-x">
+        <div className="absolute inset-x-0 top-0 z-20 max-h-[45vh] overflow-y-auto border-b border-border bg-page p-2 sm:left-auto sm:right-2 sm:w-96 sm:rounded-b-lg sm:border-x">
           <form onSubmit={onSubmit} className="flex items-center gap-1.5">
             <input
               type="text"
               value={queryInput}
               onChange={(e) => onQueryInput(e.target.value)}
               placeholder="Search this book…"
-              className="min-w-0 flex-1 rounded bg-slate-700 px-2 py-1.5 text-sm text-slate-200 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-cyan-500"
+              className="min-w-0 flex-1 rounded bg-raised px-2 py-1.5 text-sm text-content outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-focus"
               autoFocus
             />
             <button
               type="submit"
               disabled={searching}
-              className="rounded bg-cyan-700 px-2.5 py-1.5 text-sm text-white transition-colors hover:bg-cyan-600 disabled:opacity-50"
+              className="rounded bg-primary px-2.5 py-1.5 text-sm text-on-primary disabled:bg-raised disabled:text-faint"
             >
               {searching ? "…" : "Go"}
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-white"
+              className="p-1.5 text-quiet hover:text-content"
               aria-label="Close search"
             >
               <X className="h-4 w-4" />
             </button>
           </form>
           {query && !searching && (
-            <p className="px-1 pt-2 text-[11px] text-slate-500">
+            <p className="px-1 pt-2 text-[11px] text-faint">
               {results.length === 0
                 ? `No results for "${query}"`
                 : `${results.length}${results.length >= 100 ? "+" : ""} results`}
@@ -85,7 +85,7 @@ export function SearchPanel({
                   <button
                     type="button"
                     onClick={() => onGotoResult(index, { unlink: true })}
-                    className="block w-full truncate rounded px-2 py-1 text-left text-xs text-slate-300 transition-colors hover:bg-slate-700"
+                    className="block w-full truncate rounded px-2 py-1 text-left text-xs text-quiet transition-colors hover:bg-raised"
                   >
                     {result.excerpt}
                   </button>
@@ -96,14 +96,14 @@ export function SearchPanel({
         </div>
       )}
       {panelOpen && activeIndex !== null && (
-        <div className="absolute right-2 top-0 z-20 flex items-center gap-1 rounded-b-lg border border-t-0 border-slate-700 bg-slate-900/95 px-2 py-1 shadow-xl backdrop-blur-sm">
-          <span className="text-xs tabular-nums text-slate-400">
+        <div className="absolute right-2 top-0 z-20 flex items-center gap-1 rounded-b-lg border border-t-0 border-border bg-page px-2 py-1">
+          <span className="text-xs tabular-nums text-quiet">
             {activeIndex + 1}/{results.length}
           </span>
           <button
             type="button"
             onClick={() => onGotoResult(Math.max(activeIndex - 1, 0))}
-            className="p-1 text-slate-400 hover:text-white"
+            className="p-1 text-quiet hover:text-content"
             aria-label="Previous result"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
@@ -113,7 +113,7 @@ export function SearchPanel({
             onClick={() =>
               onGotoResult(Math.min(activeIndex + 1, results.length - 1))
             }
-            className="p-1 text-slate-400 hover:text-white"
+            className="p-1 text-quiet hover:text-content"
             aria-label="Next result"
           >
             <ChevronRight className="h-3.5 w-3.5" />
@@ -121,14 +121,14 @@ export function SearchPanel({
           <button
             type="button"
             onClick={onShowResults}
-            className="px-1 text-xs text-slate-400 hover:text-white"
+            className="px-1 text-xs text-quiet hover:text-content"
           >
             results
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-white"
+            className="p-1 text-quiet hover:text-content"
             aria-label="Clear search"
           >
             <X className="h-3.5 w-3.5" />

@@ -41,12 +41,12 @@ export function FollowPanel({
   const notice = session && !reading ? itemNotice(session) : null;
   return (
     <div
-      className="flex shrink-0 items-center gap-2 whitespace-nowrap border-t border-slate-700 bg-slate-800 px-2 py-2 text-xs tabular-nums text-slate-400 sm:gap-3 sm:px-3"
+      className="flex shrink-0 items-center gap-2 whitespace-nowrap border-t border-border bg-surface px-2 py-2 text-xs tabular-nums text-quiet sm:gap-3 sm:px-3"
       data-testid="follow-panel"
     >
       {session === null ? (
         <>
-          <Glyph icon={X} className="text-rose-400" label="Not configured" />
+          <Glyph icon={X} className="text-error" label="Not configured" />
           <span className="min-w-0 truncate">
             Follow mode is not configured.
           </span>
@@ -59,7 +59,10 @@ export function FollowPanel({
           </span>
           {reading ? (
             <>
-              <span className="text-white" data-testid="follow-audio-position">
+              <span
+                className="text-content"
+                data-testid="follow-audio-position"
+              >
                 {formatCompactDuration(reading.audioPosition)}
               </span>
               <span title="Since the last tick" data-testid="follow-tick-age">
@@ -71,7 +74,7 @@ export function FollowPanel({
             </>
           ) : (
             <span
-              className={`min-w-0 truncate ${notice ? "text-amber-300" : ""}`}
+              className={`min-w-0 truncate ${notice ? "text-warning" : ""}`}
               title={notice ?? undefined}
               data-testid="follow-notice"
             >
@@ -85,7 +88,7 @@ export function FollowPanel({
         <Link
           to="/player/$bookId"
           params={{ bookId }}
-          className="-my-2 ml-1 flex h-9 w-9 touch-manipulation items-center justify-center rounded text-slate-300 transition-colors hover:bg-slate-700 hover:text-white"
+          className="-my-2 ml-1 flex h-9 w-9 touch-manipulation items-center justify-center rounded text-quiet transition-colors hover:bg-raised hover:text-content"
           aria-label="Stop following: play here"
           title="Stop following: play here"
         >
@@ -109,9 +112,7 @@ function itemNotice(session: FollowState): string | null {
 function ConnectionGlyph({ session }: { session: FollowState }) {
   switch (session.status) {
     case "authenticated":
-      return (
-        <Glyph icon={Check} className="text-emerald-400" label="Connected" />
-      );
+      return <Glyph icon={Check} className="text-success" label="Connected" />;
     case "no-key":
     case "rejected": {
       // The key form lives on the follow entry page.
@@ -126,7 +127,7 @@ function ConnectionGlyph({ session }: { session: FollowState }) {
           aria-label={label}
           title={label}
         >
-          <X className="h-4 w-4 text-rose-400" />
+          <X className="h-4 w-4 text-error" />
         </Link>
       );
     }
@@ -136,7 +137,7 @@ function ConnectionGlyph({ session }: { session: FollowState }) {
       return (
         <Glyph
           icon={LoaderCircle}
-          className="animate-spin text-amber-300"
+          className="animate-spin text-warning"
           label={
             session.status === "reconnecting" ? "Reconnecting" : "Connecting"
           }
@@ -156,7 +157,7 @@ function ClockGlyph({
     return (
       <Glyph
         icon={Snowflake}
-        className="text-sky-300"
+        className="text-primary"
         label="Frozen: no tick for 15 s"
       />
     );
@@ -165,7 +166,7 @@ function ClockGlyph({
     return (
       <Glyph
         icon={Play}
-        className="fill-current text-emerald-400"
+        className="fill-current text-success"
         label="Running"
       />
     );
@@ -174,7 +175,7 @@ function ClockGlyph({
     return (
       <Glyph
         icon={CircleAlert}
-        className="text-amber-300"
+        className="text-warning"
         label="Not in this library"
       />
     );
@@ -182,7 +183,7 @@ function ClockGlyph({
   return (
     <Glyph
       icon={Ellipsis}
-      className="text-slate-500"
+      className="text-faint"
       label="Waiting for playback"
     />
   );
@@ -209,10 +210,7 @@ function OffsetControl({ offsetSec }: { offsetSec: number }) {
   return (
     <span className="flex items-center" title={`Offset ${value} s`}>
       <OffsetButton direction={-1} />
-      <span
-        className="w-8 text-center text-slate-300"
-        data-testid="follow-offset"
-      >
+      <span className="w-8 text-center text-quiet" data-testid="follow-offset">
         {value}
       </span>
       <OffsetButton direction={1} />
@@ -231,7 +229,7 @@ function OffsetButton({ direction }: { direction: 1 | -1 }) {
     <button
       type="button"
       onClick={() => nudgeFollowOffset(direction)}
-      className="-my-2 flex h-9 w-9 touch-manipulation items-center justify-center rounded text-slate-300 transition-colors hover:bg-slate-700 hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500"
+      className="-my-2 flex h-9 w-9 touch-manipulation items-center justify-center rounded text-quiet transition-colors hover:bg-raised hover:text-content focus-visible:ring-2 focus-visible:ring-focus"
       aria-label={label}
       title={label}
     >
