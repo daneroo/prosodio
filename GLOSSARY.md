@@ -239,3 +239,23 @@ and notes on the lines; for medium and large sizes.
 
 **Hero logo**: The pilcrow as clef at the head of a ruled page, with a famous
 book's opening lines written on the staff; a page-scale illustration.
+
+## Tickets and T3 Code
+
+**Spec**: A parent GitHub issue describing a feature to deliver through a set of
+tickets.
+
+**Ticket**: A child GitHub issue of a spec, with its own acceptance criteria.
+
+**Thread**: A T3 Code conversation.\
+_Avoid_: session
+
+**Owner**: Daniel. The T3 skill says "the owner"; elsewhere, say Daniel.
+
+**Coordinator**: The T3 Code thread where Daniel starts a spec. It assigns
+tickets one at a time, checks the results and reports back.
+
+**Implementer**: A separate top-level T3 Code thread that works on one ticket.
+
+**T3 run**: One turn in a T3 Code thread; a thread can span several.\
+_Avoid_: run (unqualified)
