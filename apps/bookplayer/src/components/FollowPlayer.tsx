@@ -18,6 +18,7 @@ import { PlayerView } from "#/components/PlayerView";
 import { Timelines } from "#/components/Timelines";
 import { FollowAudioSettings } from "#/components/settings/FollowAudioSettings";
 import { PlayerSettings } from "#/components/settings/PlayerSettings";
+import { useAudioChapters } from "#/lib/audio-chapters-load";
 import { readFollowedPosition, useFollowSession } from "#/lib/follow-session";
 import { followStatus, formatTickAge } from "#/lib/follow-status";
 import { playbackTimes } from "#/lib/playback-times";
@@ -77,6 +78,7 @@ function FollowView({
   session: FollowState | null;
   reading: ClockReading | null;
 }) {
+  const audioChapters = useAudioChapters(book.id);
   const status = followStatus(session, reading);
   const settings = (
     <PlayerSettings
@@ -118,8 +120,7 @@ function FollowView({
                 audioPosition: reading.audioPosition,
                 duration: book.durationSec,
                 rate: session.clock.rate,
-                // Not read from the audiobook yet (#110): dashes.
-                audioChapters: null,
+                audioChapters,
               })}
             />
           ) : (

@@ -37,6 +37,10 @@ export { extractMetadata, parseGrouping } from "./metadata.ts";
 export { probeFile } from "./ffprobe.ts";
 export type { ProbeFn, ProbeResult } from "./ffprobe.ts";
 
+// Audio chapters, one file on demand
+export { readAudioChapters } from "./audio-chapters.ts";
+export type { AudioChapterStart } from "./audio-chapters.ts";
+
 // Findings
 export { basenameFallbackFinding, postProbeFindings } from "./findings.ts";
 

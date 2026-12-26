@@ -12,6 +12,7 @@ import { PlayerView } from "#/components/PlayerView";
 import { Timelines } from "#/components/Timelines";
 import { LocalAudioSettings } from "#/components/settings/LocalAudioSettings";
 import { PlayerSettings } from "#/components/settings/PlayerSettings";
+import { useAudioChapters } from "#/lib/audio-chapters-load";
 import { useAudioTransport } from "#/lib/audio-transport";
 import { playbackTimes } from "#/lib/playback-times";
 import { formatRate } from "#/lib/rate";
@@ -19,6 +20,7 @@ import type { BookRow } from "#/server/library";
 
 export function LocalPlayer({ book }: { book: BookRow }) {
   const audio = useAudioTransport(book.id);
+  const audioChapters = useAudioChapters(book.id);
   const settings = (
     <PlayerSettings
       book={book}
@@ -73,8 +75,7 @@ export function LocalPlayer({ book }: { book: BookRow }) {
                   audioPosition: audio.currentTime,
                   duration: book.durationSec,
                   rate: audio.speed,
-                  // Not read from the audiobook yet (#110): dashes.
-                  audioChapters: null,
+                  audioChapters,
                 })}
               />
             )}

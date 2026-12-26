@@ -28,6 +28,12 @@ Prevalence (private corpus, 2026-07-19): `title` and `artist` **952/952** (the
 fallback fires on zero curated books), `composer` (narrator) 936/952, `grouping`
 (series) 224/952 — 40 of them multi-series.
 
+## Audio chapters
+
+Audio chapters are not metadata and are never stored: `readAudioChapters`
+(`packages/corpus/audio-chapters.ts`) reads one file's chapter marks when the
+player opens the book. In the index they would more than double its size.
+
 ## The grouping grammar
 
 `grouping` holds semicolon-separated series memberships, each

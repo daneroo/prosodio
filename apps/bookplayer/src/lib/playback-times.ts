@@ -4,12 +4,7 @@
  * rate). Pure, and the same for both player modes.
  */
 
-/** An audio chapter runs to the start of the next one, the last to the end of
- *  the audiobook. */
-export interface AudioChapterStart {
-  /** Audio seconds. */
-  startSec: number;
-}
+import type { AudioChapterStart } from "@prosodio/corpus";
 
 /** Listening seconds; null where unknown. */
 export interface Timeline {

@@ -32,10 +32,14 @@ describe("listening time", () => {
     expect(book.progress).toBeCloseTo(0.3);
   });
 
-  test("the chapter too", () => {
-    const { chapter } = times({ rate: 1.25 });
-    expect(chapter?.position).toBeCloseTo(80);
-    expect(chapter?.left).toBeCloseTo(240);
+  test.each([
+    ["1×", 1, 100, 300],
+    ["1.25×", 1.25, 80, 240],
+    ["1.5×", 1.5, 200 / 3, 200],
+  ])("the chapter at %s", (_, rate, position, left) => {
+    const { chapter } = times({ rate });
+    expect(chapter?.position).toBeCloseTo(position);
+    expect(chapter?.left).toBeCloseTo(left);
     expect(chapter?.progress).toBeCloseTo(0.25);
   });
 });
