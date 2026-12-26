@@ -73,7 +73,8 @@ export function LocalPlayer({ book }: { book: BookRow }) {
               <Timelines
                 times={playbackTimes({
                   audioPosition: audio.currentTime,
-                  duration: book.durationSec,
+                  // The library has no duration until its scan has read the file.
+                  duration: book.durationSec ?? audio.duration,
                   rate: audio.speed,
                   audioChapters,
                 })}

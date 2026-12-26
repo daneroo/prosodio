@@ -13,6 +13,7 @@ export function useAudioTransport(bookId: string) {
   const lastSaveRef = useRef(0);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState<number | null>(null);
   const [speed, setSpeed] = useState(1);
   const [volume, setVolumeState] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +39,7 @@ export function useAudioTransport(bookId: string) {
       }
     };
     const onLoadedMetadata = () => {
+      setDuration(Number.isFinite(audio.duration) ? audio.duration : null);
       try {
         const saved = Number.parseFloat(
           localStorage.getItem(audioPosKey(bookId)) ?? "",
@@ -72,6 +74,10 @@ export function useAudioTransport(bookId: string) {
     audio.addEventListener("pause", onPause);
     audio.addEventListener("ended", onPause);
     audio.addEventListener("error", onError);
+    // The server-rendered element starts loading before this effect runs, so
+    // either event may already have fired.
+    if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) onLoadedMetadata();
+    if (audio.error) onError();
     return () => {
       if (audio.currentTime > 0) savePos(audio.currentTime);
       audio.removeEventListener("timeupdate", onTimeUpdate);
@@ -147,6 +153,7 @@ export function useAudioTransport(bookId: string) {
     ref,
     playing,
     currentTime,
+    duration,
     speed,
     volume,
     error,
