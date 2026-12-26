@@ -147,8 +147,8 @@ _Avoid_: delay, latency, lag
 
 ## Bookplayer UI
 
-**Top bar**: The strip across the top of the player: navigation, book identity,
-and toggles.
+**Top bar**: The strip across the top of every page: the logo as the link home,
+where you are, then actions on the right.
 
 **Status bar**: The device's strip above the app, with the clock and battery
 (iPad, Pixel). Not part of the app: the app can only color it.\
@@ -223,7 +223,8 @@ colors, for places with no page behind it (favicon, Home Screen icon).\
 _Avoid_: app icon, badge
 
 **Lockup**: The logo with the name "Prosodio" beside it, in the logo's own font
-and colors; the app's identity in its header. It holds the logo, never a tile.\
+and colors; the app's identity in the home page's top bar. It holds the logo,
+never a tile.\
 _Avoid_: brand, wordmark, logo with title
 
 **Small variant**: The simplified logo, with fewer and heavier sound waves,

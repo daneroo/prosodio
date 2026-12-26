@@ -1,11 +1,4 @@
-import { Link } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  BookOpenText,
-  Columns2,
-  Link2,
-  Link2Off,
-} from "lucide-react";
+import { BookOpenText, Columns2, Link2, Link2Off } from "lucide-react";
 import {
   Suspense,
   lazy,
@@ -27,6 +20,7 @@ import {
 import { PerfMeter } from "#/components/PerfMeter";
 import { ReaderToolbar } from "#/components/ReaderToolbar";
 import { SearchPanel } from "#/components/SearchPanel";
+import { TopBar } from "#/components/TopBar";
 import { TranscriptPanel } from "#/components/TranscriptPanel";
 import {
   ebookNavigationEnabled,
@@ -100,7 +94,7 @@ interface PlayerViewProps {
   bottomBar: ReactNode;
 }
 
-// Shared player view, three bands: single-row top bar, dominant ebook panel
+// Shared player view, three bands: top bar, dominant ebook panel
 // (plus the transcript panel), and the bottom bar its caller supplies.
 export function PlayerView({
   book,
@@ -662,7 +656,7 @@ export function PlayerView({
     );
   }, [linked, sync.activeToken, mode, carryOut]);
 
-  // Header toggles: one string serves as both the accessible name and the
+  // Top bar toggles: one string serves as both the accessible name and the
   // hover tooltip, and names the action a click performs.
   const LinkIcon = linked ? Link2 : Link2Off;
   const linkLabel = linked
@@ -692,73 +686,58 @@ export function PlayerView({
 
   return (
     <div className="flex h-dvh flex-col bg-page text-quiet">
-      {/* Top bar: navigation + book identity + link/alignment/lab toggles.
-          Reader controls (Chapters/pager/search) live with the ebook panel
-          below (plan player-sync-core T2.4). */}
-      <header className="relative z-10 flex shrink-0 items-center gap-2 border-b border-border bg-page px-3 py-2">
-        {/* Performance meter (gauge toggle in the reader toolbar): centred
-            here, outside the ebook panel it measures. */}
-        {perfOn && <PerfMeter />}
-        <Link
-          to="/"
-          className="shrink-0 p-1 text-quiet transition-colors hover:text-content"
-          aria-label="Back to library"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <span className="min-w-0 truncate text-sm font-medium">
-          {book.title}
-        </span>
-        {book.author && (
-          <span className="hidden min-w-0 truncate text-xs text-faint sm:inline">
-            — {book.author}
-          </span>
-        )}
-        <div className="flex-1" />
-        {canAlign && showsLinkToggle(mode) && (
-          <button
-            type="button"
-            onClick={toggleLink}
-            className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
-              linked ? "text-primary" : "text-quiet"
-            }`}
-            aria-label={linkLabel}
-            aria-pressed={linked}
-            title={linkLabel}
-          >
-            <LinkIcon className="h-4 w-4" />
-          </button>
-        )}
-        {canAlign && (
-          <button
-            type="button"
-            onClick={toggleAlign}
-            className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
-              alignOpen ? "text-primary" : "text-quiet"
-            }`}
-            aria-label={alignLabel}
-            aria-pressed={alignOpen}
-            title={alignLabel}
-          >
-            <Columns2 className="h-4 w-4" />
-          </button>
-        )}
-        {canAlign && import.meta.env.DEV && (
-          <a
-            href={`/lab/locate/${book.id}`}
-            className="p-1 text-xs text-quiet transition-colors hover:text-content"
-            title="Locate-coverage sweep (lab)"
-          >
-            lab
-          </a>
-        )}
-      </header>
+      {/* Reader controls (chapters, pages, search) live in the ebook panel. */}
+      <TopBar
+        title={book.title}
+        secondLine={perfOn && <PerfMeter />}
+        actions={
+          <>
+            {canAlign && import.meta.env.DEV && (
+              <a
+                href={`/lab/locate/${book.id}`}
+                className="p-1 text-xs text-quiet transition-colors hover:text-content"
+                title="Locate-coverage sweep (lab)"
+              >
+                lab
+              </a>
+            )}
+            {canAlign && showsLinkToggle(mode) && (
+              <button
+                type="button"
+                onClick={toggleLink}
+                className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
+                  linked ? "text-primary" : "text-quiet"
+                }`}
+                aria-label={linkLabel}
+                aria-pressed={linked}
+                title={linkLabel}
+              >
+                <LinkIcon className="h-4 w-4" />
+              </button>
+            )}
+            {canAlign && (
+              <button
+                type="button"
+                onClick={toggleAlign}
+                className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
+                  alignOpen ? "text-primary" : "text-quiet"
+                }`}
+                aria-label={alignLabel}
+                aria-pressed={alignOpen}
+                title={alignLabel}
+              >
+                <Columns2 className="h-4 w-4" />
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* Reverse-sync refusal notice (plan S4/S5): transient, centered under
           the top bar; auto-dismisses via reverseSyncTimerRef above. */}
       {reverseSyncNotice && (
-        <div className="pointer-events-none absolute inset-x-0 top-12 z-20 flex justify-center">
-          <div className="rounded-full border border-border bg-page px-3 py-1 text-xs text-error">
+        <div className="pointer-events-none relative z-20">
+          <div className="absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded-full border border-border bg-page px-3 py-1 text-xs text-error">
             {reverseSyncNotice}
           </div>
         </div>

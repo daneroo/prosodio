@@ -1,6 +1,6 @@
 /**
  * Board 4 · Lockups & top bar: the lockup exactly as the home page draws it
- * (the same <LogoLockup />, on the header's background), then larger; its
+ * (the same <TopBar />), then larger; its
  * values are read from @prosodio/logo (`lockup.ts`, `colors.ts`). Claude
  * Design's in-app bar, chosen 3b.
  *
@@ -19,10 +19,8 @@ import {
 import { PILCROW, bareFrame } from "@prosodio/logo/construction";
 import { LogoLockup, LogoSM, LogoTile } from "@prosodio/logo-ui";
 
+import { TopBar } from "#/components/TopBar";
 import { Board, Card, MONO } from "./board";
-
-/** The library header's classes (routes/index.tsx), less its stickiness. */
-const HEADER = "border-b border-border bg-page px-4 py-3";
 
 export function LockupBoard() {
   return (
@@ -35,9 +33,7 @@ export function LockupBoard() {
           {LOCKUP.size * LOCKUP.gapRatio}/{LOCKUP.size}
         </div>
         <div className="overflow-hidden rounded-lg">
-          <div className={HEADER}>
-            <LogoLockup />
-          </div>
+          <TopBar />
         </div>
         <div className="flex flex-wrap items-center gap-10 rounded-lg bg-page px-6 py-6">
           {[48, 96].map((size) => (

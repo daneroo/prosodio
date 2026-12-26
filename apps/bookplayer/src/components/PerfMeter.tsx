@@ -1,6 +1,6 @@
 /**
- * Performance meter readout, centred in the top bar, outside the ebook panel
- * it measures, so its own repaints don't land in the measured area. Mounted
+ * Performance meter readout, on the top bar's second line, outside the ebook
+ * panel it measures, so its own repaints don't land in the measured area. Mounted
  * only while the gauge toggle in the reader toolbar is on; unmounting stops
  * all measuring.
  *
@@ -74,18 +74,18 @@ export function PerfMeter() {
           : `▶ ${RUN_MS / 1000}s`;
 
   return (
-    <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 font-mono text-[10px] leading-tight tabular-nums text-quiet">
+    <div className="mb-0.5 flex items-center justify-center gap-1 font-mono text-[10px] leading-tight tabular-nums text-quiet">
       <button
         type="button"
         onClick={startRun}
         disabled={run.kind === "running"}
-        className="pointer-events-auto rounded border border-border bg-page px-1.5 py-0.5"
+        className="shrink-0 rounded border border-border bg-page px-1.5 py-0.5"
         aria-label="Performance meter: timed run, sent to the dev server"
       >
         {runLabel}
       </button>
       <span
-        className="whitespace-pre rounded border border-border bg-page px-1.5 py-0.5"
+        className="min-w-0 overflow-hidden text-ellipsis whitespace-pre rounded border border-border bg-page px-1.5 py-0.5"
         title="last 5 s: fps · dropped · highlight-to-frame p50/p95 · long-frame coverage (Chromium) · word trail copies"
       >
         {run.kind === "running" ? "measuring…" : row}

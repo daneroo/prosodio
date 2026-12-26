@@ -8,7 +8,7 @@ Every color in Bookplayer and the ebook is one of 12 values, written once, in
 | Name               | Role                                                  |
 | ------------------ | ----------------------------------------------------- |
 | `page`             | page background, dark ebook background, web manifest  |
-| `surface`          | bottom bar, cards                                     |
+| `surface`          | top and bottom bars, cards                            |
 | `raised`           | fields, slider tracks, hover, neutral badges          |
 | `content`          | text you came to read, dark ebook text, hovered icons |
 | `quiet`            | titles in bars, icons, buttons, secondary text        |

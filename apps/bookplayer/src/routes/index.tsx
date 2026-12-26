@@ -2,8 +2,7 @@ import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { BookOpenText, RefreshCw, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { LogoLockup } from "@prosodio/logo-ui";
-
+import { TopBar } from "#/components/TopBar";
 import {
   applyFilters,
   compareBy,
@@ -97,71 +96,79 @@ function Home() {
 
   return (
     <div className="min-h-screen bg-page text-content">
-      <header className="sticky top-0 z-10 border-b border-border bg-page px-4 py-3 sm:px-6">
-        <div className="mx-auto flex max-w-7xl items-center gap-3">
-          <LogoLockup heading />
-          {import.meta.env.DEV && (
-            <a
-              href="/lab"
-              className="text-xs text-quiet underline hover:text-content"
+      <TopBar
+        actions={
+          <>
+            {import.meta.env.DEV && (
+              <a
+                href="/lab"
+                className="text-xs text-quiet underline hover:text-content"
+              >
+                lab
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => void rescan()}
+              disabled={rescanning || data.scanning}
+              className="flex items-center gap-1.5 rounded border border-border px-2 py-1 text-xs text-quiet transition-colors hover:text-content disabled:text-faint"
+              aria-label="Rescan library"
             >
-              lab
-            </a>
-          )}
-          <Link
-            to="/player/follow"
-            className="text-xs text-quiet underline transition-colors hover:text-content"
-          >
-            Follow audiobookshelf
-          </Link>
-          <span className="ml-auto text-xs tabular-nums text-faint">
-            {filtered.length}/{data.books.length} books · {data.rootName} ·{" "}
-            {data.scanDurationMs}ms
-            {data.findingCount > 0 && ` · ${data.findingCount} findings`}
-          </span>
-          <button
-            type="button"
-            onClick={() => void rescan()}
-            disabled={rescanning || data.scanning}
-            className="flex items-center gap-1.5 rounded border border-border px-2 py-1 text-xs text-quiet transition-colors hover:text-content disabled:text-faint"
-            aria-label="Rescan library"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${rescanning ? "animate-spin" : ""}`}
-            />
-            {rescanning ? "Scanning…" : "Rescan"}
-          </button>
-        </div>
-      </header>
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${rescanning ? "animate-spin" : ""}`}
+              />
+              <span className="hidden sm:inline">
+                {rescanning ? "Scanning…" : "Rescan"}
+              </span>
+            </button>
+            <Link
+              to="/player/follow"
+              className="text-xs text-quiet underline transition-colors hover:text-content"
+            >
+              Follow audiobookshelf
+            </Link>
+          </>
+        }
+      />
 
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
         {/* Search / sort / capability filters */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-            <input
-              type="text"
-              placeholder="Search by title or author…"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(0);
-              }}
-              className="w-full rounded-lg border border-border bg-raised py-2 pl-10 pr-9 text-sm text-quiet outline-none transition-colors placeholder:text-faint focus:border-focus"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch("");
+          <div className="flex flex-1 items-center gap-3">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+              <input
+                type="text"
+                placeholder="Search by title or author…"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
                   setPage(0);
                 }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-faint hover:text-content"
-                aria-label="Clear search"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+                className="w-full rounded-lg border border-border bg-raised py-2 pl-10 pr-9 text-sm text-quiet outline-none transition-colors placeholder:text-faint focus:border-focus"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setPage(0);
+                  }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-faint hover:text-content"
+                  aria-label="Clear search"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <span className="shrink-0 text-xs tabular-nums text-faint">
+              {filtered.length}/{data.books.length} books
+              <span className="hidden sm:inline">
+                {" "}
+                · {data.rootName} · {data.scanDurationMs}ms
+                {data.findingCount > 0 && ` · ${data.findingCount} findings`}
+              </span>
+            </span>
           </div>
           <div className="flex items-center gap-4">
             <label className="flex items-center gap-1.5 text-xs text-quiet">
@@ -348,11 +355,7 @@ function Badge({ label }: { label: string }) {
 function LoadingState() {
   return (
     <div className="min-h-screen bg-page text-content">
-      <header className="border-b border-border px-6 py-3">
-        <div className="mx-auto flex max-w-7xl items-center gap-3">
-          <LogoLockup heading />
-        </div>
-      </header>
+      <TopBar />
       <main className="mx-auto max-w-7xl px-6 py-6">
         <p className="animate-pulse text-sm text-quiet">Scanning library…</p>
       </main>
@@ -365,11 +368,7 @@ function ErrorState({ error }: { error: unknown }) {
   const message = error instanceof Error ? error.message : String(error);
   return (
     <div className="min-h-screen bg-page text-content">
-      <header className="border-b border-border px-6 py-3">
-        <div className="mx-auto flex max-w-7xl items-center gap-3">
-          <LogoLockup heading />
-        </div>
-      </header>
+      <TopBar />
       <main className="mx-auto max-w-7xl px-6 py-10 text-center">
         <p className="mb-2 text-sm text-error">Library scan failed</p>
         <p className="mx-auto mb-4 max-w-xl text-xs text-faint">{message}</p>

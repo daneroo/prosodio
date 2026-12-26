@@ -1,8 +1,8 @@
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
+import { TopBar } from "#/components/TopBar";
 import { formatDuration } from "#/lib/browse";
 import { useNow } from "#/lib/use-now";
 import {
@@ -26,18 +26,7 @@ function FollowPage() {
   const config = Route.useLoaderData();
   return (
     <div className="flex min-h-dvh flex-col bg-page text-content">
-      <header className="flex items-center gap-2 border-b border-border px-3 py-2">
-        <Link
-          to="/"
-          className="p-1 text-quiet transition-colors hover:text-content"
-          aria-label="Back to library"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <h1 className="text-sm font-medium text-quiet">
-          Follow audiobookshelf
-        </h1>
-      </header>
+      <TopBar title="Follow audiobookshelf" />
       <main className="mx-auto w-full max-w-md p-6">
         {config.configured ? (
           <FollowConnection url={config.url} />
