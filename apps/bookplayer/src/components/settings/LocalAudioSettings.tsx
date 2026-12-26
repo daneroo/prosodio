@@ -1,6 +1,7 @@
 /** The settings panel's Audio group in local mode, where Bookplayer plays the
  *  audio itself: skips, speed and volume. Play is on the bottom bar. */
 import { FastForward, RotateCcw, RotateCw, Volume2 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import {
   SettingsGroup,
@@ -10,10 +11,12 @@ import {
 import { canStepRate, formatRate } from "#/lib/rate";
 
 /** In the order they show. */
-const SKIPS = [
+const SKIPS_BACK = [
   { sec: -300, label: "5m" },
   { sec: -60, label: "1m" },
   { sec: -15, label: "15s" },
+];
+const SKIPS_FORWARD = [
   { sec: 15, label: "15s" },
   { sec: 60, label: "1m" },
   { sec: 300, label: "5m" },
@@ -38,10 +41,21 @@ export function LocalAudioSettings({
   return (
     <SettingsGroup title="Audio">
       <div className="flex min-h-10 items-center justify-between">
-        {SKIPS.map(({ sec, label }) => (
+        {SKIPS_BACK.map(({ sec, label }) => (
           <SkipButton
             key={sec}
-            back={sec < 0}
+            icon={RotateCcw}
+            name={`Skip back ${label}`}
+            label={label}
+            onPress={() => onSkip(sec)}
+          />
+        ))}
+        <span aria-hidden className="h-6 w-px bg-border" />
+        {SKIPS_FORWARD.map(({ sec, label }) => (
+          <SkipButton
+            key={sec}
+            icon={RotateCw}
+            name={`Skip forward ${label}`}
             label={label}
             onPress={() => onSkip(sec)}
           />
@@ -65,21 +79,23 @@ export function LocalAudioSettings({
 }
 
 function SkipButton({
-  back,
+  icon: Icon,
+  name,
   label,
   onPress,
 }: {
-  back: boolean;
+  icon: LucideIcon;
+  /** Its accessible name. */
+  name: string;
   label: string;
   onPress: () => void;
 }) {
-  const Icon = back ? RotateCcw : RotateCw;
   return (
     <button
       type="button"
       onClick={onPress}
       className="flex min-w-10 touch-manipulation flex-col items-center gap-0.5 rounded px-2 py-1 transition-colors hover:text-content outline-none focus-visible:ring-2 focus-visible:ring-focus"
-      aria-label={`Skip ${back ? "back" : "forward"} ${label}`}
+      aria-label={name}
     >
       <Icon className="h-4 w-4" aria-hidden />
       <span className="text-[11px] tabular-nums">{label}</span>

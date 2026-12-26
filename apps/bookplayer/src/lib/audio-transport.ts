@@ -5,7 +5,7 @@ import { parseStoredRate, stepRate } from "#/lib/rate";
 /**
  * Audio element lifecycle + transport commands + keyboard transport + position
  * persistence. Manages the hidden <audio> element: play/pause, seek, speed,
- * volume, resume from saved position, and keyboard shortcuts (Space, arrows).
+ * volume, resume from saved position, and Space for play/pause.
  * Consumed by LocalPlayer.
  */
 export function useAudioTransport(bookId: string) {
@@ -57,12 +57,10 @@ export function useAudioTransport(bookId: string) {
     const onError = () =>
       setError("file missing or unsupported — the reader still works");
 
-    // Restore the global speed preference. defaultPlaybackRate too: loading a
-    // media resource resets playbackRate to it.
+    // Restore the global speed preference.
     try {
       const stored = parseStoredRate(localStorage.getItem(SPEED_KEY));
-      audio.defaultPlaybackRate = stored;
-      audio.playbackRate = stored;
+      applySpeed(audio, stored);
       setSpeed(stored);
     } catch {
       /* persistence is best-effort */
@@ -110,10 +108,7 @@ export function useAudioTransport(bookId: string) {
   const stepSpeed = (direction: 1 | -1) => {
     const next = stepRate(speed, direction);
     setSpeed(next);
-    if (ref.current) {
-      ref.current.defaultPlaybackRate = next;
-      ref.current.playbackRate = next;
-    }
+    if (ref.current) applySpeed(ref.current, next);
     try {
       localStorage.setItem(SPEED_KEY, String(next));
     } catch {
@@ -161,6 +156,13 @@ export function useAudioTransport(bookId: string) {
     stepSpeed,
     setVolume,
   };
+}
+
+/** defaultPlaybackRate too: loading a media resource resets playbackRate to
+ *  it. */
+function applySpeed(audio: HTMLAudioElement, speed: number): void {
+  audio.defaultPlaybackRate = speed;
+  audio.playbackRate = speed;
 }
 
 /** localStorage key for the playback speed. Global, not per-book: a

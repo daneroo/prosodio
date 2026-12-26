@@ -9,10 +9,6 @@ export const MAX_RATE = 3;
 /** Steps per 1×: whole numbers divide exactly, 0.05 doesn't. */
 const STEPS = 20;
 
-export function snapRate(rate: number): number {
-  return Math.round(rate * STEPS) / STEPS;
-}
-
 /** One 0.05 step in `direction`, held to the range. */
 export function stepRate(rate: number, direction: 1 | -1): number {
   return clamp(snapRate(rate + direction / STEPS));
@@ -31,6 +27,11 @@ export function parseStoredRate(raw: string | null): number {
 
 export function formatRate(rate: number): string {
   return `${rate.toFixed(2)}×`;
+}
+
+/** The nearest step, whatever the range. */
+export function snapRate(rate: number): number {
+  return Math.round(rate * STEPS) / STEPS;
 }
 
 function clamp(rate: number): number {

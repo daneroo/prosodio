@@ -6,7 +6,7 @@
  * It covers no text or control: above the edge it fits in the margin epub.js
  * keeps under the text (20 px), below it in the space the bottom bar and the
  * transcript panel's header keep over theirs, and it stays left of the bottom
- * bar's settings icon.
+ * bar's settings icon. A long list of search results draws over it.
  */
 import { Link2, Link2Off } from "lucide-react";
 
@@ -25,7 +25,7 @@ export function LinkToggle({ linked, onToggle }: LinkToggleProps) {
     <button
       type="button"
       onClick={onToggle}
-      className={`absolute -bottom-2 right-12 z-30 flex h-7 w-7 touch-manipulation items-center justify-center rounded-full border border-border bg-surface transition-colors hover:text-content outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+      className={`absolute -bottom-2 right-12 z-10 flex h-7 w-7 touch-manipulation items-center justify-center rounded-full border border-border bg-surface transition-colors hover:text-content outline-none focus-visible:ring-2 focus-visible:ring-focus ${
         linked ? "text-faint" : "text-primary"
       }`}
       aria-label={label}

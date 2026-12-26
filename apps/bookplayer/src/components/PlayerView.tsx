@@ -711,11 +711,11 @@ export function PlayerView({
                 className="relative flex min-h-0 min-w-0 flex-1 flex-col"
               >
                 {/* The ebook panel has the arrow keys: a faint outline, drawn
-                  over everything so the frame can't cover it. */}
+                    over the text so the frame can't cover it. */}
                 {ebookHasKeys && navigable && (
                   <div
                     aria-hidden
-                    className="pointer-events-none absolute inset-0 z-30 border border-faint"
+                    className="pointer-events-none absolute inset-0 z-10 border border-faint"
                   />
                 )}
                 <EbookChapterLine

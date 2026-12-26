@@ -12,7 +12,7 @@ export function PlayerSettings({
   audio,
 }: {
   book: BookRow;
-  audio?: ReactNode;
+  audio: ReactNode;
 }) {
   return (
     <>

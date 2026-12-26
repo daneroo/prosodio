@@ -3,9 +3,9 @@
  * Pure — no React, no timers; the caller supplies the time.
  *
  * - The rate starts at 1 and is derived from consecutive ticks, then snapped
- *   to the nearest 0.05: it is a setting in audiobookshelf with those steps,
+ *   to the nearest step (lib/rate.ts): it is a setting in audiobookshelf,
  *   and ticks measure it with some network delay in between.
- * - A snapped rate outside 0.5–3.0× is a jump (skip): adopt the position,
+ * - A snapped rate out of range is a jump (skip): adopt the position,
  *   keep the rate.
  * - A gap over 30 s spans a pause: adopt the position, keep the rate. Not
  *   the 15 s freeze threshold: mobile ticks arrive every 15 s ± jitter.
