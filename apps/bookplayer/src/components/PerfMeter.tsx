@@ -1,8 +1,8 @@
 /**
- * Performance meter readout, on the top bar's second line, outside the ebook
- * panel it measures, so its own repaints don't land in the measured area. Mounted
- * only while the gauge toggle in the reader toolbar is on; unmounting stops
- * all measuring.
+ * Performance meter readout, on a line of its own in the top bar, outside the
+ * ebook panel it measures, so its own repaints don't land in the measured area.
+ * Shown only while its switch in the settings panel is on; hiding it stops all
+ * measuring.
  *
  * One row: the last few seconds. ▶ starts a timed run: it measures for
  * RUN_MS, showing only a countdown (reading the log mid-run would add work to
@@ -13,8 +13,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { formatRow } from "#/lib/perf-meter";
-import { startPerfMeter } from "#/lib/perf-meter-runtime";
+import { perfMeterOn, startPerfMeter } from "#/lib/perf-meter-runtime";
 import type { PerfMeterHandle } from "#/lib/perf-meter-runtime";
+import { useStore } from "#/lib/store";
 import { reportPerf } from "#/server/perf";
 
 const UPDATE_MS = 500;
@@ -29,6 +30,10 @@ type RunState =
   | { kind: "failed" };
 
 export function PerfMeter() {
+  return useStore(perfMeterOn) ? <Readout /> : null;
+}
+
+function Readout() {
   const [meter, setMeter] = useState<PerfMeterHandle | null>(null);
   const [row, setRow] = useState("");
   const [run, setRun] = useState<RunState>({ kind: "idle" });

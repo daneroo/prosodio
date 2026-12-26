@@ -5,11 +5,7 @@ import type { FormEvent } from "react";
 import { TopBar } from "#/components/TopBar";
 import { formatDuration } from "#/lib/browse";
 import { useNow } from "#/lib/use-now";
-import {
-  forgetApiKey,
-  saveApiKey,
-  useFollowSession,
-} from "#/lib/follow-session";
+import { saveApiKey, useFollowSession } from "#/lib/follow-session";
 import type { Tick } from "#/lib/audiobookshelf-socket";
 import type { FollowState } from "#/lib/follow-session";
 import { fetchFollowConfig } from "#/server/follow";
@@ -57,15 +53,6 @@ function FollowConnection({ url }: { url: string }) {
   return (
     <div className="space-y-4">
       <FollowStatusView session={session} />
-      {session.hasKey && (
-        <button
-          type="button"
-          onClick={forgetApiKey}
-          className="text-xs text-quiet underline transition-colors hover:text-content"
-        >
-          Forget key
-        </button>
-      )}
     </div>
   );
 }

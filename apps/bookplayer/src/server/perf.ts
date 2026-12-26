@@ -1,5 +1,5 @@
 /**
- * Server function: the performance meter's timed run (gauge toggle, ▶ button)
+ * Server function: the performance meter's timed run (its ▶ button)
  * reports its one-line summary here, and the server prints it to its own
  * terminal. Measurements are taken on other devices (hardy, the iPad); this
  * puts the numbers where they can be read without copying across machines.

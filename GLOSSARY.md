@@ -148,7 +148,13 @@ _Avoid_: delay, latency, lag
 ## Bookplayer UI
 
 **Top bar**: The strip across the top of every page: the logo as the link home,
-where you are, then actions on the right.
+where you are, then actions on the right, the settings icon last.
+
+**Settings panel**: The one place for settings: a narrow column that opens
+beside the settings icon, on every page. Its groups are App (rescan, lab,
+performance meter, forget the audiobookshelf key) and Ebook (theme, font, trail
+persistence).\
+_Avoid_: settings page, preferences, menu
 
 **Status bar**: The device's strip above the app, with the clock and battery
 (iPad, Pixel). Not part of the app: the app can only color it.\

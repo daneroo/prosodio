@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { BookOpenText, RefreshCw, Search, X } from "lucide-react";
+import { BookOpenText, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { TopBar } from "#/components/TopBar";
@@ -9,7 +9,7 @@ import {
   formatDuration,
   searchRows,
 } from "#/lib/browse";
-import { fetchLibrary, triggerRescan } from "#/server/library";
+import { fetchLibrary } from "#/server/library";
 import type { SortKey } from "#/lib/browse";
 import type { BookRow } from "#/server/library";
 
@@ -47,13 +47,11 @@ function loadFilters(): Filters {
 
 function Home() {
   const data = Route.useLoaderData();
-  const router = useRouter();
 
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortKey>("title");
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [page, setPage] = useState(0);
-  const [rescanning, setRescanning] = useState(false);
   // Client-only bits (localStorage) load after hydration.
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
@@ -84,50 +82,16 @@ function Home() {
     (safePage + 1) * BOOKS_PER_PAGE,
   );
 
-  const rescan = async () => {
-    setRescanning(true);
-    try {
-      await triggerRescan();
-      await router.invalidate();
-    } finally {
-      setRescanning(false);
-    }
-  };
-
   return (
     <div className="min-h-screen bg-page text-content">
       <TopBar
         actions={
-          <>
-            {import.meta.env.DEV && (
-              <a
-                href="/lab"
-                className="text-xs text-quiet underline hover:text-content"
-              >
-                lab
-              </a>
-            )}
-            <button
-              type="button"
-              onClick={() => void rescan()}
-              disabled={rescanning || data.scanning}
-              className="flex items-center gap-1.5 rounded border border-border px-2 py-1 text-xs text-quiet transition-colors hover:text-content disabled:text-faint"
-              aria-label="Rescan library"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${rescanning ? "animate-spin" : ""}`}
-              />
-              <span className="hidden sm:inline">
-                {rescanning ? "Scanning…" : "Rescan"}
-              </span>
-            </button>
-            <Link
-              to="/player/follow"
-              className="text-xs text-quiet underline transition-colors hover:text-content"
-            >
-              Follow audiobookshelf
-            </Link>
-          </>
+          <Link
+            to="/player/follow"
+            className="text-xs text-quiet underline transition-colors hover:text-content"
+          >
+            Follow audiobookshelf
+          </Link>
         }
       />
 

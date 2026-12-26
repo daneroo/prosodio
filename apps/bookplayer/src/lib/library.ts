@@ -24,7 +24,6 @@ export interface Library {
   getBook: (id: string) => BookRecord | undefined;
   /** Re-scan now; returns false when a scan is already running. */
   refresh: () => boolean;
-  isScanning: () => boolean;
 }
 
 export function createLibrary(
@@ -135,7 +134,6 @@ export function createLibrary(
       scanNow();
       return true;
     },
-    isScanning: () => scanning,
   };
 }
 

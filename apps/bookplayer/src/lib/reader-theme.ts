@@ -3,11 +3,21 @@
  * (`readEbookColors`), and the two names it is stored and expressed under, in one place
  * because three parties must agree on them exactly and none of them can import
  * the others' internals: the pre-hydration script in `routes/__root.tsx`, the
- * CSS in `styles.css`, and `EpubReader`'s `setTheme`.
+ * CSS in `styles.css`, and `setReaderTheme` in `reader-settings.ts`.
  *
  * Changing either value means changing `styles.css` in the same commit — the
  * selector there is a string literal the type system cannot check.
  */
+
+/** `default` is the book's own CSS with nothing injected (Book in the settings
+ *  panel); `light` and `dark` override its colors and font. */
+export type ThemeName = "default" | "light" | "dark";
+
+export const THEME_NAMES: ReadonlyArray<ThemeName> = [
+  "default",
+  "light",
+  "dark",
+];
 
 /** localStorage key holding `"default" | "light" | "dark"`. Global, not
  *  per-book: a reading preference belongs to the reader, not the book. */

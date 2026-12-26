@@ -11,17 +11,13 @@ import type { FormEvent, ReactNode } from "react";
 
 import { epubLocatorAt } from "@prosodio/align/browser";
 
-import {
-  EMPTY_SEARCH,
-  FONT_NAMES,
-  NO_PAGE_TURNS,
-  THEME_NAMES,
-} from "#/components/EpubReader";
-import { PerfMeter } from "#/components/PerfMeter";
+import { EMPTY_SEARCH, NO_PAGE_TURNS } from "#/components/EpubReader";
 import { ReaderToolbar } from "#/components/ReaderToolbar";
 import { SearchPanel } from "#/components/SearchPanel";
 import { TopBar } from "#/components/TopBar";
 import { TranscriptPanel } from "#/components/TranscriptPanel";
+import { AppSettings } from "#/components/settings/AppSettings";
+import { EbookSettings } from "#/components/settings/EbookSettings";
 import {
   ebookNavigationEnabled,
   playerModeFor,
@@ -38,10 +34,6 @@ import type {
   TranscriptView,
 } from "#/lib/player-rules";
 import { tokenInfoAt } from "#/lib/token-info";
-import {
-  DEFAULT_TRAIL_PERSISTENCE_MS,
-  stepTrailPersistence,
-} from "#/lib/trail-persistence";
 import { firstMatchedToken } from "#/lib/transcript-rows";
 import { seekTargetForBookPoint, usePlayerSync } from "#/lib/player-sync";
 import type { ActiveTokenInfo } from "#/lib/player-sync";
@@ -53,12 +45,10 @@ import type {
 import { useWakeLock } from "#/lib/wake-lock";
 import type { BookRow } from "#/server/library";
 import type {
-  FontName,
   LocateResult,
   PageTurns,
   ReaderController,
   SearchState,
-  ThemeName,
   WordActivatePoint,
 } from "#/components/EpubReader";
 
@@ -110,43 +100,6 @@ export function PlayerView({
     useState<EbookChapterSnapshot>(NO_CHAPTER_SNAPSHOT);
   const [pageTurns, setPageTurns] = useState<PageTurns>(NO_PAGE_TURNS);
   const [searchState, setSearchState] = useState<SearchState>(EMPTY_SEARCH);
-  // Reading theme/font (plan T2): fed by EpubReader's onThemeChange/
-  // onFontChange (fired once on init with the localStorage-derived value,
-  // and again on every setTheme/setFont), same shape as chapters/controller
-  // above. "default"/"iowan" are placeholder initial values only — the real
-  // first-paint-correct value comes from the init callback, same reasoning
-  // as EpubReader's own lazy initializers (design §4, §6 decision 3).
-  const [theme, setTheme] = useState<ThemeName>("default");
-  const [font, setFont] = useState<FontName>("iowan");
-  // Same shape for the trail persistence: the real value arrives from
-  // EpubReader's init callback.
-  const [trailPersistenceMs, setTrailPersistenceMs] = useState(
-    DEFAULT_TRAIL_PERSISTENCE_MS,
-  );
-  // Performance meter: off on every load, so it never runs by accident.
-  const [perfOn, setPerfOn] = useState(false);
-  const cycleTheme = useCallback(() => {
-    // `?? "default"` is defensive only (noUncheckedIndexedAccess): `theme`
-    // always came from THEME_NAMES itself, so the modulo index is always in
-    // range.
-    const next =
-      THEME_NAMES[(THEME_NAMES.indexOf(theme) + 1) % THEME_NAMES.length] ??
-      "default";
-    controller?.setTheme(next);
-  }, [controller, theme]);
-  const cycleFont = useCallback(() => {
-    const next =
-      FONT_NAMES[(FONT_NAMES.indexOf(font) + 1) % FONT_NAMES.length] ?? "iowan";
-    controller?.setFont(next);
-  }, [controller, font]);
-  const changeTrailPersistence = useCallback(
-    (direction: 1 | -1) => {
-      controller?.setTrailPersistence(
-        stepTrailPersistence(trailPersistenceMs, direction),
-      );
-    },
-    [controller, trailPersistenceMs],
-  );
   const [panelOpen, setPanelOpen] = useState(false);
   const [queryInput, setQueryInput] = useState("");
   const [readerError, setReaderError] = useState<string | null>(null);
@@ -699,18 +652,14 @@ export function PlayerView({
             )}
           </>
         }
-        secondLine={perfOn && <PerfMeter />}
+        settings={
+          <>
+            <AppSettings />
+            <EbookSettings inspectBookId={canAlign ? book.id : undefined} />
+          </>
+        }
         actions={
           <>
-            {canAlign && import.meta.env.DEV && (
-              <a
-                href={`/lab/locate/${book.id}`}
-                className="p-1 text-xs text-quiet transition-colors hover:text-content"
-                title="Locate-coverage sweep (lab)"
-              >
-                lab
-              </a>
-            )}
             {canAlign && showsLinkToggle(mode) && (
               <button
                 type="button"
@@ -799,14 +748,6 @@ export function PlayerView({
                 onPageTurn={turnPage}
                 onChapterPick={pickChapter}
                 onChapterStep={stepChapter}
-                theme={theme}
-                onCycleTheme={cycleTheme}
-                font={font}
-                onCycleFont={cycleFont}
-                trailPersistenceMs={trailPersistenceMs}
-                onStepTrailPersistence={changeTrailPersistence}
-                perfOn={perfOn}
-                onTogglePerf={() => setPerfOn((on) => !on)}
               />
               <div className="relative min-h-0 flex-1">
                 {readerError ? (
@@ -844,9 +785,6 @@ export function PlayerView({
                         onFrameKeyDown={onFrameKeyDown}
                         onFramePointerDown={onFramePointerDown}
                         onSwipe={turnPage}
-                        onThemeChange={setTheme}
-                        onFontChange={setFont}
-                        onTrailPersistenceChange={setTrailPersistenceMs}
                       />
                     </Suspense>
                     <SearchPanel

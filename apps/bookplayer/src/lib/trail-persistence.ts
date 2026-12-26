@@ -1,7 +1,7 @@
 /**
  * Trail persistence: how long a word highlight takes to fade away once its
  * word is no longer active, in milliseconds; 0 means no word trail. A reader
- * preference for all books, set with a stepper in the reader toolbar.
+ * preference for all books, set with a stepper in the settings panel.
  */
 
 export const DEFAULT_TRAIL_PERSISTENCE_MS = 1000;

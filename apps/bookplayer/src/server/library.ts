@@ -113,7 +113,6 @@ export const fetchLibrary = createServerFn({ method: "GET" }).handler(() => {
     scannedAt: index.scannedAt,
     scanDurationMs: index.scanDurationMs,
     findingCount: index.findings.length,
-    scanning: lib.isScanning(),
   };
 });
 
