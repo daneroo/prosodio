@@ -58,6 +58,21 @@ _Avoid_: coverage (unqualified), narration %
 measured from the ebook side: how much of what is written is heard.\
 _Avoid_: coverage (unqualified), book %
 
+**Matching step**: One stage of the alignment, with its own phrase length and
+gap limit. Steps run in order; each only adds spans inside the gaps the earlier
+ones left.\
+_Avoid_: pass, phase, stage
+
+**Chance rate**: How often a matching step pairs unrelated text: its matches
+against deliberately wrong ebook text, per 100 matches against the right text.
+It shows where a step becomes risky; it is not the share of wrong matches.\
+_Avoid_: error rate, luck
+
+**Judged sample**: Randomly drawn matches of one matching step, each judged on
+whether the narrator was reading that ebook word at that moment. The only
+evidence of how many matches are wrong.\
+_Avoid_: accuracy test
+
 ## Transcription
 
 Terms of the transcribe app. Inside its TUI they may appear without the

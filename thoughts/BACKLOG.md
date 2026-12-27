@@ -38,15 +38,6 @@ into a spec. Once its spec is published, delete the line. Rules:
 
 ## alignment quality
 
-- [ ] alignment-evaluation — aggregate quality scores for alignment, to compare
-      matcher implementations and word- vs phrase-timed VTTs. Today's metrics
-      (`vttCoverage`, `anchorDensity`, `anomalies`, …; baseline in
-      `thoughts/design/matching-quality-design.md`) measure coverage, not
-      correctness; manual `reviewSamples` reading doesn't scale to ~700 books.
-      Precision seeds needing no ground truth: diagonal consistency of spans,
-      time-monotonicity outliers, WPM anomalies, cross-edition agreement.
-      Becomes an issue (or a `/wayfinder` map) when alignment algorithm work
-      starts.
 - [ ] locate-sweep-epubjs-console-noise — epub.js emits internal `substitute`
       TypeErrors during the sweep's renderless `section.load`; cosmetic, results
       unaffected, low priority.
