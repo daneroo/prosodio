@@ -1,20 +1,20 @@
 /**
  * /lab/alignment/$bookId — standalone alignment artifact inspector (plan
  * thoughts/plans/lab-routes-refined.md, S4b; decisions D1/D9/D10). Full-page,
- * read-only: renders straight off one cached artifact's `match.metrics`,
- * `match.steps` and `match.gaps` (packages/align/src/metrics.ts, artifact.ts) — no audio, no
- * player chrome, no locate affordance. This is the "detail-view candidate"
+ * read-only: the server computes the alignment on every visit, and the page
+ * renders its `match.metrics`, `match.steps` and `match.gaps`
+ * (packages/align/src/metrics.ts, artifact.ts) — no audio, no player chrome,
+ * no locate affordance. This is the "detail-view candidate"
  * D1 called out for Alignment specifically.
  *
  * Dev-gate, param handling, and the fetch idiom (useEffect + AbortController,
  * "unavailable" as a real render state rather than an error) are copied
- * exactly from lab.locate.$bookId.tsx, including reuse of fetchArtifact
- * (#/lib/alignment-client) — same contract the player uses.
+ * exactly from lab.locate.$bookId.tsx.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
-import { fetchArtifact } from "#/lib/alignment-client";
+import { fetchComputedArtifact } from "#/lib/alignment-client";
 import { fetchBook } from "#/server/library";
 import { LabTable } from "#/components/lab/LabTable";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
@@ -59,7 +59,7 @@ function AlignmentDetailPage() {
     const controller = new AbortController();
     setState({ status: "loading" });
 
-    fetchArtifact(bookId, controller.signal)
+    fetchComputedArtifact(bookId, controller.signal)
       .then(async (result) => {
         if (isCancelled()) return;
         if (result.status === "unavailable") {

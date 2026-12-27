@@ -3,9 +3,9 @@
  * thoughts/plans/bookplayer-align-refine-model.md, T4.1). Two jobs, kept
  * separate:
  *
- *  - fetchArtifact: the one honest fetch contract for GET
- *    /api/alignment/:bookId (Codex #2) — ready/unavailable is a real state
- *    the viewer must render, not an error; everything else throws.
+ *  - fetchArtifact (player, Locate) and fetchComputedArtifact (alignment
+ *    pages): one honest fetch contract (Codex #2) — ready/unavailable is a
+ *    real state the viewer must render, not an error; everything else throws.
  *  - prepareAlignment: a single derive pass that COMPOSES the Phase 1
  *    helpers from @prosodio/align/browser (deriveTokenTimes,
  *    deriveTokenEndTimes, deriveEpubSeq, deriveCueAggregates). The derive
@@ -32,17 +32,34 @@ import type { AlignmentArtifact } from "@prosodio/align/browser";
 export type AlignmentLoadResult =
   { status: "ready"; artifact: AlignmentArtifact } | { status: "unavailable" };
 
+/** One book's alignment, which the server may still remember. */
+export function fetchArtifact(
+  bookId: string,
+  signal?: AbortSignal,
+): Promise<AlignmentLoadResult> {
+  return fetchFrom(`/api/alignment/${bookId}`, bookId, signal);
+}
+
+/** One book's alignment, computed for this request. */
+export function fetchComputedArtifact(
+  bookId: string,
+  signal?: AbortSignal,
+): Promise<AlignmentLoadResult> {
+  return fetchFrom(`/api/lab/alignment/${bookId}`, bookId, signal);
+}
+
 /**
- * Fetches the artifact for one book. 404 means the book has no alignment
+ * 404 means the book has no alignment
  * (missing vtt or epub) — a normal, renderable state, not an error. Any
  * other non-OK response or network failure throws so the viewer's error
  * state catches it.
  */
-export async function fetchArtifact(
+async function fetchFrom(
+  url: string,
   bookId: string,
   signal?: AbortSignal,
 ): Promise<AlignmentLoadResult> {
-  const res = await fetch(`/api/alignment/${bookId}`, { signal });
+  const res = await fetch(url, { signal });
   if (res.status === 404) {
     return { status: "unavailable" };
   }

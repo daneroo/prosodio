@@ -33,6 +33,8 @@ export interface BookplayerConfig {
   evidenceDir: string;
   /** Bounded background ffprobe workers (plan: documented default 4). */
   ffprobeConcurrency: number;
+  /** How many alignments the player's endpoint remembers; 0 turns it off. */
+  rememberedAlignments: number;
   /** null when follow mode is not configured. The key stays server-side. */
   audiobookshelf: AudiobookshelfConfig | null;
 }
@@ -58,6 +60,7 @@ export function resolveConfig(
     cacheFile: join(dataDir, "cache", "index.json"),
     evidenceDir: join(dataDir, "evidence"),
     ffprobeConcurrency: 4,
+    rememberedAlignments: 5,
     audiobookshelf: resolveAudiobookshelf(env),
   };
 }

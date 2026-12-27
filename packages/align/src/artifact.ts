@@ -1,7 +1,7 @@
-// The versioned columnar alignment artifact — the single wire/cache format
-// consumed by the CLI report projection, the bookplayer server cache, and the
-// browser client. Every TS type is inferred from its Zod schema (never
-// hand-written in parallel); strictObject rejects undeclared fields.
+// The versioned columnar alignment artifact — the single format consumed
+// by the CLI report projection, the bookplayer server, and the browser client.
+// Every TS type is inferred from its Zod schema (never hand-written in
+// parallel); strictObject rejects undeclared fields.
 // Determinism: no run-instant, hostname, or wall-clock value may appear here
 // — the VTT provenance block is source data read from the input file, so
 // identical inputs still serialize byte-identically.
@@ -130,9 +130,9 @@ export const alignmentArtifactSchema = z
     features: z.array(z.string()),
     // Public, browser-served block (Codex review #1): no filesystem paths.
     // `root` is the root NAME (e.g. "fixtures" | "private"), not a directory.
-    // Absolute paths (vttPath/epubPath/m4bPath) live only in the server cache
-    // sidecar and the local CLI report projection (apps/align/lib/report.ts's
-    // ReportSource); they never reach this artifact.
+    // Absolute paths (vttPath/epubPath/m4bPath) live only in the local CLI
+    // report projection (apps/align/lib/report.ts's ReportSource); they never
+    // reach this artifact.
     source: z.strictObject({
       root: z.string(),
       base: z.string(),

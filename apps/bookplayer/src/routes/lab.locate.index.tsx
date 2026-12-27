@@ -231,10 +231,8 @@ function SweepCorpusPage() {
     const runSource = sourceRef.current;
     updateRow(id, (row) => ({ ...row, live: { status: "fetching-artifact" } }));
 
-    // The artifact fetch can take minutes on a cold cache (the server
-    // computes alignment on first request, then disk-caches it) — this
-    // "fetching-artifact" status is the honest signal for that wait, not a
-    // stall.
+    // The server computes the alignment unless it still remembers it, so this
+    // status can show for a second or two on a long book.
     let artifactResult;
     try {
       artifactResult = await fetchArtifact(id, controllerRef.current?.signal);

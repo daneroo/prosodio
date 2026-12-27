@@ -27,12 +27,12 @@ Bookplayer then correctly rebuilds its alignment from those old cues.
 - Read the EPUB table of contents (NCX or EPUB 3 navigation document). Resolve
   each chapter target to its spine item and, if present, its fragment. Exclude
   ebook-only entries such as the copyright page.
-- Use Bookplayer's `/api/alignment/<bookId>` artifact, also cached under
-  `data/bookplayer/cache/`. At each boundary, find the last reliably aligned
-  EPUB token in the previous chapter and the first reliably aligned prose token
-  in the next chapter. Within a match span, the corresponding VTT token index is
-  `vttStart + (epubTokenIndex - epubStart)`. Use `deriveTokenEndTimes` for the
-  previous token and `deriveTokenTimes` for the next one. Both helpers are in
+- Use Bookplayer's `/api/alignment/<bookId>` artifact. At each boundary, find
+  the last reliably aligned EPUB token in the previous chapter and the first
+  reliably aligned prose token in the next chapter. Within a match span, the
+  corresponding VTT token index is `vttStart + (epubTokenIndex - epubStart)`.
+  Use `deriveTokenEndTimes` for the previous token and `deriveTokenTimes` for
+  the next one. Both helpers are in
   [the alignment package](../../packages/align/src/artifact-derive.ts).
 - Use the end of the previous chapter's matched narration as a lower bound and
   the start of the next chapter's matched prose as an upper bound. The heading

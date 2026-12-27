@@ -214,9 +214,7 @@ function LoadedCueList({
     <Message pulse={state.status === "loading"}>
       {message}
       {alignmentStatus === "loading" && (
-        <span className="mt-1 block text-faint">
-          Computing alignment… (first run can take a while)
-        </span>
+        <span className="mt-1 block text-faint">Loading alignment…</span>
       )}
     </Message>
   );

@@ -1,7 +1,7 @@
 /**
- * Shared handler behind the four /api/<kind>/$bookId routes: validate the
+ * Shared handler behind the four /api/<kind>/$bookId file routes: validate the
  * id, resolve the book and asset inside the active root, and serve with the
- * right semantics.
+ * right semantics. The alignment endpoints share the book lookup.
  */
 import { getConfig } from "#/lib/config";
 import { getLibrary } from "#/lib/library";
@@ -12,6 +12,8 @@ import {
   serveAudio,
   serveFile,
 } from "#/lib/media";
+import type { BookRecord } from "@prosodio/corpus";
+import type { BookplayerConfig } from "#/lib/config";
 import type { AssetKind } from "#/lib/media";
 
 export function serveAsset(
@@ -32,6 +34,19 @@ export function resolveAsset(
   kind: AssetKind,
   bookId: string,
 ): string | Response {
+  const resolved = resolveBook(bookId);
+  if (resolved instanceof Response) return resolved;
+  const absPath = assetPath(resolved.config, resolved.book, kind);
+  if (!absPath) {
+    return jsonError(404, "ASSET_UNAVAILABLE", `This book has no ${kind}.`);
+  }
+  return absPath;
+}
+
+/** Look up a validated id in the active root's library. */
+export function resolveBook(
+  bookId: string,
+): { config: BookplayerConfig; book: BookRecord } | Response {
   if (!BOOK_ID_RE.test(bookId)) {
     return jsonError(400, "INVALID_BOOK_ID", "Book ids are 12 hex chars.");
   }
@@ -42,9 +57,5 @@ export function resolveAsset(
   if (!book) {
     return jsonError(404, "BOOK_NOT_FOUND", "No book with this id.");
   }
-  const absPath = assetPath(config, book, kind);
-  if (!absPath) {
-    return jsonError(404, "ASSET_UNAVAILABLE", `This book has no ${kind}.`);
-  }
-  return absPath;
+  return { config, book };
 }

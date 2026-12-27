@@ -37,9 +37,8 @@ and
 - `bun run scripts/burn-in --help` — private-corpus browser and RSS probe
 - Quality gates are root-level: `bun run ci` from the repo root
 - Volatile state: `data/bookplayer/{cache,evidence}` (gitignored); `cache/`
-  holds the metadata index (`index.json`) and per-book alignment artifacts
-  (`<bookId>.alignment.{json,json.gz,key.json}`) keyed by schema version +
-  source mtimes — delete a file to force recompute
+  holds the metadata index (`index.json`) and the locate sweep reports. No
+  alignment is written to disk.
 
 ## Setup
 
@@ -61,18 +60,13 @@ and
   basename-matched `.vtt` (from the transcriptions dir) are capabilities.
 - Progress (audio position, EPUB CFI, filters) lives in `localStorage`.
 - `GET /api/alignment/:bookId` (`server/handlers/alignment.ts`) serves the
-  versioned `AlignmentArtifact` (`@prosodio/align`) as pure bytes: `ETag`
-  (`W/"a<schemaVersion>-<vttMtimeMs>-<epubMtimeMs>"`), `If-None-Match` -> 304,
-  gzip variant when `Accept-Encoding` allows, `Cache-Control: no-cache`. First
-  call for a book computes and caches the artifact — can take minutes on large
-  private books, same UX as before. The client derives everything else
+  versioned `AlignmentArtifact` (`@prosodio/align`) to the player and Locate:
+  `If-None-Match` -> 304, gzipped when `Accept-Encoding` allows,
+  `Cache-Control: no-cache`. `GET /api/lab/alignment/:bookId` serves the lab's
+  alignment pages. What is remembered and what is computed:
+  [caching.md](../../docs/caching.md). The client derives everything else
   (`@prosodio/align/browser`: token times, epubSeq, cue aggregates, locator
   lookup) — no server-side join.
-- Alignment cache:
-  `data/bookplayer/cache/<bookId>.alignment.{json,json.gz,key.json}`.
-  `.key.json` is the staleness sidecar (`schemaVersion`, `vttMtimeMs`,
-  `epubMtimeMs` only — no filesystem paths; the artifact is a browser-served
-  asset).
 - EPUB locate (`EpubReader.tsx`) validates whole-section parity
   (`checkSectionParity`, `@prosodio/align/browser`) once per section href before
   trusting any token locate in it; a parity failure warns once per section (not

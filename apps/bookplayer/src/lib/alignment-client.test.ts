@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { fetchArtifact, prepareAlignment } from "./alignment-client.ts";
+import {
+  fetchArtifact,
+  fetchComputedArtifact,
+  prepareAlignment,
+} from "./alignment-client.ts";
 import type { PreparedAlignment } from "./alignment-client.ts";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
 
@@ -209,10 +213,12 @@ describe("fetchArtifact", () => {
     await expect(fetchArtifact("abc123def456")).rejects.toThrow();
   });
 
-  test("the request URL contains the book id", async () => {
+  test("the player's request and the lab's always-computed one differ", async () => {
     stubFetch(() => new Response(null, { status: 404 }));
     await fetchArtifact("abc123def456");
-    expect(capturedUrl).toContain("abc123def456");
+    expect(capturedUrl).toBe("/api/alignment/abc123def456");
+    await fetchComputedArtifact("abc123def456");
+    expect(capturedUrl).toBe("/api/lab/alignment/abc123def456");
   });
 
   test("the abort signal is forwarded to fetch", async () => {

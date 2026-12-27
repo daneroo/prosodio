@@ -259,6 +259,7 @@ three
         cacheFile: join(base, "data", "cache", "index.json"),
         evidenceDir: join(base, "data", "evidence"),
         ffprobeConcurrency: 2,
+        rememberedAlignments: 0,
         audiobookshelf: null,
       };
       const [book] = scanRoot(config.activeRoot).books;

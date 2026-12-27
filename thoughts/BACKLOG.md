@@ -71,10 +71,10 @@ vtt/alignment.
 - [ ] book-metadata-identity — possibly use canonical metadata as the bookId
       (suffixed with a short sha digest, 5-7 hex). Gate CLEARED 2026-07-19:
       `metadata-canonical-from-tags` closed, tag reliability proven (952/952
-      source=tags). Big blast radius (alignment artifact cache keys,
-      locate-sweep reports, localStorage progress, URLs) and a digest-input
-      decision (basename = rename-fragile; file content = rename-stable but
-      reads every m4b). Needs its own design + migration story before code.
+      source=tags). Big blast radius (locate-sweep reports, localStorage
+      progress, URLs) and a digest-input decision (basename = rename-fragile;
+      file content = rename-stable but reads every m4b). Needs its own design +
+      migration story before code.
 - [ ] corpora-omnibus-mapping — some EPUBs are omnibus editions mapping to MANY
       audiobooks (Neal Stephenson, Baroque Cycle: the "Quicksilver" audiobook
       dir contains an epub covering volumes 01-02-03; other series omnibuses
