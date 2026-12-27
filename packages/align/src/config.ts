@@ -9,8 +9,14 @@ import type { MatchingStep } from "./contracts.ts";
  * apps/bookplayer/src/lib/config.ts), roots in packages/config.
  */
 export const config = {
-  // The shipped matching steps, in the order they run.
-  steps: [{ phraseLength: 6 }, { phraseLength: 4 }] as readonly MatchingStep[],
+  // The shipped matching steps, in the order they run. The shorter the phrase,
+  // the likelier it matches by chance, so short ones only run in small gaps.
+  steps: [
+    { phraseLength: 6 },
+    { phraseLength: 4 },
+    { phraseLength: 3, gapLimit: 60 },
+    { phraseLength: 2, gapLimit: 10 },
+  ] as readonly MatchingStep[],
   // Strict Unicode-aware normalization (design: NFKC, lowercase,
   // [^\p{L}\p{N}]+ boundaries). The id names the policy in result provenance.
   normalizationPolicy: "strict-nfkc-v1",

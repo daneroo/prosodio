@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { alignBook } from "./align-book.ts";
+import { alignBook, alignTexts, readTexts } from "./align-book.ts";
 import { config } from "./config.ts";
-import type { MatchingStep } from "./contracts.ts";
+import type { MatchingStep, WordRanges } from "./contracts.ts";
 import { aliceEpubBytes, fixturePaths } from "./fixture-paths.ts";
 
 // End to end on the committed public triplet (VTT + EPUB; no m4b needed).
@@ -83,28 +83,33 @@ describe("alignBook on Alice with the shipped steps", async () => {
     expect(await alignBook(vttText, epubBytes)).toEqual(result);
   });
 
-  test("dropping the last step leaves every other span as it was", async () => {
-    const earlier = await alignBook(vttText, epubBytes, {
-      steps: config.steps.slice(0, -1),
-    });
-    expect(earlier.spans).toEqual(
-      result.spans.filter((s) => s.step < config.steps.length),
-    );
-    // Each added span lies inside one of the gaps that were left.
-    for (const span of result.spans) {
-      if (span.step < config.steps.length) continue;
+  test("each step keeps the earlier spans and adds only in gaps within its limit", async () => {
+    const texts = await readTexts(vttText, epubBytes);
+    for (const [index, { gapLimit = Infinity }] of config.steps.entries()) {
+      const earlier = alignTexts(texts, config.steps.slice(0, index));
+      expect(result.spans.filter((s) => s.step <= index)).toEqual(
+        earlier.spans,
+      );
+      const searched = earlier.gaps.filter(
+        (g) =>
+          Math.max(g.vttEnd - g.vttStart, g.epubEnd - g.epubStart) <= gapLimit,
+      );
+      const added = result.spans.filter((s) => s.step === index + 1);
       expect(
-        earlier.gaps.some(
-          (g) =>
-            span.vttStart >= g.vttStart &&
-            span.vttEnd <= g.vttEnd &&
-            span.epubStart >= g.epubStart &&
-            span.epubEnd <= g.epubEnd,
-        ),
-      ).toBe(true);
+        added.filter((span) => !searched.some((gap) => inside(span, gap))),
+      ).toEqual([]);
     }
   });
 });
+
+function inside(span: WordRanges, gap: WordRanges): boolean {
+  return (
+    span.vttStart >= gap.vttStart &&
+    span.vttEnd <= gap.vttEnd &&
+    span.epubStart >= gap.epubStart &&
+    span.epubEnd <= gap.epubEnd
+  );
+}
 
 describe("alignBook with the caller's steps", () => {
   test("records those steps, not the shipped ones", async () => {

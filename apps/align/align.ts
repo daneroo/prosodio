@@ -76,7 +76,7 @@ async function main(): Promise<void> {
     .example('$0 --list -s "culture banks"', "show matching books")
     .example("$0 -r private", "align every book and keep the results")
     .example('$0 -s "culture banks"', "align a few books, keep nothing")
-    .example("$0 --compare shipped 6,4,3:60", "what a third step would change")
+    .example("$0 --compare 6,4 6,4,3:60", "what a third step adds to two")
     .strict()
     .help()
     .parse();

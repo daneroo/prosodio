@@ -5,7 +5,8 @@ transcript's word positions and times to EPUB text positions. An ordered list of
 matching steps (`steps` in
 [`packages/align/src/config.ts`](../../packages/align/src/config.ts)): each one
 matches phrases that occur once on both sides, the first in the whole book, the
-others inside the gaps left, without touching an earlier match. Design:
+others inside the gaps left, without touching an earlier match. Steps with short
+phrases only run in small gaps. Design:
 [`thoughts/design/epoch4-alignment-design.md`](../../thoughts/design/epoch4-alignment-design.md).
 
 This app is the CLI (`@prosodio/align-cli`): listing books, aligning them, and
@@ -32,6 +33,7 @@ bun run align -r private              # one root (fixtures | private | all)
 bun run align -s "culture banks"      # some books (AND, case-insensitive)
 bun run align --list                  # books, and why others can't be aligned
 bun run align --compare shipped 6     # two lists of steps, before and after
+bun run align --compare 6,4 shipped   # a list of your own against the shipped
 bun run align --compare 6,4 6,4,3:60  # a third step: 3 words, gaps up to 60
 bun run align --exclude-nonlinear     # linear="no" comparison baseline
 ```
