@@ -31,8 +31,8 @@ audiobook, in `data/bookplayer/cache/index.json`.
 
 - Fingerprint: each audiobook's path, date and size. A scan reads metadata again
   only where it changed.
-- Version: `BookCache.version` (`library.ts`), raised when the shape or meaning
-  of the metadata changes.
+- Version: `BOOK_CACHE_VERSION` (`types.ts`), raised when an index saved before
+  a change must not be served again.
 - One file, rewritten whole, so it doesn't grow with use.
 
 ## No cache on disk: alignments

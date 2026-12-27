@@ -57,7 +57,8 @@ and
   dispatches media-element requests (`Sec-Fetch-Dest` image/audio) to routes in
   its own routing table.
 - Canonical record: one `.m4b` + `cover.jpg|png` per directory; `.epub` and a
-  basename-matched `.vtt` (from the transcriptions dir) are capabilities.
+  basename-matched `.vtt` (from the transcriptions dir) are capabilities. Of
+  several EPUBs, the one named like the audiobook wins, else the first by name.
 - Progress (audio position, EPUB CFI, filters) lives in `localStorage`.
 - `GET /api/alignment/:bookId` (`server/handlers/alignment.ts`) serves the
   versioned `AlignmentArtifact` (`@prosodio/align`) to the player and Locate:

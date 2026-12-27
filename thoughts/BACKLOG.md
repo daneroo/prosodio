@@ -84,10 +84,10 @@ vtt/alignment.
       assumption). Relates: `align-soft-basename-match`, #6
       (`known-mismatch-naming`), and the matching-quality content-qualification
       direction.
-- [ ] align-soft-basename-match — case-insensitive VTT<->epub pairing fallback
-      (books missed on filename case only). Corpus DIRECTORIES cannot be renamed
-      (audiobookshelf history); `.epub` rename or a soft fallback in
-      `apps/align/lib/discovery.ts` (exact-first, refuse on ambiguity).
+- [ ] align-soft-basename-match — find a book's transcript when the two names
+      differ only in case (exact-first, refuse on ambiguity). The library scan
+      pairs them, in `packages/corpus/scan.ts`. Corpus DIRECTORIES cannot be
+      renamed (audiobookshelf history).
 - [ ] storyteller-package-doc-failures — 17 books fail Storyteller "could not
       read the package document"; not EPUB 2, both epub.ts paths open them.
 - [ ] epubts-node-jsdom-always — consider dropping the LinkeDOM-first hybrid for

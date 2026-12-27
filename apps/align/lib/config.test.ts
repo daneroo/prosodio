@@ -9,7 +9,7 @@ test("repo-root anchoring resolves the committed fixtures", () => {
   // aliceM4b is gitignored/refetched — never assert its presence.
 });
 
-test("both discovery roots are configured", () => {
+test("both roots are configured", () => {
   const names = config.roots.map((r) => r.name);
   expect(names).toEqual(["fixtures", "private"]);
   for (const root of config.roots) {

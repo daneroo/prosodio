@@ -19,13 +19,20 @@ export interface LibraryIndex {
   scanDurationMs: number;
 }
 
+/**
+ * Raised whenever a saved index must not be served again: it is then rebuilt
+ * by a full scan, which reads every audiobook's metadata again.
+ *
+ * - v2: typed findings, graded match quality
+ * - v3: title and author from tags, not the basename
+ * - v4: series, narrator and source, the metadata-basename-fallback finding
+ * - v5: findings carry severity
+ * - v6: of several EPUBs, the one named like the audiobook (#116)
+ */
+export const BOOK_CACHE_VERSION = 6;
+
 export interface BookCache {
-  /** v4 = series/narrator/source on BookMetadata plus the
-   *  metadata-basename-fallback finding (metadata-canonical-from-tags S2).
-   *  v5 = findings carry severity (validate-bootstrap S1); an unchanged
-   *  fingerprint would otherwise keep a stale (severity-less) finding via
-   *  carryOverMetadata, so the version bump forces one private re-probe. */
-  version: 5;
+  version: typeof BOOK_CACHE_VERSION;
   rootName: RootName;
   scannedAt: string;
   books: Array<BookRecord>;

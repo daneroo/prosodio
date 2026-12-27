@@ -2,8 +2,7 @@
  * Bookplayer's own data dirs and tuning, composed on top of the shared
  * named-root model in @prosodio/config (packages/config/roots.ts — root-set
  * shape, fixtures/private construction, selection + directory validation all
- * live there now; extracted here, BACKLOG promote-app-config lifts
- * transcribe/align/epub-validate onto the same package next).
+ * live there).
  *
  * Exactly one root is active per server run, selected by BOOKPLAYER_ROOT
  * (default "fixtures"); the private root's dirs can be overridden with

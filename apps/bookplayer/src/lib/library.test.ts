@@ -15,6 +15,7 @@ import { toRow } from "../server/library.ts";
 import { createLibrary } from "./library.ts";
 import type { ProbeFn, ProbeResult } from "@prosodio/corpus";
 import type { BookplayerConfig } from "./config.ts";
+import { BOOK_CACHE_VERSION } from "./types.ts";
 import type { BookCache } from "./types.ts";
 
 const tempDirs: Array<string> = [];
@@ -112,7 +113,7 @@ describe("library lifecycle", () => {
     await settle();
 
     const cache = readFileSync(config.cacheFile, "utf8");
-    expect((JSON.parse(cache) as BookCache).version).toBe(5);
+    expect((JSON.parse(cache) as BookCache).version).toBe(BOOK_CACHE_VERSION);
     expect(cache).toContain('"durationSec":60');
     expect(cache).not.toMatch(/chapter|startSec/i);
 
@@ -224,7 +225,7 @@ describe("library lifecycle", () => {
     const cache = JSON.parse(
       readFileSync(config.cacheFile, "utf8"),
     ) as BookCache;
-    expect(cache.version).toBe(5);
+    expect(cache.version).toBe(BOOK_CACHE_VERSION);
     expect(cache.findings.length).toBe(firstIndex.findings.length);
     expect(cache.findings[0]?.code).toBe("multi-m4b");
 
@@ -407,5 +408,31 @@ describe("library lifecycle", () => {
     // bump invalidates the cache wholesale, same as the v1/v3 cases above.
     expect(index.books).toHaveLength(1);
     expect(index.scanDurationMs).toBeGreaterThanOrEqual(0);
+  });
+
+  test("a v5 index with the old EPUB choice is rebuilt, and the book keeps its id", () => {
+    const config = makeConfig();
+    addBook(config, "one", "Book One");
+    const dir = join(config.activeRoot.corporaDir, "one");
+    writeFileSync(join(dir, "A Collection.epub"), "");
+    writeFileSync(join(dir, "Book One.epub"), "");
+
+    // Today's index, put back to what v5 saved: the first EPUB by name.
+    const book = createLibrary(config, stubProbe({}, [])).getIndex().books[0];
+    const cache = JSON.parse(
+      readFileSync(config.cacheFile, "utf8"),
+    ) as BookCache;
+    writeFileSync(
+      config.cacheFile,
+      JSON.stringify({
+        ...cache,
+        version: 5,
+        books: [{ ...book, epubRelPath: join("one", "A Collection.epub") }],
+      }),
+    );
+
+    const served = createLibrary(config, stubProbe({}, [])).getIndex().books[0];
+    expect(served?.epubRelPath).toBe(join("one", "Book One.epub"));
+    expect(served?.id).toBe(book?.id);
   });
 });

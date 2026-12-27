@@ -2,6 +2,7 @@
  * Library scanner: recursively walk a root's corpora dir and group each
  * directory's files into canonical book records (exactly one .m4b plus
  * cover.jpg|cover.png; .epub and a basename-matched .vtt are capabilities).
+ * Which files belong to a book is decided here, for every app.
  * Orphan assets never become books. The walk is hidden-safe (dot entries
  * skipped), records a finding and continues on unreadable directories, and
  * does not follow directory symlinks. Every visible file not recognized by
@@ -25,6 +26,9 @@ import type {
 export interface ScanResult {
   books: Array<BookRecord>;
   findings: Array<ScanFinding>;
+  /** Names of the transcripts no audiobook is named like. One whose audiobook
+   *  was left out of the library isn't here: a finding says why. */
+  transcriptsWithoutAudiobook: Array<string>;
 }
 
 /** Exact vtt names and a normalized->actual lookup, built once per scan
@@ -39,10 +43,14 @@ export function scanRoot(root: CorpusRoot): ScanResult {
   const books: Array<BookRecord> = [];
   const findings: Array<ScanFinding> = [];
   const vttIndex = buildVttIndex(root.transcriptionsDir);
-  walkDirectory(root, "", books, findings, vttIndex);
+  const audiobookNames = new Set<string>();
+  walkDirectory(root, "", books, findings, vttIndex, audiobookNames);
   dropDuplicateIds(books, findings);
   books.sort((a, b) => a.basename.localeCompare(b.basename));
-  return { books, findings };
+  const transcriptsWithoutAudiobook = [...vttIndex.exact]
+    .filter((name) => !audiobookNames.has(name))
+    .sort((a, b) => a.localeCompare(b));
+  return { books, findings, transcriptsWithoutAudiobook };
 }
 
 /** transcriptionsDir is optional on CorpusRoot (bare-path staging has none):
@@ -150,6 +158,7 @@ function walkDirectory(
   books: Array<BookRecord>,
   findings: Array<ScanFinding>,
   vttIndex: VttIndex,
+  audiobookNames: Set<string>,
 ): void {
   const absDir = join(root.corporaDir, relDir);
   let entries;
@@ -199,6 +208,10 @@ function walkDirectory(
     }
   }
 
+  for (const name of m4bNames) {
+    audiobookNames.add(basename(name, extname(name)));
+  }
+
   const record = groupDirectory(
     root,
     relDir,
@@ -209,7 +222,14 @@ function walkDirectory(
   if (record) books.push(record);
 
   for (const subdir of subdirs.sort()) {
-    walkDirectory(root, join(relDir, subdir), books, findings, vttIndex);
+    walkDirectory(
+      root,
+      join(relDir, subdir),
+      books,
+      findings,
+      vttIndex,
+      audiobookNames,
+    );
   }
 }
 
@@ -259,9 +279,8 @@ function groupDirectory(
   // finding is emitted here — match quality replaces the old prose warning.
   let epubRelPath: string | null = null;
   let epubMatch: MatchClass = "absent";
-  if (epubNames.length > 0) {
-    const epubName = [...epubNames].sort()[0];
-    if (!epubName) return null;
+  const epubName = chooseEpub(m4bBasename, epubNames);
+  if (epubName !== undefined) {
     epubRelPath = join(relDir, epubName);
     const epubBasename = basename(epubName, extname(epubName));
     epubMatch = classifyMatch(m4bBasename, epubBasename);
@@ -313,6 +332,22 @@ function groupDirectory(
     },
     fingerprint,
   };
+}
+
+/** The EPUB named like the audiobook, exactly or but for case; without one,
+ *  the first by name. */
+export function chooseEpub(
+  m4bBasename: string,
+  epubNames: Array<string>,
+): string | undefined {
+  const sorted = [...epubNames].sort();
+  const nameOf = (epubName: string) => basename(epubName, extname(epubName));
+  const lower = m4bBasename.toLowerCase();
+  return (
+    sorted.find((name) => nameOf(name) === m4bBasename) ??
+    sorted.find((name) => nameOf(name).toLowerCase() === lower) ??
+    sorted[0]
+  );
 }
 
 function fingerprintFile(corporaDir: string, relPath: string): Fingerprint {

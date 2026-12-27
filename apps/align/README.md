@@ -8,8 +8,8 @@ matches phrases that occur once on both sides, the first in the whole book, the
 others inside the gaps left, without touching an earlier match. Design:
 [`thoughts/design/epoch4-alignment-design.md`](../../thoughts/design/epoch4-alignment-design.md).
 
-This app is the CLI (`@prosodio/align-cli`): discovery, report writing, and the
-manual-review workflow. The engine lives in
+This app is the CLI (`@prosodio/align-cli`): listing books, report writing, and
+the manual-review workflow. The engine lives in
 [`packages/align`](../../packages/align) (`@prosodio/align`), shared with
 `apps/bookplayer` (extraction decision record:
 [`thoughts/plans/archive/bookplayer-align.md`](../../thoughts/plans/archive/bookplayer-align.md);
@@ -23,10 +23,10 @@ the app-dir rename is deferred debt, BACKLOG `align-cli-rename`).
 ## Operations
 
 ```bash
-bun run align                      # align every matched book in every root
-bun run align -- --list            # discovery only: triplets + exclusions
+bun run align                      # align every book in every root
+bun run align -- --list            # list only: books, and why others can't be
 bun run align -- -r fixtures       # one root (fixtures | private | all)
-bun run align -- -s "culture banks"   # filter matches (AND, case-insensitive)
+bun run align -- -s "culture banks"   # filter books (AND, case-insensitive)
 bun run align -- --exclude-nonlinear  # linear="no" comparison baseline
 ```
 
@@ -62,17 +62,17 @@ No `false-anchor` is allowed among the spans of step 1.
 
 ## Setup
 
-`bun install` from the repo root. The private corpus root
-(`/Volumes/Space/Reading/audiobooks`) and all paths live in
-[`lib/config.ts`](lib/config.ts); missing roots are skipped with a warning.
-Algorithm parameters live with the engine
+`bun install` from the repo root. The roots come from
+[`packages/config`](../../packages/config), as in the bookplayer; other paths
+live in [`lib/config.ts`](lib/config.ts). Missing roots are skipped with a
+warning. Algorithm parameters live with the engine
 ([`packages/align/src/config.ts`](../../packages/align/src/config.ts)).
 
 ## Context
 
-- Inputs: `@prosodio/vtt` transcripts (`data/transcribe/output` or
-  `fixtures/transcriptions`) paired to corpus books by basename (reference:
-  `scripts/match-vtt.sh`); the EPUB is the m4b's same-basename sibling.
+- Inputs: the books of the library scan
+  ([`packages/corpus`](../../packages/corpus)) that have both a transcript and
+  an EPUB, the same books and files as in the player and the lab.
 - EPUB text: epub-ts archive + jsdom (always; no LinkeDOM hybrid), spine order,
   `head`/`script`/`style` excluded, block-boundary separators.
 - The committed Alice triplet is the public end-to-end fixture — deliberately

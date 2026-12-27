@@ -5,8 +5,8 @@ import type { MatchingStep } from "./contracts.ts";
  * config when apps/align/lib became packages/align (plan
  * thoughts/plans/bookplayer-align.md, D1/D2). Values are fixed baselines to
  * evaluate, not eternal constants; every result echoes them so runs are
- * reproducible. Paths and discovery roots live with consumers
- * (apps/align/lib/config.ts, apps/bookplayer/src/lib/config.ts).
+ * reproducible. Paths live with consumers (apps/align/lib/config.ts,
+ * apps/bookplayer/src/lib/config.ts), roots in packages/config.
  */
 export const config = {
   // The shipped matching steps, in the order they run.

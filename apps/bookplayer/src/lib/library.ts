@@ -17,6 +17,7 @@ import {
 } from "@prosodio/corpus";
 import type { BookRecord, ProbeFn, ScanFinding } from "@prosodio/corpus";
 import type { BookplayerConfig } from "./config.ts";
+import { BOOK_CACHE_VERSION } from "./types.ts";
 import type { BookCache, LibraryIndex } from "./types.ts";
 
 export interface Library {
@@ -151,14 +152,9 @@ function restoreCache(config: BookplayerConfig): LibraryIndex | null {
     return null;
   }
   if (
-    // Older caches predate schema/semantic changes (v2: typed findings +
-    // graded match quality; v3: title/author sourced from tags, not the
-    // basename; v4: series/narrator/source fields plus the
-    // metadata-basename-fallback finding; v5: findings carry severity). The
-    // version bump is the intended invalidation — an unchanged fingerprint
-    // would otherwise keep stale metadata via carryOverMetadata, so a full
-    // rescan/re-probe is required, not a field-by-field migration.
-    cache.version !== 5 ||
+    // An older version is dropped whole, not migrated field by field: with an
+    // unchanged fingerprint, carryOverMetadata would keep its stale metadata.
+    cache.version !== BOOK_CACHE_VERSION ||
     cache.rootName !== config.activeRoot.name ||
     !Array.isArray(cache.books)
   ) {
@@ -179,7 +175,7 @@ function persistCache(cacheFile: string, index: LibraryIndex): void {
   try {
     mkdirSync(dirname(cacheFile), { recursive: true });
     const cache: BookCache = {
-      version: 5,
+      version: BOOK_CACHE_VERSION,
       rootName: index.rootName,
       scannedAt: index.scannedAt,
       books: index.books,

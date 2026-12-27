@@ -1,17 +1,17 @@
-// Entry point for sparse VTT–EPUB alignment (epoch 4): discover matched
-// (vtt, epub, m4b) triplets per configured root, run the matching steps,
-// and write private reports (see docs/privacy.md).
+// Entry point for sparse VTT–EPUB alignment (epoch 4): list each configured
+// root's books that can be aligned, run the matching steps, and write private
+// reports (see docs/privacy.md).
 import process from "node:process";
 import yargs from "yargs";
 import { alignBook, type AlignOptions, type StepRecord } from "@prosodio/align";
-import { config } from "./lib/config.ts";
 import {
   filterBySearch,
-  scanRoot,
+  listBooks,
+  type AlignableBook,
   type Exclusion,
-  type RootScan,
-  type Triplet,
-} from "./lib/discovery.ts";
+  type RootBooks,
+} from "./lib/books.ts";
+import { config } from "./lib/config.ts";
 import {
   buildBookReport,
   cleanReports,
@@ -44,7 +44,7 @@ async function main(): Promise<void> {
       alias: "s",
       type: "string",
       describe:
-        'Filter matched books (every word must match, case-insensitive), e.g. -s "culture banks"',
+        'Filter the books (every word must match, case-insensitive), e.g. -s "culture banks"',
     })
     .option("root", {
       alias: "r",
@@ -56,7 +56,8 @@ async function main(): Promise<void> {
     .option("list", {
       type: "boolean",
       default: false,
-      describe: "List matched triplets and exclusions without aligning",
+      describe:
+        "List the books and those that can't be aligned, without aligning",
     })
     .option("exclude-nonlinear", {
       type: "boolean",
@@ -64,9 +65,9 @@ async function main(): Promise<void> {
       describe:
         'Exclude linear="no" spine items (baseline comparison; default includes them)',
     })
-    .example('$0 --list -s "culture banks"', "show matching triplets")
-    .example("$0 -r fixtures", "align the committed fixture triplet")
-    .example("$0", "align every matched book in every root")
+    .example('$0 --list -s "culture banks"', "show matching books")
+    .example("$0 -r fixtures", "align the committed fixtures")
+    .example("$0", "align every book in every root")
     .strict()
     .help()
     .parse();
@@ -74,21 +75,21 @@ async function main(): Promise<void> {
   const roots = config.roots.filter(
     (r) => argv.root === "all" || r.name === argv.root,
   );
-  const scans = roots.map((root) => scanRoot(root));
+  const lists = roots.map((root) => listBooks(root));
   const search = argv.search ?? "";
 
-  for (const scan of scans) {
-    printScan(scan, search);
+  for (const list of lists) {
+    printList(list, search);
   }
   if (argv.list) return;
 
-  await runAlignments(scans, search, argv.root === "all", {
+  await runAlignments(lists, search, argv.root === "all", {
     includeNonLinearSpineItems: !argv.excludeNonlinear,
   });
 }
 
 async function runAlignments(
-  scans: RootScan[],
+  lists: RootBooks[],
   search: string,
   allRoots: boolean,
   options: AlignOptions,
@@ -102,8 +103,8 @@ async function runAlignments(
 
   const summary: RunSummary = {
     books: [],
-    exclusions: scans.flatMap((scan) =>
-      scan.exclusions.map((e) => ({
+    exclusions: lists.flatMap((list) =>
+      list.exclusions.map((e) => ({
         root: e.root,
         kind: e.kind,
         base: e.base,
@@ -113,9 +114,9 @@ async function runAlignments(
   };
 
   console.log("");
-  for (const scan of scans) {
-    for (const triplet of filterBySearch(scan.matched, search)) {
-      const result = await alignTriplet(triplet, options);
+  for (const list of lists) {
+    for (const book of filterBySearch(list.alignable, search)) {
+      const result = await alignOne(book, options);
       summary.books.push(result);
     }
   }
@@ -124,24 +125,24 @@ async function runAlignments(
   console.log(`Books aligned: ${summary.books.length}`);
 }
 
-async function alignTriplet(
-  triplet: Triplet,
+async function alignOne(
+  book: AlignableBook,
   options: AlignOptions,
 ): Promise<ReturnType<typeof summarizeBook>> {
-  const vttText = await Bun.file(triplet.vtt).text();
-  const epubBytes = await Bun.file(triplet.epub).arrayBuffer();
+  const vttText = await Bun.file(book.vtt).text();
+  const epubBytes = await Bun.file(book.epub).arrayBuffer();
   const alignment = await alignBook(vttText, epubBytes, options);
   const report = buildBookReport(alignment, {
-    root: triplet.root,
-    base: triplet.base,
-    vttPath: triplet.vtt,
-    epubPath: triplet.epub,
-    m4bPath: triplet.m4b,
+    root: book.root,
+    base: book.base,
+    vttPath: book.vtt,
+    epubPath: book.epub,
+    m4bPath: book.m4b,
   });
   const path = writeBookReport(config.reportsDir, report);
   const m = report.metrics;
   console.log(
-    `  ${triplet.base}: spans=${report.spans.length} ` +
+    `  ${book.base}: spans=${report.spans.length} ` +
       `vtt=${(m.vttCoverage * 100).toFixed(1)}% epub=${(m.epubCoverage * 100).toFixed(1)}% ` +
       `anomalies=${m.anomalies.length} -> ${path}`,
   );
@@ -159,28 +160,28 @@ function printStep(record: StepRecord): void {
   );
 }
 
-function printScan(scan: RootScan, search: string): void {
-  const { root } = scan;
+function printList(list: RootBooks, search: string): void {
+  const { root } = list;
   console.log(`\n=== ${root.name} ===`);
   console.log(`  corpora:        ${root.corporaDir}`);
   console.log(`  transcriptions: ${root.transcriptionsDir}`);
-  if (!scan.available) {
+  if (!list.available) {
     console.log("  ! root not found (skipping)");
     return;
   }
-  const matched = filterBySearch(scan.matched, search);
-  const filtered = scan.matched.length - matched.length;
+  const books = filterBySearch(list.alignable, search);
+  const filtered = list.alignable.length - books.length;
   console.log("");
-  for (const triplet of matched) {
-    console.log(`  + ${triplet.base}`);
+  for (const book of books) {
+    console.log(`  + ${book.base}`);
   }
-  for (const exclusion of scan.exclusions) {
+  for (const exclusion of list.exclusions) {
     printExclusion(exclusion);
   }
   console.log("\n  -- summary --");
-  console.log(`  matched:  ${matched.length}`);
+  console.log(`  books:    ${books.length}`);
   const counts = new Map<Exclusion["kind"], number>();
-  for (const e of scan.exclusions) {
+  for (const e of list.exclusions) {
     counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
   }
   for (const [kind, count] of counts) {
@@ -190,23 +191,17 @@ function printScan(scan: RootScan, search: string): void {
 }
 
 function printExclusion(exclusion: Exclusion): void {
+  console.log(`  x ${exclusion.base}`);
+  console.log(`    ${reasonOf(exclusion)}`);
+}
+
+function reasonOf(exclusion: Exclusion): string {
   switch (exclusion.kind) {
     case "no-m4b":
-      console.log(`  x ${exclusion.base}`);
-      console.log("    m4b:  (not found in corpora)");
-      break;
-    case "duplicate-m4b":
-      console.log(`  x ${exclusion.base}`);
-      console.log("    m4b:  ambiguous — multiple candidates:");
-      for (const m4b of exclusion.m4bs) console.log(`      ${m4b}`);
-      break;
+      return "transcript without an audiobook of that name";
     case "no-epub":
-      console.log(`  ~ ${exclusion.base}`);
-      console.log(`    m4b:  ${exclusion.m4b}`);
-      console.log("    epub: (not found — basename mismatch or missing)");
-      for (const epub of exclusion.siblingEpubs) {
-        console.log(`      has: ${epub}`);
-      }
-      break;
+      return `no EPUB beside ${exclusion.m4b}`;
+    default:
+      return exclusion.detail;
   }
 }
