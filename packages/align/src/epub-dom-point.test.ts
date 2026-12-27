@@ -152,16 +152,13 @@ describe("epubSeqAtDomPoint", () => {
 describe("vttSeqForEpubSeq", () => {
   function spanFixture(overrides: Partial<MatchSpan>): MatchSpan {
     return {
-      passId: "p1",
+      step: 1,
       vttStart: 0,
       vttEnd: 1,
       epubStart: 0,
       epubEnd: 1,
       evidence: {
-        kind: "exact-unique-ngram",
-        ngramSize: 3,
-        uniquenessScope: "global",
-        anchors: 1,
+        phrases: 1,
         extendedLeft: 0,
         extendedRight: 0,
       },

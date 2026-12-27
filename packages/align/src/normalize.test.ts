@@ -3,7 +3,7 @@ import { normalizeText } from "./normalize.ts";
 
 const norms = (raw: string) => normalizeText(raw).tokens.map((t) => t.norm);
 
-describe("strict Pass 1 normalization", () => {
+describe("strict normalization", () => {
   test("lowercases and treats punctuation as boundaries", () => {
     expect(norms('"And what is the use of a book?" thought Alice')).toEqual([
       "and",

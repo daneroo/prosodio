@@ -1,8 +1,8 @@
 /**
  * /lab/alignment/$bookId — standalone alignment artifact inspector (plan
  * thoughts/plans/lab-routes-refined.md, S4b; decisions D1/D9/D10). Full-page,
- * read-only: renders straight off one cached artifact's `match.metrics` /
- * `match.gaps` (packages/align/src/metrics.ts, artifact.ts) — no audio, no
+ * read-only: renders straight off one cached artifact's `match.metrics`,
+ * `match.steps` and `match.gaps` (packages/align/src/metrics.ts, artifact.ts) — no audio, no
  * player chrome, no locate affordance. This is the "detail-view candidate"
  * D1 called out for Alignment specifically.
  *
@@ -35,7 +35,7 @@ function DevAlignmentDetailRoute() {
 }
 
 type Metrics = AlignmentArtifact["match"]["metrics"];
-type PassRow = Metrics["passes"][number];
+type StepRow = AlignmentArtifact["match"]["steps"][number];
 type SpineRow = Metrics["spines"][number];
 type GapEntry = AlignmentArtifact["match"]["gaps"][number];
 
@@ -123,17 +123,17 @@ function AlignmentDetailPage() {
 }
 
 function ArtifactReport({ artifact }: { artifact: AlignmentArtifact }) {
-  const { metrics, gaps } = artifact.match;
+  const { metrics, gaps, steps } = artifact.match;
   return (
     <>
       <MetricsLine metrics={metrics} />
 
       <section className="mb-6">
-        <h2 className="mb-2 text-sm font-medium text-quiet">Passes</h2>
+        <h2 className="mb-2 text-sm font-medium text-quiet">Matching steps</h2>
         <LabTable
-          rows={metrics.passes}
-          rowKey={(row) => row.passId}
-          columns={PASS_COLUMNS}
+          rows={steps}
+          rowKey={(row) => String(row.step)}
+          columns={STEP_COLUMNS}
           minWidthClassName="min-w-[480px]"
         />
       </section>
@@ -162,7 +162,7 @@ function playerPercent(ratio: number): string {
 
 /** One decimal — matches the list page's `percent()`
  *  (lab.alignment.index.tsx), used here for the finer-grained per-row
- *  survival/match ratios. */
+ *  VTT coverage and match ratios. */
 function percent1(ratio: number): string {
   return `${(ratio * 100).toFixed(1)}%`;
 }
@@ -179,29 +179,39 @@ function MetricsLine({ metrics }: { metrics: Metrics }) {
   );
 }
 
-const PASS_COLUMNS: Array<LabColumn<PassRow>> = [
-  { header: "pass", className: "text-quiet", cell: (row) => row.passId },
+const STEP_COLUMNS: Array<LabColumn<StepRow>> = [
   {
-    header: "candidates",
+    header: "step",
     className: "tabular-nums text-quiet",
-    cell: (row) => row.candidates,
+    cell: (row) => row.step,
   },
   {
-    header: "selected",
+    header: "phrase",
     className: "tabular-nums text-quiet",
-    cell: (row) => row.selected,
+    cell: (row) => `${row.phraseLength} words`,
+  },
+  { header: "runs in", className: "tabular-nums text-quiet", cell: stepRunsIn },
+  {
+    header: "spans",
+    className: "tabular-nums text-quiet",
+    cell: (row) => row.spans,
   },
   {
-    header: "survival",
+    header: "words gained",
     className: "tabular-nums text-quiet",
-    cell: (row) => percent1(row.survivalRate),
+    cell: (row) => row.wordsGained,
   },
   {
-    header: "accepted spans",
+    header: "VTT coverage after",
     className: "tabular-nums text-quiet",
-    cell: (row) => row.acceptedSpans,
+    cell: (row) => percent1(row.vttCoverage),
   },
 ];
+
+function stepRunsIn({ step, gapLimit }: StepRow): string {
+  if (gapLimit !== undefined) return `gaps to ${gapLimit}`;
+  return step === 1 ? "whole book" : "every gap";
+}
 
 const SPINE_COLUMNS: Array<LabColumn<SpineRow>> = [
   {

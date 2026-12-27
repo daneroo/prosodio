@@ -152,7 +152,7 @@ vtt/alignment.
       Remaining: write data-contracts.md (per-artifact axes — deterministic?
       stored or cached? transported? schema-versioned? — and the version policy:
       single client, a version bump is a cache-invalidation tool, not a compat
-      promise) and alignment.md (matcher pass contracts, extraction parse-mode
+      promise) and alignment.md (matching step contracts, extraction parse-mode
       policy, L1/L2/L3 validation ladder) by harvesting `thoughts/design/`;
       prune the harvested designs after. The harvest now also covers
       `design/matching-quality-design.md` (Daniel, P3.2 2026-07-12: revisit the

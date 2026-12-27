@@ -18,7 +18,7 @@ import type { AlignmentArtifact } from "@prosodio/align/browser";
  */
 function syntheticArtifact(): AlignmentArtifact {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     features: [],
     source: {
       root: "fixtures",
@@ -28,8 +28,6 @@ function syntheticArtifact(): AlignmentArtifact {
     },
     config: {
       normalizationPolicy: "strict-nfkc-v1",
-      pass1NgramSize: 6,
-      proofNgramSize: 4,
       extraction: {
         includeNonLinearSpineItems: true,
         excludedElements: ["head", "script", "style"],
@@ -40,16 +38,13 @@ function syntheticArtifact(): AlignmentArtifact {
     match: {
       spans: [
         {
-          passId: "p1",
+          step: 1,
           vttStart: 0,
           vttEnd: 4,
           epubStart: 50,
           epubEnd: 54,
           evidence: {
-            kind: "exact-unique-ngram",
-            ngramSize: 3,
-            uniquenessScope: "global",
-            anchors: 1,
+            phrases: 1,
             extendedLeft: 0,
             extendedRight: 0,
           },
@@ -59,8 +54,8 @@ function syntheticArtifact(): AlignmentArtifact {
         { vttStart: 0, vttEnd: 0, epubStart: 0, epubEnd: 50 },
         { vttStart: 4, vttEnd: 4, epubStart: 54, epubEnd: 60 },
       ],
+      steps: [],
       metrics: {
-        passes: [],
         vttTokens: 6,
         epubTokens: 60,
         vttMatchedTokens: 4,

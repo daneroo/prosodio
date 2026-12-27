@@ -27,10 +27,11 @@ import {
   metricsSchema,
   resolveAddresses,
   spanEvidenceSchema,
+  stepRecordSchema,
   type BookAlignment,
 } from "@prosodio/align";
 
-export const BOOK_REPORT_SCHEMA_VERSION = 1;
+export const BOOK_REPORT_SCHEMA_VERSION = 2;
 
 const epubTextAddressSchema = z.strictObject({
   spineIndex: z.number().int().nonnegative(),
@@ -40,7 +41,7 @@ const epubTextAddressSchema = z.strictObject({
 });
 
 const spanSchema = z.strictObject({
-  passId: z.string(),
+  step: z.number().int().positive(),
   vttStart: z.number().int().nonnegative(),
   vttEnd: z.number().int().nonnegative(),
   epubStart: z.number().int().nonnegative(),
@@ -59,7 +60,7 @@ const spanSchema = z.strictObject({
 // review procedure and its reason codes live in the app README.
 const reviewSampleSchema = z.strictObject({
   stratum: z.enum(["edge-first", "edge-last", "interior", "anomaly-adjacent"]),
-  passId: z.string(),
+  step: z.number().int().positive(),
   vttStart: z.number().int().nonnegative(),
   vttStartSec: z.number(),
   vttText: z.string(),
@@ -81,8 +82,6 @@ export const bookReportSchema = z.strictObject({
   }),
   config: z.strictObject({
     normalizationPolicy: z.string(),
-    pass1NgramSize: z.number().int().positive(),
-    proofNgramSize: z.number().int().positive(),
     extraction: z.strictObject({
       includeNonLinearSpineItems: z.boolean(),
       excludedElements: z.array(z.string()),
@@ -92,6 +91,7 @@ export const bookReportSchema = z.strictObject({
   }),
   spans: z.array(spanSchema),
   gaps: z.array(gapSchema),
+  steps: z.array(stepRecordSchema),
   metrics: metricsSchema,
   reviewSamples: z.array(reviewSampleSchema),
   warnings: z.array(z.string()),
@@ -124,8 +124,6 @@ export function buildBookReport(
     },
     config: {
       normalizationPolicy: alignConfig.normalizationPolicy,
-      pass1NgramSize: alignConfig.passes.pass1NgramSize,
-      proofNgramSize: alignConfig.passes.proofNgramSize,
       extraction: {
         includeNonLinearSpineItems:
           alignment.epub.config.includeNonLinearSpineItems,
@@ -135,7 +133,7 @@ export function buildBookReport(
       },
     },
     spans: alignment.spans.map((span) => ({
-      passId: span.passId,
+      step: span.step,
       vttStart: span.vttStart,
       vttEnd: span.vttEnd,
       epubStart: span.epubStart,
@@ -146,6 +144,7 @@ export function buildBookReport(
       evidence: span.evidence,
     })),
     gaps: alignment.gaps.map((gap) => ({ ...gap })),
+    steps: alignment.steps.map((record) => ({ ...record })),
     metrics: alignment.metrics,
     reviewSamples: sampleForReview(alignment),
     warnings: alignment.warnings,
@@ -216,7 +215,7 @@ function toReviewSample(
           .join(" ");
   return {
     stratum,
-    passId: span.passId,
+    step: span.step,
     vttStart: span.vttStart,
     vttStartSec: alignment.vtt.words[span.vttStart]!.timeSec,
     vttText,

@@ -1,5 +1,5 @@
 /**
- * Strict Pass 1 normalization (design: NFKC, lowercase, [^\p{L}\p{N}]+ as
+ * Strict normalization (design: NFKC, lowercase, [^\p{L}\p{N}]+ as
  * boundaries) producing the tokens AND the normalized-to-raw offset map in one
  * pass, so normalization can never drift from addressing.
  *
@@ -7,8 +7,8 @@
  * following combining marks — and normalizes each unit independently. That
  * keeps raw offsets exact at unit granularity, including combining-sequence
  * composition (e + U+0301 -> é). Punctuation, apostrophes, and hyphens are
- * boundaries; digits are preserved. Alternative apostrophe/hyphen/diacritic/
- * spoken-number rules belong to named later passes, not this policy.
+ * boundaries; digits are preserved. There are no apostrophe, hyphen, diacritic
+ * or spoken-number rules.
  */
 
 const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;

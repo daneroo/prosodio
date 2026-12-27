@@ -15,6 +15,7 @@ export {
   gapSchema,
   metricsSchema,
   spanEvidenceSchema,
+  stepRecordSchema,
 } from "./src/artifact.ts";
 export type { AlignmentArtifact, ArtifactSource } from "./src/artifact.ts";
 export {
@@ -36,8 +37,10 @@ export { config as alignConfig } from "./src/config.ts";
 export type {
   EpubTextAddress,
   MatchedSpan,
+  MatchingStep,
   ResidualGap,
   SpanEvidence,
+  StepRecord,
 } from "./src/contracts.ts";
 export { rangeFromDomPath } from "./src/epub-dom-path.ts";
 export type { DomTokenLocator, SegPath } from "./src/epub-dom-path.ts";
@@ -55,6 +58,5 @@ export {
   resolveAddresses,
 } from "./src/epub-extract.ts";
 export type { EpubExtraction, ParseMode } from "./src/epub-extract.ts";
-export { computeGaps } from "./src/reconcile.ts";
 export { buildVttSequence } from "./src/vtt-sequence.ts";
 export type { VttSequence, VttWord } from "./src/vtt-sequence.ts";

@@ -57,18 +57,15 @@ describe("buildBookReport", async () => {
     expect(JSON.stringify(again)).toBe(JSON.stringify(report));
   });
 
-  test("spans carry addresses, time ranges, and pass evidence", () => {
+  test("spans carry addresses, time ranges, and the step that found them", () => {
     for (const span of report.spans) {
       expect(span.addresses.length).toBeGreaterThanOrEqual(1);
       expect(span.vttEndSec).toBeGreaterThanOrEqual(span.vttStartSec);
     }
-    const passIds = new Set(report.spans.map((s) => s.passId));
-    expect(
-      passIds.has(`pass1-exact-k${alignConfig.passes.pass1NgramSize}`),
-    ).toBe(true);
-    expect(
-      passIds.has(`proof-exact-k${alignConfig.passes.proofNgramSize}`),
-    ).toBe(true);
+    expect(report.steps).toEqual(alignment.steps);
+    expect(new Set(report.spans.map((s) => s.step))).toEqual(
+      new Set(report.steps.map((record) => record.step)),
+    );
   });
 
   test("review samples cover edges and interior with reviewable text", () => {

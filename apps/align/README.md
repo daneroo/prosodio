@@ -1,10 +1,11 @@
 # Align
 
 Sparse VTT–EPUB alignment: high-confidence anchors connecting a Whisper
-transcript's word positions and times to EPUB text positions. Two exact passes
-(global `k=6` n-grams + LIS, then gap-scoped `k=4`) through one reconciliation
-gate; later passes add matches inside residual gaps without touching stronger
-anchors. Design:
+transcript's word positions and times to EPUB text positions. An ordered list of
+matching steps (`steps` in
+[`packages/align/src/config.ts`](../../packages/align/src/config.ts)): each one
+matches phrases that occur once on both sides, the first in the whole book, the
+others inside the gaps left, without touching an earlier match. Design:
 [`thoughts/design/epoch4-alignment-design.md`](../../thoughts/design/epoch4-alignment-design.md).
 
 This app is the CLI (`@prosodio/align-cli`): discovery, report writing, and the
@@ -36,7 +37,9 @@ Reports land in `reports/` — gitignored, PRIVATE (derived from the private
 corpus; see root `docs/privacy.md`), with a nested LOCAL-ONLY git repo for
 regression history. An unfiltered all-roots run regenerates the whole tree
 (preserving `.git`); filtered runs upsert. Per book:
-`reports/<root>/<base>.alignment.json`; per run: `reports/summary.json`.
+`reports/<root>/<base>.alignment.json`, with a record per matching step (its
+spans, the words it gained, the VTT coverage after it); per run:
+`reports/summary.json`.
 
 ## Manual anchor review
 
@@ -55,7 +58,7 @@ book text, and the narration timestamp. Procedure:
    `metrics.anomalies`) get a reason each: front-matter, images, edition gap, or
    algorithm failure.
 
-No `false-anchor` is allowed in the Pass 1 high-confidence tier.
+No `false-anchor` is allowed among the spans of step 1.
 
 ## Setup
 

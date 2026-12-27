@@ -81,11 +81,11 @@ describe("buildAlignmentArtifact", async () => {
     });
   });
 
-  test("match block carries spans (no addresses/vttStartSec/vttEndSec), gaps, and metrics unchanged", () => {
+  test("match block carries spans (no addresses/vttStartSec/vttEndSec), gaps, steps, and metrics unchanged", () => {
     expect(artifact.match.spans.length).toBe(alignment.spans.length);
     for (const [i, span] of artifact.match.spans.entries()) {
       const source = alignment.spans[i]!;
-      expect(span.passId).toBe(source.passId);
+      expect(span.step).toBe(source.step);
       expect(span.vttStart).toBe(source.vttStart);
       expect(span.vttEnd).toBe(source.vttEnd);
       expect(span.epubStart).toBe(source.epubStart);
@@ -96,6 +96,7 @@ describe("buildAlignmentArtifact", async () => {
       expect(span).not.toHaveProperty("vttEndSec");
     }
     expect(artifact.match.gaps).toEqual(alignment.gaps);
+    expect(artifact.match.steps).toEqual(alignment.steps);
     expect(artifact.match.metrics).toEqual(alignment.metrics);
   });
 
@@ -154,16 +155,13 @@ describe("alignmentArtifactSchema invariant violations", () => {
 
   function span(overrides: Partial<Span>): Span {
     return {
-      passId: "p1",
+      step: 1,
       vttStart: 0,
       vttEnd: 1,
       epubStart: 0,
       epubEnd: 1,
       evidence: {
-        kind: "exact-unique-ngram",
-        ngramSize: 3,
-        uniquenessScope: "global",
-        anchors: 1,
+        phrases: 1,
         extendedLeft: 0,
         extendedRight: 0,
       },
@@ -182,8 +180,6 @@ describe("alignmentArtifactSchema invariant violations", () => {
     },
     config: {
       normalizationPolicy: "strict-nfkc-v1",
-      pass1NgramSize: 6,
-      proofNgramSize: 4,
       extraction: {
         includeNonLinearSpineItems: true,
         excludedElements: ["head", "script", "style"],
@@ -200,8 +196,16 @@ describe("alignmentArtifactSchema invariant violations", () => {
         span({ vttStart: 1, vttEnd: 2, epubStart: 1, epubEnd: 2 }),
       ],
       gaps: [{ vttStart: 2, vttEnd: 3, epubStart: 2, epubEnd: 2 }],
+      steps: [
+        {
+          step: 1,
+          phraseLength: 1,
+          spans: 2,
+          wordsGained: 2,
+          vttCoverage: 0.67,
+        },
+      ],
       metrics: {
-        passes: [],
         vttTokens: 3,
         epubTokens: 2,
         vttMatchedTokens: 2,
@@ -224,7 +228,7 @@ describe("alignmentArtifactSchema invariant violations", () => {
   function validArtifact(): AlignmentArtifact {
     return {
       ...baseSource,
-      schemaVersion: ALIGNMENT_ARTIFACT_SCHEMA_VERSION as 3,
+      schemaVersion: ALIGNMENT_ARTIFACT_SCHEMA_VERSION as 4,
       vtt: {
         cues: { startSec: [0, 1], endSec: [1, 2], text: ["one two", "three"] },
         tokens: {
@@ -257,9 +261,9 @@ describe("alignmentArtifactSchema invariant violations", () => {
     expect(() => alignmentArtifactSchema.parse(validArtifact())).not.toThrow();
   });
 
-  test("schemaVersion 3 round-trips through JSON", () => {
+  test("schemaVersion 4 round-trips through JSON", () => {
     const artifact = validArtifact();
-    expect(artifact.schemaVersion).toBe(3);
+    expect(artifact.schemaVersion).toBe(4);
     const reparsed = alignmentArtifactSchema.parse(
       JSON.parse(JSON.stringify(artifact)),
     );

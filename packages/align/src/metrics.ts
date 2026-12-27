@@ -19,15 +19,6 @@ export interface MetricsThresholds {
   anomalyGapMinTokens: number;
 }
 
-export interface PassStats {
-  passId: string;
-  candidates: number;
-  selected: number;
-  /** selected / candidates; 1 when there were no candidates. */
-  survivalRate: number;
-  acceptedSpans: number;
-}
-
 export interface DistributionSummary {
   count: number;
   min: number;
@@ -63,7 +54,6 @@ export interface DensityBucket {
 }
 
 export interface AlignmentMetrics {
-  passes: PassStats[];
   vttTokens: number;
   epubTokens: number;
   vttMatchedTokens: number;
@@ -87,7 +77,6 @@ export function computeMetrics(
   epub: EpubExtraction,
   spans: readonly MatchedSpan[],
   gaps: readonly ResidualGap[],
-  passes: readonly PassStats[],
   thresholds: MetricsThresholds,
 ): AlignmentMetrics {
   const vttMatchedTokens = spans.reduce(
@@ -123,7 +112,6 @@ export function computeMetrics(
   );
 
   return {
-    passes: [...passes],
     vttTokens: vtt.words.length,
     epubTokens: epub.tokens.length,
     vttMatchedTokens,

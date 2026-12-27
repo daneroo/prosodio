@@ -13,13 +13,10 @@ import { z } from "zod";
 import type { BookAlignment } from "./align-book.ts";
 import { config } from "./config.ts";
 
-export const ALIGNMENT_ARTIFACT_SCHEMA_VERSION = 3;
+export const ALIGNMENT_ARTIFACT_SCHEMA_VERSION = 4;
 
 export const spanEvidenceSchema = z.strictObject({
-  kind: z.literal("exact-unique-ngram"),
-  ngramSize: z.number().int().positive(),
-  uniquenessScope: z.enum(["global", "gap"]),
-  anchors: z.number().int().positive(),
+  phrases: z.number().int().positive(),
   extendedLeft: z.number().int().nonnegative(),
   extendedRight: z.number().int().nonnegative(),
 });
@@ -31,12 +28,13 @@ export const gapSchema = z.strictObject({
   epubEnd: z.number().int().nonnegative(),
 });
 
-export const passStatsSchema = z.strictObject({
-  passId: z.string(),
-  candidates: z.number().int().nonnegative(),
-  selected: z.number().int().nonnegative(),
-  survivalRate: z.number(),
-  acceptedSpans: z.number().int().nonnegative(),
+export const stepRecordSchema = z.strictObject({
+  step: z.number().int().positive(),
+  phraseLength: z.number().int().positive(),
+  gapLimit: z.number().int().nonnegative().optional(),
+  spans: z.number().int().nonnegative(),
+  wordsGained: z.number().int().nonnegative(),
+  vttCoverage: z.number(),
 });
 
 export const distributionSchema = z.strictObject({
@@ -73,7 +71,6 @@ export const densityBucketSchema = z.strictObject({
 });
 
 export const metricsSchema = z.strictObject({
-  passes: z.array(passStatsSchema),
   vttTokens: z.number().int().nonnegative(),
   epubTokens: z.number().int().nonnegative(),
   vttMatchedTokens: z.number().int().nonnegative(),
@@ -92,7 +89,7 @@ export const metricsSchema = z.strictObject({
 });
 
 const spanSchema = z.strictObject({
-  passId: z.string(),
+  step: z.number().int().positive(),
   // Half-open flat-token ranges, both sides.
   vttStart: z.number().int().nonnegative(),
   vttEnd: z.number().int().nonnegative(),
@@ -145,8 +142,6 @@ export const alignmentArtifactSchema = z
     }),
     config: z.strictObject({
       normalizationPolicy: z.string(),
-      pass1NgramSize: z.number().int().positive(),
-      proofNgramSize: z.number().int().positive(),
       extraction: z.strictObject({
         includeNonLinearSpineItems: z.boolean(),
         excludedElements: z.array(z.string()),
@@ -157,6 +152,8 @@ export const alignmentArtifactSchema = z
     match: z.strictObject({
       spans: z.array(spanSchema),
       gaps: z.array(gapSchema),
+      // The steps this alignment was run with, and what each one did.
+      steps: z.array(stepRecordSchema),
       metrics: metricsSchema,
     }),
     vtt: z.strictObject({
@@ -409,8 +406,6 @@ export function buildAlignmentArtifact(
     },
     config: {
       normalizationPolicy: config.normalizationPolicy,
-      pass1NgramSize: config.passes.pass1NgramSize,
-      proofNgramSize: config.passes.proofNgramSize,
       extraction: {
         includeNonLinearSpineItems:
           alignment.epub.config.includeNonLinearSpineItems,
@@ -421,7 +416,7 @@ export function buildAlignmentArtifact(
     },
     match: {
       spans: alignment.spans.map((span) => ({
-        passId: span.passId,
+        step: span.step,
         vttStart: span.vttStart,
         vttEnd: span.vttEnd,
         epubStart: span.epubStart,
@@ -429,6 +424,7 @@ export function buildAlignmentArtifact(
         evidence: span.evidence,
       })),
       gaps: alignment.gaps.map((gap) => ({ ...gap })),
+      steps: alignment.steps.map((record) => ({ ...record })),
       metrics: alignment.metrics,
     },
     vtt: {

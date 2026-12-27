@@ -1,9 +1,9 @@
 // Entry point for sparse VTT–EPUB alignment (epoch 4): discover matched
-// (vtt, epub, m4b) triplets per configured root, run the two-pass alignment,
+// (vtt, epub, m4b) triplets per configured root, run the matching steps,
 // and write private reports (see docs/privacy.md).
 import process from "node:process";
 import yargs from "yargs";
-import { alignBook, type AlignOptions } from "@prosodio/align";
+import { alignBook, type AlignOptions, type StepRecord } from "@prosodio/align";
 import { config } from "./lib/config.ts";
 import {
   filterBySearch,
@@ -145,7 +145,18 @@ async function alignTriplet(
       `vtt=${(m.vttCoverage * 100).toFixed(1)}% epub=${(m.epubCoverage * 100).toFixed(1)}% ` +
       `anomalies=${m.anomalies.length} -> ${path}`,
   );
+  for (const record of report.steps) printStep(record);
   return summarizeBook(report);
+}
+
+function printStep(record: StepRecord): void {
+  const runsIn =
+    record.gapLimit === undefined ? "" : `, gaps to ${record.gapLimit}`;
+  console.log(
+    `    step ${record.step} (${record.phraseLength} words${runsIn}): ` +
+      `spans=${record.spans} words=+${record.wordsGained} ` +
+      `vtt=${(record.vttCoverage * 100).toFixed(1)}%`,
+  );
 }
 
 function printScan(scan: RootScan, search: string): void {
