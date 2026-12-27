@@ -40,6 +40,19 @@ export async function alignBook(
   epubBytes: ArrayBuffer,
   options: AlignOptions = {},
 ): Promise<BookAlignment> {
+  const texts = await readTexts(vttText, epubBytes, options);
+  return alignTexts(texts, options.steps);
+}
+
+/** Both sides of a book as words, before any matching. */
+export type BookTexts = Pick<BookAlignment, "vtt" | "epub">;
+
+/** The slower half: reading once is enough to run several lists of steps. */
+export async function readTexts(
+  vttText: string,
+  epubBytes: ArrayBuffer,
+  options: Pick<AlignOptions, "includeNonLinearSpineItems"> = {},
+): Promise<BookTexts> {
   const vtt = buildVttSequence(vttText);
   const epub = await extractEpub(epubBytes, {
     ...config.extraction,
@@ -47,11 +60,17 @@ export async function alignBook(
       options.includeNonLinearSpineItems ??
       config.extraction.includeNonLinearSpineItems,
   });
+  return { vtt, epub };
+}
 
+export function alignTexts(
+  { vtt, epub }: BookTexts,
+  stepList: readonly MatchingStep[] = config.steps,
+): BookAlignment {
   const { spans, gaps, steps, rejected } = matchWords(
     vtt.words.map((w) => w.norm),
     epub.tokens.map((t) => t.norm),
-    options.steps ?? config.steps,
+    stepList,
   );
   const warnings = [
     ...vtt.warnings,

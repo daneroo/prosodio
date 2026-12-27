@@ -118,8 +118,7 @@ describe("buildAlignmentArtifact", async () => {
   });
 
   test("source block carries no filesystem paths (Codex review #1)", () => {
-    // The artifact is served straight to the browser; absolute paths belong
-    // only in the local CLI report (ReportSource in apps/align/lib/report.ts).
+    // The artifact is served straight to the browser.
     // Assert the exact public field set, and that neither fixture path leaked
     // in under a different key.
     expect(Object.keys(artifact.source).sort()).toEqual(

@@ -8,64 +8,58 @@ matches phrases that occur once on both sides, the first in the whole book, the
 others inside the gaps left, without touching an earlier match. Design:
 [`thoughts/design/epoch4-alignment-design.md`](../../thoughts/design/epoch4-alignment-design.md).
 
-This app is the CLI (`@prosodio/align-cli`): listing books, report writing, and
-the manual-review workflow. The engine lives in
+This app is the CLI (`@prosodio/align-cli`): listing books, aligning them, and
+comparing lists of steps. The engine lives in
 [`packages/align`](../../packages/align) (`@prosodio/align`), shared with
-`apps/bookplayer` (extraction decision record:
-[`thoughts/plans/archive/bookplayer-align.md`](../../thoughts/plans/archive/bookplayer-align.md);
-the app-dir rename is deferred debt, BACKLOG `align-cli-rename`).
+`apps/bookplayer` (the app-dir rename is deferred debt, BACKLOG
+`align-cli-rename`). The numbers it prints ([`evaluation.ts`][evaluation]) and
+the worker processes that make them ([`runner.ts`][runner]) live there too.
+
+[evaluation]: ../../packages/align/src/evaluation.ts
+[runner]: ../../packages/align/src/runner.ts
 
 ## TODO
 
-- Corpus-evidence decisions pending the first full private run: `linear="no"`
-  default, coverage baseline, review sample size.
+- Decide the `linear="no"` default on the private corpus.
 
 ## Operations
 
+From this folder:
+
 ```bash
-bun run align                      # align every book in every root
-bun run align -- --list            # list only: books, and why others can't be
-bun run align -- -r fixtures       # one root (fixtures | private | all)
-bun run align -- -s "culture banks"   # filter books (AND, case-insensitive)
-bun run align -- --exclude-nonlinear  # linear="no" comparison baseline
+bun run align                         # full run of every root
+bun run align -r private              # one root (fixtures | private | all)
+bun run align -s "culture banks"      # some books (AND, case-insensitive)
+bun run align --list                  # books, and why others can't be aligned
+bun run align --compare shipped 6     # two lists of steps, before and after
+bun run align --compare 6,4 6,4,3:60  # a third step: 3 words, gaps up to 60
+bun run align --exclude-nonlinear     # linear="no" comparison baseline
 ```
+
+- **Full run**: every book of a root with the shipped steps. Only this writes:
+  one results file per root, `data/align/<root>.results.json`, replaced in one
+  move once every book is done. It holds counts per book and no text from the
+  books, but it names them, so it is private (root `docs/privacy.md`). Delete it
+  freely; the next full run makes it again.
+- **Some books** (`-s`, `--exclude-nonlinear`): the same numbers on screen, and
+  the results file stays as it was.
+- **Compare**: runs both lists on the same words and shows each book that
+  changed, in red where VTT coverage falls. It writes nothing.
+
+The headline VTT coverage counts English books only: those transcribed with an
+English-only model.
 
 Quality gate: root `bun run ci` (from the repo root) — no app-local check
 scripts.
 
-Reports land in `reports/` — gitignored, PRIVATE (derived from the private
-corpus; see root `docs/privacy.md`), with a nested LOCAL-ONLY git repo for
-regression history. An unfiltered all-roots run regenerates the whole tree
-(preserving `.git`); filtered runs upsert. Per book:
-`reports/<root>/<base>.alignment.json`, with a record per matching step (its
-spans, the words it gained, the VTT coverage after it); per run:
-`reports/summary.json`.
-
-## Manual anchor review
-
-Each book report carries `reviewSamples` — a deterministic stratified sample
-(edge-first, edge-last, interior, anomaly-adjacent) with the narration text, the
-book text, and the narration timestamp. Procedure:
-
-1. Read `vttText` vs `epubText`; play the audio at `vttStartSec` when in doubt.
-2. An anchor fails only if the narration at that time is NOT the book text at
-   that address. Record failures with a reason code:
-   - `false-anchor` — texts genuinely differ (algorithm error; blocking)
-   - `repeated-phrase` — anchor landed on the wrong occurrence
-   - `transcript-error` — Whisper misheard; texts agree with the audio intent
-   - `edition-diff` — narration and EPUB are different editions
-3. Zero-match spine items and anomalous gaps (in `metrics.warnings` and
-   `metrics.anomalies`) get a reason each: front-matter, images, edition gap, or
-   algorithm failure.
-
-No `false-anchor` is allowed among the spans of step 1.
+`reports/` holds the per-book reports of older versions, with a git history of
+its own. Nothing writes there any more.
 
 ## Setup
 
 `bun install` from the repo root. The roots come from
-[`packages/config`](../../packages/config), as in the bookplayer; other paths
-live in [`lib/config.ts`](lib/config.ts). Missing roots are skipped with a
-warning. Algorithm parameters live with the engine
+[`packages/config`](../../packages/config), as in the bookplayer. Missing roots
+are skipped with a warning. Algorithm parameters live with the engine
 ([`packages/align/src/config.ts`](../../packages/align/src/config.ts)).
 
 ## Context

@@ -28,5 +28,6 @@
       paired with books under `audiobooks/`
   - `data/` — gitignored, volatile. One tree per app: `data/<app>/<category>`
     (e.g. `data/transcribe/{cache,work,output,models}`), anchored by that app's
-    `lib/config.ts` so the layout cannot drift
+    `lib/config.ts` so the layout cannot drift. Shared by the align CLI and the
+    lab: `data/align/`, anchored by the runner in `packages/align`
   - external — private corpora (outside the repo, via config)

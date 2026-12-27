@@ -1,4 +1,4 @@
-# Alignment reports: derived from private corpora, therefore PRIVATE (see
-# docs/privacy.md). Contains a nested LOCAL-ONLY git repo (never pushed) for
-# regression history without publication — regeneration preserves its .git.
+# Alignment reports of older versions: derived from private corpora, therefore
+# PRIVATE (see docs/privacy.md), with a nested LOCAL-ONLY git repo. Nothing
+# writes or cleans them any more.
 reports/

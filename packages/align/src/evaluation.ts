@@ -1,0 +1,224 @@
+import type {
+  MatchedSpan,
+  ResidualGap,
+  StepRecord,
+  WordRanges,
+} from "./contracts.ts";
+import { gapSeconds, type TimedTranscript } from "./cue-times.ts";
+import { computeGaps } from "./reconcile.ts";
+import type { BookCounts } from "./run-results.ts";
+
+/**
+ * What an alignment is worth, in numbers: counts per book, their totals, and
+ * the change between two lists of matching steps. Pure: alignments in, numbers
+ * out. The runner beside it (runner.ts) reads the books and starts the
+ * processes.
+ */
+
+export type { BookCounts } from "./run-results.ts";
+
+/** The parts of a BookAlignment the counts need. */
+export interface EvaluatedAlignment {
+  vtt: TimedTranscript & { provenance?: { model: string } };
+  epub: { tokens: { length: number } };
+  spans: readonly MatchedSpan[];
+  gaps: readonly ResidualGap[];
+  steps: readonly Pick<StepRecord, "step" | "wordsGained">[];
+}
+
+// COUNTS OF ONE BOOK
+
+export function countBook(alignment: EvaluatedAlignment): BookCounts {
+  const { vtt, spans, gaps, steps } = alignment;
+  const bounds = {
+    vttLength: vtt.words.length,
+    epubLength: alignment.epub.tokens.length,
+  };
+  return {
+    words: vtt.words.length,
+    english: isEnglish(vtt.provenance),
+    // A step only adds spans, so the gaps a step left are those between the
+    // spans found up to it.
+    steps: steps.map(({ step, wordsGained }) => ({
+      wordsGained,
+      unmatchedByGapSize: unmatchedByGapSize(
+        computeGaps(
+          spans.filter((span) => span.step <= step),
+          bounds,
+        ),
+      ),
+    })),
+    secondsInLongGaps: secondsInLongGaps(gaps, vtt),
+  };
+}
+
+/** English means transcribed with an English-only model, whose name says so. */
+export function isEnglish(provenance?: { model: string }): boolean {
+  return provenance?.model.endsWith(".en") ?? false;
+}
+
+// GAP MEASURES
+
+/** The bars of the gap size histogram, by transcript words; limits included. */
+export const gapSizes = [
+  { label: "1", upTo: 1 },
+  { label: "2", upTo: 2 },
+  { label: "3–5", upTo: 5 },
+  { label: "6–10", upTo: 10 },
+  { label: "11–20", upTo: 20 },
+  { label: "21–60", upTo: 60 },
+  { label: "over 60", upTo: Infinity },
+] as const;
+
+/** Which of `gapSizes` a gap of this many transcript words belongs to. */
+export function gapSizeIndex(vttWords: number): number {
+  return gapSizes.findIndex((size) => vttWords <= size.upTo);
+}
+
+/** Transcript words in gaps, one number per entry of `gapSizes`. */
+export function unmatchedByGapSize(gaps: readonly WordRanges[]): number[] {
+  const bars = gapSizes.map(() => 0);
+  for (const gap of gaps) {
+    const words = gap.vttEnd - gap.vttStart;
+    bars[gapSizeIndex(words)]! += words;
+  }
+  return bars;
+}
+
+/** A gap is long when it lasts more than this. */
+export const longGapSeconds = 5;
+
+export function secondsInLongGaps(
+  gaps: readonly WordRanges[],
+  transcript: TimedTranscript,
+): number {
+  return sum(
+    gaps
+      .map((gap) => gapSeconds(gap, transcript))
+      .filter((seconds) => seconds > longGapSeconds),
+  );
+}
+
+// TOTALS
+
+/** The same counts for several books together. */
+export type BookTotals = Omit<BookCounts, "english"> & { books: number };
+
+/** Books of one run: all aligned with the same steps. */
+export function sumBooks(books: readonly BookCounts[]): BookTotals {
+  const steps = books[0]?.steps ?? [];
+  return {
+    books: books.length,
+    words: sum(books.map((book) => book.words)),
+    steps: steps.map((_, step) => ({
+      wordsGained: sum(books.map((book) => book.steps[step]!.wordsGained)),
+      unmatchedByGapSize: gapSizes.map((_, size) =>
+        sum(books.map((book) => book.steps[step]!.unmatchedByGapSize[size]!)),
+      ),
+    })),
+    secondsInLongGaps: sum(books.map((book) => book.secondsInLongGaps)),
+  };
+}
+
+type Matched = Pick<BookCounts, "words" | "steps">;
+
+export function matchedWords({ steps }: Pick<Matched, "steps">): number {
+  return sum(steps.map((step) => step.wordsGained));
+}
+
+/** Total matched words over total words. */
+export function vttCoverage(counts: Matched): number {
+  return counts.words > 0 ? matchedWords(counts) / counts.words : 0;
+}
+
+// COMPARING TWO LISTS OF STEPS
+
+/** One book aligned with two lists of steps. */
+export interface BookChange {
+  before: BookCounts;
+  after: BookCounts;
+  /** Transcript words matched before, and no longer. */
+  pairsLost: number;
+  /** Transcript words matched before, now to another ebook word. */
+  pairsMoved: number;
+}
+
+/** Earlier word pairs that aren't the same any more. */
+export function pairsChanged({
+  pairsLost,
+  pairsMoved,
+}: Pick<BookChange, "pairsLost" | "pairsMoved">): number {
+  return pairsLost + pairsMoved;
+}
+
+/** Both alignments must come from the same transcript and EPUB. */
+export function compareAlignments(
+  before: EvaluatedAlignment,
+  after: EvaluatedAlignment,
+): BookChange {
+  const now = wordPairs(after.spans);
+  let pairsLost = 0;
+  let pairsMoved = 0;
+  for (const [vttWord, epubWord] of wordPairs(before.spans)) {
+    const epubWordNow = now.get(vttWord);
+    if (epubWordNow === undefined) pairsLost += 1;
+    else if (epubWordNow !== epubWord) pairsMoved += 1;
+  }
+  return {
+    before: countBook(before),
+    after: countBook(after),
+    pairsLost,
+    pairsMoved,
+  };
+}
+
+/** The ebook word of every matched transcript word. */
+function wordPairs(spans: readonly MatchedSpan[]): Map<number, number> {
+  const pairs = new Map<number, number>();
+  for (const { vttStart, vttEnd, epubStart } of spans) {
+    for (let word = vttStart; word < vttEnd; word++) {
+      pairs.set(word, epubStart + (word - vttStart));
+    }
+  }
+  return pairs;
+}
+
+export interface ChangeTotals<Book extends BookChange> {
+  before: BookTotals;
+  after: BookTotals;
+  /** Books whose VTT coverage rose, and fell. */
+  up: number;
+  down: number;
+  /** The book with the lowest change in VTT coverage. */
+  worst: Book | undefined;
+  pairsLost: number;
+  pairsMoved: number;
+}
+
+export function sumChanges<Book extends BookChange>(
+  books: readonly Book[],
+): ChangeTotals<Book> {
+  return {
+    before: sumBooks(books.map((book) => book.before)),
+    after: sumBooks(books.map((book) => book.after)),
+    up: books.filter((book) => vttCoverageChange(book) > 0).length,
+    down: books.filter((book) => vttCoverageChange(book) < 0).length,
+    worst: [...books].sort(
+      (a, b) => vttCoverageChange(a) - vttCoverageChange(b),
+    )[0],
+    pairsLost: sum(books.map((book) => book.pairsLost)),
+    pairsMoved: sum(books.map((book) => book.pairsMoved)),
+  };
+}
+
+/** Change in VTT coverage; below zero, the book loses. */
+export function vttCoverageChange({
+  before,
+  after,
+}: Pick<BookChange, "before" | "after">): number {
+  return vttCoverage(after) - vttCoverage(before);
+}
+
+function sum(values: readonly number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}

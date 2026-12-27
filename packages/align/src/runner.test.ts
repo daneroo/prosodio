@@ -1,0 +1,183 @@
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { alignBook } from "./align-book.ts";
+import { config } from "./config.ts";
+import { compareAlignments, countBook, matchedWords } from "./evaluation.ts";
+import { aliceEpubBytes, fixturePaths } from "./fixture-paths.ts";
+import { runResultsSchema } from "./run-results.ts";
+import {
+  compareBooks,
+  countBooks,
+  resultsPath,
+  runAllBooks,
+  type BookFiles,
+} from "./runner.ts";
+
+const alice: BookFiles = {
+  id: "alice",
+  base: "Alice",
+  vttPath: fixturePaths.aliceVtt,
+  epubPath: fixturePaths.aliceEpub,
+};
+/** The same EPUB with a transcript of a few lines, so runs stay short. */
+const dir = mkdtempSync(join(tmpdir(), "align-runner-"));
+const shortVtt = join(dir, "short.vtt");
+writeFileSync(
+  shortVtt,
+  "WEBVTT\n\n00:00:00.000 --> 00:00:30.000\nAlice was beginning to get very tired of sitting by her sister\n",
+);
+const short: BookFiles = {
+  ...alice,
+  id: "short",
+  base: "Short",
+  vttPath: shortVtt,
+};
+const missing: BookFiles = {
+  ...short,
+  base: "Missing",
+  vttPath: join(dir, "nowhere.vtt"),
+};
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+const vttText = await Bun.file(alice.vttPath).text();
+const epubBytes = await aliceEpubBytes();
+
+describe("countBooks", () => {
+  test("the processes give the counts this process gets, in the books' order", async () => {
+    const finished: string[] = [];
+    // Alice takes longer, so with two workers it finishes last.
+    const [first, second] = await countBooks(
+      [alice, short],
+      {},
+      { workers: 2, onBook: ({ book }) => finished.push(book.id) },
+    );
+    expect(first).toEqual(countBook(await alignBook(vttText, epubBytes)));
+    expect(second!.words).toBe(12);
+    expect(finished.sort()).toEqual(["alice", "short"]);
+  }, 20_000);
+
+  test("a book that fails doesn't stop the others, and is named", async () => {
+    const finished: string[] = [];
+    const run = countBooks(
+      [missing, short],
+      {},
+      { workers: 1, onBook: ({ book }) => finished.push(book.base) },
+    );
+    await expect(run).rejects.toThrow(/1 of 2 books failed:\n {2}Missing: /);
+    expect(finished).toEqual(["Short"]);
+  }, 20_000);
+});
+
+test("an error in the caller's progress callback stops the run", async () => {
+  let finished = 0;
+  const run = countBooks(
+    Array<BookFiles>(12).fill(short),
+    {},
+    {
+      workers: 2,
+      onBook: () => {
+        finished += 1;
+        throw new Error("no more");
+      },
+    },
+  );
+  await expect(run).rejects.toThrow("no more");
+  await Bun.sleep(1500);
+  // At most the book the other process was busy with.
+  expect(finished).toBeLessThanOrEqual(2);
+}, 20_000);
+
+describe("compareBooks", () => {
+  test("aligns the same files with both lists", async () => {
+    const before = config.steps;
+    const after = config.steps.slice(0, 1);
+    const [change] = await compareBooks([alice], { before, after });
+    expect(change).toEqual(
+      compareAlignments(
+        await alignBook(vttText, epubBytes),
+        await alignBook(vttText, epubBytes, { steps: after }),
+      ),
+    );
+    expect(change!.pairsLost).toBe(
+      matchedWords(change!.before) - matchedWords(change!.after),
+    );
+    expect(change!.pairsLost).toBeGreaterThan(0);
+  }, 20_000);
+});
+
+describe("runAllBooks", () => {
+  const path = resultsPath(dir, "fixtures");
+  beforeEach(() => rmSync(dirname(path), { recursive: true, force: true }));
+
+  test("writes the results file, stamped with root, date and steps", async () => {
+    const started = Date.now();
+    const results = await runAllBooks("fixtures", [short], path);
+    const written = runResultsSchema.parse(
+      JSON.parse(readFileSync(path, "utf8")),
+    );
+    expect(written).toEqual(results);
+    expect(written.root).toBe("fixtures");
+    expect(written.steps).toEqual([...config.steps]);
+    expect(Date.parse(written.date)).toBeGreaterThanOrEqual(started);
+    expect(written.books).toMatchObject([
+      { id: "short", base: "Short", words: 12, english: false },
+    ]);
+    // Nothing else is left beside it.
+    expect(readdirSync(dirname(path))).toEqual(["fixtures.results.json"]);
+  }, 20_000);
+
+  test("a failed run leaves the last results as they were", async () => {
+    await runAllBooks("fixtures", [short], path);
+    const last = readFileSync(path, "utf8");
+    await expect(
+      runAllBooks("fixtures", [short, missing], path),
+    ).rejects.toThrow("Missing");
+    expect(readFileSync(path, "utf8")).toBe(last);
+    expect(readdirSync(dirname(path))).toEqual(["fixtures.results.json"]);
+  }, 20_000);
+
+  test("without books it fails instead of writing an empty file", async () => {
+    await expect(runAllBooks("fixtures", [], path)).rejects.toThrow("no books");
+    expect(existsSync(path)).toBe(false);
+  });
+
+  test("a run stopped halfway leaves the last results as they were", async () => {
+    await runAllBooks("fixtures", [short], path);
+    const last = readFileSync(path, "utf8");
+    // A process of its own, killed when its first book is done.
+    const script = `
+      import { runAllBooks } from ${JSON.stringify(join(import.meta.dir, "runner.ts"))};
+      const [short, path] = JSON.parse(process.argv[1]);
+      await runAllBooks("fixtures", Array(50).fill(short), path, {
+        workers: 2,
+        onBook: ({ done }) => { if (done === 1) console.log("one done"); },
+      });
+      console.log("finished");`;
+    const run = spawn(process.execPath, [
+      "-e",
+      script,
+      JSON.stringify([short, path]),
+    ]);
+    let output = "";
+    run.stdout.on("data", (chunk: Buffer) => {
+      output += chunk.toString();
+      if (output.includes("one done")) run.kill("SIGKILL");
+    });
+    await once(run, "close");
+    expect(output).toContain("one done");
+    expect(output).not.toContain("finished");
+    expect(readFileSync(path, "utf8")).toBe(last);
+    expect(readdirSync(dirname(path))).toEqual(["fixtures.results.json"]);
+  }, 20_000);
+});

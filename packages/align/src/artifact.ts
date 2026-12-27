@@ -1,5 +1,5 @@
 // The versioned columnar alignment artifact — the single format consumed
-// by the CLI report projection, the bookplayer server, and the browser client.
+// by the bookplayer server and the browser client.
 // Every TS type is inferred from its Zod schema (never hand-written in
 // parallel); strictObject rejects undeclared fields.
 // Determinism: no run-instant, hostname, or wall-clock value may appear here
@@ -28,10 +28,13 @@ export const gapSchema = z.strictObject({
   epubEnd: z.number().int().nonnegative(),
 });
 
-export const stepRecordSchema = z.strictObject({
-  step: z.number().int().positive(),
+export const matchingStepSchema = z.strictObject({
   phraseLength: z.number().int().positive(),
   gapLimit: z.number().int().nonnegative().optional(),
+});
+
+export const stepRecordSchema = matchingStepSchema.extend({
+  step: z.number().int().positive(),
   spans: z.number().int().nonnegative(),
   wordsGained: z.number().int().nonnegative(),
   vttCoverage: z.number(),
@@ -130,9 +133,6 @@ export const alignmentArtifactSchema = z
     features: z.array(z.string()),
     // Public, browser-served block (Codex review #1): no filesystem paths.
     // `root` is the root NAME (e.g. "fixtures" | "private"), not a directory.
-    // Absolute paths (vttPath/epubPath/m4bPath) live only in the local CLI
-    // report projection (apps/align/lib/report.ts's ReportSource); they never
-    // reach this artifact.
     source: z.strictObject({
       root: z.string(),
       base: z.string(),
@@ -377,9 +377,9 @@ export const alignmentArtifactSchema = z
 
 export type AlignmentArtifact = z.infer<typeof alignmentArtifactSchema>;
 
-// Deliberately narrower than apps/align/lib/report.ts's ReportSource: this
-// is the only input buildAlignmentArtifact accepts, so it cannot smuggle
-// filesystem paths into the public artifact even by accident.
+// Deliberately narrow: beside the alignment, this is the only input
+// buildAlignmentArtifact accepts, so it cannot smuggle filesystem paths into
+// the public artifact even by accident.
 export interface ArtifactSource {
   root: string;
   base: string;

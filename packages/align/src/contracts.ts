@@ -5,19 +5,6 @@
  */
 
 /**
- * The canonical EPUB position: a half-open character range in one spine
- * document's normalized text stream. The extraction layer owns the mapping
- * back to raw text (and eventually a viewer range); the matcher treats this
- * value as opaque.
- */
-export interface EpubTextAddress {
-  spineIndex: number;
-  spineHref: string;
-  start: number;
-  end: number;
-}
-
-/**
  * One matching step: how many words a phrase has, and the largest gap the step
  * runs in, counted on the gap's longer side (no limit: every gap). A phrase
  * must be unique, on both sides, within the gap the step is working in; for

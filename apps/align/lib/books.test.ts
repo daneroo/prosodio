@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { RootSet } from "@prosodio/config";
+import { makeBookId } from "@prosodio/corpus";
 import { filterBySearch, listBooks, type AlignableBook } from "./books.ts";
 
 const tempDirs: string[] = [];
@@ -56,6 +57,7 @@ describe("listBooks", () => {
       available: true,
       alignable: [
         {
+          id: makeBookId("Author - Book 01"),
           root: "private",
           base: "Author - Book 01",
           vtt: join(root.transcriptionsDir, "Author - Book 01.vtt"),
@@ -112,6 +114,7 @@ describe("listBooks", () => {
 
 describe("filterBySearch", () => {
   const book = (relPath: string): AlignableBook => ({
+    id: relPath,
     root: "private",
     base: relPath,
     vtt: "",

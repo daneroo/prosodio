@@ -1,26 +1,28 @@
-// Entry point for sparse VTT–EPUB alignment (epoch 4): list each configured
-// root's books that can be aligned, run the matching steps, and write private
-// reports (see docs/privacy.md).
+// Entry point for sparse VTT–EPUB alignment: align every book of a root and
+// keep the counts, align a few, or compare two lists of matching steps.
 import process from "node:process";
+import { styleText } from "node:util";
 import yargs from "yargs";
-import { alignBook, type AlignOptions, type StepRecord } from "@prosodio/align";
+import { alignConfig, type AlignOptions } from "@prosodio/align";
+import type { BookCounts } from "@prosodio/align/evaluation";
+import {
+  compareBooks,
+  countBooks,
+  resultsPath,
+  runAllBooks,
+  type BookFiles,
+  type CompareOptions,
+  type Progress,
+} from "@prosodio/align/runner";
 import {
   filterBySearch,
   listBooks,
-  type AlignableBook,
   type Exclusion,
   type RootBooks,
 } from "./lib/books.ts";
 import { config } from "./lib/config.ts";
-import {
-  buildBookReport,
-  cleanReports,
-  ensureReportsRepo,
-  summarizeBook,
-  writeBookReport,
-  writeRunSummary,
-  type RunSummary,
-} from "./lib/report.ts";
+import { bookLine, comparisonLines, totalsLines } from "./lib/print.ts";
+import { formatSteps, parseSteps } from "./lib/steps.ts";
 
 export const APP_NAME = "align";
 
@@ -59,6 +61,12 @@ async function main(): Promise<void> {
       describe:
         "List the books and those that can't be aligned, without aligning",
     })
+    .option("compare", {
+      type: "string",
+      nargs: 2,
+      describe:
+        'Compare two lists of steps, before and after: phrase lengths with optional gap limits, or "shipped"',
+    })
     .option("exclude-nonlinear", {
       type: "boolean",
       default: false,
@@ -66,98 +74,118 @@ async function main(): Promise<void> {
         'Exclude linear="no" spine items (baseline comparison; default includes them)',
     })
     .example('$0 --list -s "culture banks"', "show matching books")
-    .example("$0 -r fixtures", "align the committed fixtures")
-    .example("$0", "align every book in every root")
+    .example("$0 -r private", "align every book and keep the results")
+    .example('$0 -s "culture banks"', "align a few books, keep nothing")
+    .example("$0 --compare shipped 6,4,3:60", "what a third step would change")
     .strict()
     .help()
     .parse();
 
-  const roots = config.roots.filter(
-    (r) => argv.root === "all" || r.name === argv.root,
-  );
-  const lists = roots.map((root) => listBooks(root));
   const search = argv.search ?? "";
-
-  for (const list of lists) {
-    printList(list, search);
-  }
-  if (argv.list) return;
-
-  await runAlignments(lists, search, argv.root === "all", {
+  const lists = config.roots
+    .filter((r) => argv.root === "all" || r.name === argv.root)
+    .map((root) => listBooks(root));
+  const align: AlignOptions = {
     includeNonLinearSpineItems: !argv.excludeNonlinear,
-  });
-}
-
-async function runAlignments(
-  lists: RootBooks[],
-  search: string,
-  allRoots: boolean,
-  options: AlignOptions,
-): Promise<void> {
-  ensureReportsRepo(config.reportsDir);
-  // An unfiltered all-roots run is a full regeneration: drop stale reports,
-  // preserve the nested .git. Filtered runs upsert only what they process.
-  if (allRoots && search.trim().length === 0) {
-    cleanReports(config.reportsDir);
-  }
-
-  const summary: RunSummary = {
-    books: [],
-    exclusions: lists.flatMap((list) =>
-      list.exclusions.map((e) => ({
-        root: e.root,
-        kind: e.kind,
-        base: e.base,
-      })),
-    ),
-    search: search.trim().length > 0 ? search : null,
   };
+  // Typed as one string by yargs, but `nargs: 2` gives a list.
+  const compare = argv.compare as unknown as [string, string] | undefined;
+  const compared = compare?.map(parseSteps);
 
-  console.log("");
   for (const list of lists) {
-    for (const book of filterBySearch(list.alignable, search)) {
-      const result = await alignOne(book, options);
-      summary.books.push(result);
+    if (argv.list) {
+      printList(list, search);
+      continue;
+    }
+    const books = printRoot(list, search);
+    if (books.length === 0) continue;
+    if (compared) {
+      const [before, after] = compared;
+      await compareSteps(books, { ...align, before: before!, after: after! });
+    } else if (search.trim() !== "" || argv.excludeNonlinear) {
+      await alignSome(books, align);
+    } else {
+      await alignAll(list.root.name, books);
     }
   }
-  const summaryPath = writeRunSummary(config.reportsDir, summary);
-  console.log(`\nRun summary: ${summaryPath}`);
-  console.log(`Books aligned: ${summary.books.length}`);
 }
 
-async function alignOne(
-  book: AlignableBook,
-  options: AlignOptions,
-): Promise<ReturnType<typeof summarizeBook>> {
-  const vttText = await Bun.file(book.vtt).text();
-  const epubBytes = await Bun.file(book.epub).arrayBuffer();
-  const alignment = await alignBook(vttText, epubBytes, options);
-  const report = buildBookReport(alignment, {
-    root: book.root,
-    base: book.base,
-    vttPath: book.vtt,
-    epubPath: book.epub,
-    m4bPath: book.m4b,
+async function alignAll(root: string, books: BookFiles[]): Promise<void> {
+  const path = resultsPath(config.repoRoot, root);
+  const started = performance.now();
+  const results = await runAllBooks(root, books, path, { onBook: printBook });
+  printTotals(results.books);
+  const seconds = (performance.now() - started) / 1000;
+  console.log(`Took ${seconds.toFixed(0)} s. Results: ${path}`);
+}
+
+async function alignSome(
+  books: BookFiles[],
+  align: AlignOptions,
+): Promise<void> {
+  printTotals(await countBooks(books, align, { onBook: printBook }));
+  console.log("Not a full run: the last results stay as they were.");
+}
+
+function printBook({
+  done,
+  total,
+  book,
+  result,
+  seconds,
+}: Progress<BookCounts>) {
+  const position = `${done}`.padStart(`${total}`.length);
+  console.log(
+    `  [${position}/${total}] ${bookLine(book.base, result, seconds)}`,
+  );
+}
+
+function printTotals(books: BookCounts[]): void {
+  console.log(["", ...totalsLines(books, alignConfig.steps)].join("\n"));
+}
+
+async function compareSteps(
+  books: BookFiles[],
+  steps: CompareOptions,
+): Promise<void> {
+  const changes = await compareBooks(books, steps, {
+    onBook: ({ done, total }) => {
+      if (process.stderr.isTTY) {
+        process.stderr.write(
+          `\r  ${done}/${total}${done === total ? "\n" : ""}`,
+        );
+      }
+    },
   });
-  const path = writeBookReport(config.reportsDir, report);
-  const m = report.metrics;
+  const named = changes.map((change, i) => ({
+    ...change,
+    base: books[i]!.base,
+  }));
   console.log(
-    `  ${book.base}: spans=${report.spans.length} ` +
-      `vtt=${(m.vttCoverage * 100).toFixed(1)}% epub=${(m.epubCoverage * 100).toFixed(1)}% ` +
-      `anomalies=${m.anomalies.length} -> ${path}`,
+    `  steps ${formatSteps(steps.before)} compared with ${formatSteps(steps.after)}\n`,
   );
-  for (const record of report.steps) printStep(record);
-  return summarizeBook(report);
+  const red = (text: string) => styleText("red", text);
+  console.log(comparisonLines(named, red).join("\n"));
 }
 
-function printStep(record: StepRecord): void {
-  const runsIn =
-    record.gapLimit === undefined ? "" : `, gaps to ${record.gapLimit}`;
+/** Says which root and how many books, and returns those to align. */
+function printRoot(list: RootBooks, search: string): BookFiles[] {
+  console.log(`\n=== ${list.root.name} ===`);
+  if (!list.available) {
+    console.log("  ! root not found (skipping)");
+    return [];
+  }
+  const books = filterBySearch(list.alignable, search);
   console.log(
-    `    step ${record.step} (${record.phraseLength} words${runsIn}): ` +
-      `spans=${record.spans} words=+${record.wordsGained} ` +
-      `vtt=${(record.vttCoverage * 100).toFixed(1)}%`,
+    `  ${books.length} of ${list.alignable.length} books; ` +
+      `${list.exclusions.length} can't be aligned (--list says why)`,
   );
+  return books.map(({ id, base, vtt, epub }) => ({
+    id,
+    base,
+    vttPath: vtt,
+    epubPath: epub,
+  }));
 }
 
 function printList(list: RootBooks, search: string): void {

@@ -10,6 +10,8 @@ import { scanRoot, type ScanFindingCode } from "@prosodio/corpus";
  */
 
 export interface AlignableBook {
+  /** The library's book id. */
+  id: string;
   root: RootName;
   base: string;
   vtt: string;
@@ -54,6 +56,7 @@ export function listBooks(root: RootSet): RootBooks {
       continue;
     }
     alignable.push({
+      id: book.id,
       root: root.name,
       base: book.basename,
       vtt: join(root.transcriptionsDir, `${book.basename}.vtt`),

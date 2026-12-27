@@ -12,10 +12,6 @@ export {
   ALIGNMENT_ARTIFACT_SCHEMA_VERSION,
   alignmentArtifactSchema,
   buildAlignmentArtifact,
-  gapSchema,
-  metricsSchema,
-  spanEvidenceSchema,
-  stepRecordSchema,
 } from "./src/artifact.ts";
 export type { AlignmentArtifact, ArtifactSource } from "./src/artifact.ts";
 export {
@@ -35,7 +31,6 @@ export { checkSectionParity } from "./src/section-parity.ts";
 export type { SectionParityResult } from "./src/section-parity.ts";
 export { config as alignConfig } from "./src/config.ts";
 export type {
-  EpubTextAddress,
   MatchedSpan,
   MatchingStep,
   ResidualGap,
@@ -55,7 +50,6 @@ export {
   extractEpub,
   parserPreferenceForHref,
   projectVisibleText,
-  resolveAddresses,
 } from "./src/epub-extract.ts";
 export type { EpubExtraction, ParseMode } from "./src/epub-extract.ts";
 export { buildVttSequence } from "./src/vtt-sequence.ts";

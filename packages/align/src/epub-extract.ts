@@ -1,5 +1,4 @@
 import { JSDOM } from "jsdom";
-import type { EpubTextAddress } from "./contracts.ts";
 import type { DomTokenLocator, SegPath } from "./epub-dom-path.ts";
 import { normalizeText, type NormalizedText } from "./normalize.ts";
 
@@ -85,7 +84,7 @@ export interface EpubToken {
   /** Offset in the whole-book flat token sequence. */
   seq: number;
   spineIndex: number;
-  /** Index into the spine doc's normalized.tokens (address resolution). */
+  /** Index into the spine doc's normalized.tokens. */
   tokenIndex: number;
 }
 
@@ -412,35 +411,4 @@ export async function extractEpub(
   }
 
   return { spineDocs, tokens, config, warnings };
-}
-
-/**
- * Resolve a half-open flat-token range to addresses in normalized-text space.
- * One address per spine document touched — a span that crosses a document
- * boundary yields several.
- */
-export function resolveAddresses(
-  extraction: EpubExtraction,
-  startSeq: number,
-  endSeq: number,
-): EpubTextAddress[] {
-  const addresses: EpubTextAddress[] = [];
-  for (let seq = startSeq; seq < endSeq; seq++) {
-    const token = extraction.tokens[seq];
-    if (!token) throw new Error(`token seq ${seq} out of bounds`);
-    const doc = extraction.spineDocs[token.spineIndex]!;
-    const range = doc.normalized.tokens[token.tokenIndex]!;
-    const last = addresses.at(-1);
-    if (last && last.spineIndex === token.spineIndex) {
-      last.end = range.end;
-    } else {
-      addresses.push({
-        spineIndex: doc.spineIndex,
-        spineHref: doc.spineHref,
-        start: range.start,
-        end: range.end,
-      });
-    }
-  }
-  return addresses;
 }

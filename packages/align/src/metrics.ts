@@ -1,4 +1,5 @@
 import type { MatchedSpan, ResidualGap } from "./contracts.ts";
+import { gapSeconds } from "./cue-times.ts";
 import type { EpubExtraction } from "./epub-extract.ts";
 import type { VttSequence } from "./vtt-sequence.ts";
 
@@ -103,13 +104,7 @@ export function computeMetrics(
     }
   }
 
-  const timeOf = (seq: number): number =>
-    seq >= vtt.words.length
-      ? (vtt.words.at(-1)?.timeSec ?? 0)
-      : (vtt.words[seq]?.timeSec ?? 0);
-  const gapSecondsValues = gaps.map((g) =>
-    Math.max(0, timeOf(g.vttEnd) - timeOf(g.vttStart)),
-  );
+  const gapSecondsValues = gaps.map((gap) => gapSeconds(gap, vtt));
 
   return {
     vttTokens: vtt.words.length,
@@ -187,7 +182,7 @@ function computeDensity(
 
 function computeAnomalies(
   gaps: readonly ResidualGap[],
-  gapSeconds: readonly number[],
+  gapSecondsValues: readonly number[],
   thresholds: MetricsThresholds,
 ): GapAnomaly[] {
   const anomalies: GapAnomaly[] = [];
@@ -197,7 +192,7 @@ function computeAnomalies(
     if (Math.max(vttTokens, epubTokens) < thresholds.anomalyGapMinTokens) {
       return;
     }
-    const seconds = gapSeconds[i]!;
+    const seconds = gapSecondsValues[i]!;
     const impliedWpm = seconds > 0 ? epubTokens / (seconds / 60) : null;
     const wordRatio = vttTokens > 0 ? epubTokens / vttTokens : null;
     const reasons: string[] = [];
