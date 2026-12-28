@@ -31,13 +31,15 @@ into a spec. Once its spec is published, delete the line. Rules:
       (`@readium`), foliate-js, or a custom paginator over the spine text
       `packages/align` already extracts.
 - [ ] bookplayer-serve-vtt-track — serve the VTT to the media element
-      (`<track>`); kept open by design D9. Revisit when native captions become a
-      real want.
+      (`<track>`). Revisit when native captions become a real want.
 - [ ] bookplayer-media-chrome — consider Media-Chrome web components
       ([react version](https://www.media-chrome.org/docs/en/react/get-started)).
 
 ## alignment quality
 
+- [ ] alignment-next-steps — match more words, and explain the ones that can't
+      be matched. The ideas, in order:
+      [what may come next](../docs/align/alignment.md#what-may-come-next).
 - [ ] locate-sweep-epubjs-console-noise — epub.js emits internal `substitute`
       TypeErrors during the sweep's renderless `section.load`; cosmetic, results
       unaffected, low priority.
@@ -89,8 +91,8 @@ vtt/alignment.
       1-epub:N-audiobooks (and the alignment window per audiobook: each book
       would match a SUB-RANGE of the epub, breaking the whole-book linearity
       assumption). Relates: `align-soft-basename-match`, #6
-      (`known-mismatch-naming`), and the matching-quality content-qualification
-      direction.
+      (`known-mismatch-naming`), and labels for long unmatched stretches in
+      [what may come next](../docs/align/alignment.md#what-may-come-next).
 - [ ] align-soft-basename-match — find a book's transcript when the two names
       differ only in case (exact-first, refuse on ambiguity). The library scan
       pairs them, in `packages/corpus/scan.ts`. Corpus DIRECTORIES cannot be
@@ -99,9 +101,9 @@ vtt/alignment.
       read the package document"; not EPUB 2, both epub.ts paths open them.
 - [ ] epubts-node-jsdom-always — consider dropping the LinkeDOM-first hybrid for
       jsdom-always (jsdom opens every book LinkeDOM hangs on; simpler, some
-      speed cost). Also carries epoch4's open compromise 1: align forces jsdom
-      in-process, bypassing the hybrid proven over 756 books, with no subprocess
-      hang guard.
+      speed cost). The alignment already uses jsdom for every book, without the
+      hybrid proven over 756 books. It parses in the same process, so nothing
+      can stop a parse that hangs.
 - [ ] epub-text-extraction-gate — text-content extraction gate (10B) in
       epub-validate; raw spine bytes already agree. Revisit when downstream
       needs it.
@@ -149,18 +151,13 @@ vtt/alignment.
       lab-routes-refined S5 (matched/all mode toggle, report file v2, the
       `failed > 0` = bug framing); confirm what it says an `ok`/sweep means
       still matches, and refresh it if not.
-- [ ] docs-taxonomy — grouped `docs/` index landed 2026-07-10 (working-here /
-      pipeline-and-data / frameworks; flat files, index in docs/README.md).
-      Remaining: write data-contracts.md (per-artifact axes — deterministic?
-      stored or cached? transported? schema-versioned? — and the version policy:
-      single client, a version bump is a cache-invalidation tool, not a compat
-      promise) and alignment.md (matching step contracts, extraction parse-mode
-      policy, L1/L2/L3 validation ladder) by harvesting `thoughts/design/`;
-      prune the harvested designs after. The harvest now also covers
-      `design/matching-quality-design.md` (Daniel, P3.2 2026-07-12: revisit the
-      baseline when it is digested and simplified into docs/). First piece
-      queued: #12 adds `docs/bookplayer/lab.md` (the lab design rules D1–D10,
-      harvested from the deleted `lab-routes-refined` plan).
+- [ ] docs-taxonomy — write `docs/data-contracts.md`: for each kind of data the
+      apps save or send (library index, alignment, results of a full run, sweep
+      reports), whether computing it again gives the same, whether it is stored
+      or cached, and whether it has a version. Raising a version only empties a
+      cache; with a single client it is never a promise of compatibility. Also
+      to come: `docs/bookplayer/lab.md`, the lab's design rules, recovered from
+      the deleted `lab-routes-refined` plan (#12).
 - [ ] catalog-workflow-doc — document the `workspaces.catalogs` workflow in
       `docs/dependency.md`; demand-driven (entry only at 2+ consumers), named
       catalogs (`runtime`, `testing`) expected.

@@ -17,7 +17,7 @@ export const config = {
     { phraseLength: 3, gapLimit: 60 },
     { phraseLength: 2, gapLimit: 10 },
   ] as readonly MatchingStep[],
-  // Strict Unicode-aware normalization (design: NFKC, lowercase,
+  // Strict Unicode-aware normalization (NFKC, lowercase,
   // [^\p{L}\p{N}]+ boundaries). The id names the policy in result provenance.
   normalizationPolicy: "strict-nfkc-v1",
   extraction: {

@@ -1,13 +1,9 @@
 # Align
 
 Sparse VTT–EPUB alignment: high-confidence anchors connecting a Whisper
-transcript's word positions and times to EPUB text positions. An ordered list of
-matching steps (`steps` in
-[`packages/align/src/config.ts`](../../packages/align/src/config.ts)): each one
-matches phrases that occur once on both sides, the first in the whole book, the
-others inside the gaps left, without touching an earlier match. Steps with short
-phrases only run in small gaps. Design:
-[`thoughts/design/epoch4-alignment-design.md`](../../thoughts/design/epoch4-alignment-design.md).
+transcript's word positions and times to EPUB text positions. How it matches,
+what each matching step is worth, and how to judge another one:
+[`docs/align/alignment.md`](../../docs/align/alignment.md).
 
 This app is the CLI (`@prosodio/align-cli`): listing books, aligning them,
 comparing lists of steps, measuring what a step matches by chance, and drawing
@@ -93,8 +89,8 @@ verdicts. It calls a match by its number, counted from 1 in `draw.json`:
 follow this form, but not what the verdicts are. `--draws <judge>` also says
 what is wrong with that judge's file.
 
-The headline VTT coverage counts English books only: those transcribed with an
-English-only model.
+The headline VTT coverage counts English books only
+([which, and why](../../docs/align/alignment.md#why-the-headline-is-english-only)).
 
 Quality gate: root `bun run ci` (from the repo root) — no app-local check
 scripts.

@@ -10,12 +10,13 @@ import { aliceEpubBytes } from "./fixture-paths.ts";
 import { normalizeText } from "./normalize.ts";
 
 /**
- * L1 capture self-check (design: "The DOM path", validation ladder L1). Proves
- * capture + resolver correctness WITHIN one parser: every token locator
- * captured by extractEpub resolves against a completely fresh jsdom re-parse
- * of its section, and the resolved range's normalized text equals the token's
- * norm. It does NOT prove jsdom<->browser parity across parsers — that is L2
- * (section-parity.ts, runtime) and L3 (the dev-gated locate-coverage sweep).
+ * L1 capture self-check, the first of the three checks in
+ * docs/bookplayer/locate-sweep.md. Proves capture + resolver correctness WITHIN
+ * one parser: every token locator captured by extractEpub resolves against a
+ * completely fresh jsdom re-parse of its section, and the resolved range's
+ * normalized text equals the token's norm. It does NOT prove jsdom<->browser
+ * parity across parsers — that is L2 (section-parity.ts, runtime) and L3 (the
+ * dev-gated locate-coverage sweep).
  *
  * Re-reads each included section's raw HTML by opening the same EPUB bytes a
  * second time through the same untyped epub-ts surface extractEpub uses

@@ -1,5 +1,5 @@
 /**
- * Strict normalization (design: NFKC, lowercase, [^\p{L}\p{N}]+ as
+ * Strict normalization (NFKC, lowercase, [^\p{L}\p{N}]+ as
  * boundaries) producing the tokens AND the normalized-to-raw offset map in one
  * pass, so normalization can never drift from addressing.
  *

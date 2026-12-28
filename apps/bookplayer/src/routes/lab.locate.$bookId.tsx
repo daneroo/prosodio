@@ -1,7 +1,6 @@
 /**
- * L3 locate-coverage sweep page (plan
- * thoughts/plans/bookplayer-align-refine-model.md, T4.4; matched/all mode
- * toggle added by thoughts/plans/lab-routes-refined.md, S5/D5). Dev-gated:
+ * L3 locate-coverage sweep page (docs/bookplayer/locate-sweep.md; matched/all
+ * mode toggle added by thoughts/plans/lab-routes-refined.md, S5/D5). Dev-gated:
  * this page runs the real epub.js in the real browser against every epub
  * token in a book (matched-only, or all tokens — see the toggle) and
  * reports whether each resolves to a working, round-tripped epubcfi. Never

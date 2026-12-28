@@ -1,14 +1,13 @@
 /**
- * L3 locate-coverage sweep (plan thoughts/plans/bookplayer-align-refine-model.md,
- * T4.4; design thoughts/design/bookplayer-align-refine-model.md, "The DOM
- * path"; all-tokens mode added by plan thoughts/plans/lab-routes-refined.md,
- * S5/D5). The empirical answer to "does EVERY EPUB token produce a WORKING
- * epubcfi in the real browser through the real epub.js": for each token,
- * resolve its DOM path, run the text guard, generate a CFI, and round-trip
- * it (`new EpubCFI(cfi)` -> `toRange` -> text compare) against a section
- * epub.js actually parsed. Section-level parity (L2, checked once per
- * section) is recorded alongside but does not gate the per-token loop — this
- * sweep MEASURES, it does not short-circuit.
+ * L3 locate-coverage sweep (docs/bookplayer/locate-sweep.md; all-tokens mode
+ * added by plan thoughts/plans/lab-routes-refined.md, S5/D5). The empirical
+ * answer to "does EVERY EPUB token produce a WORKING epubcfi in the real
+ * browser through the real epub.js": for each token, resolve its DOM path, run
+ * the text guard, generate a CFI, and round-trip it (`new EpubCFI(cfi)` ->
+ * `toRange` -> text compare) against a section epub.js actually parsed.
+ * Section-level parity (L2, checked once per section) is recorded alongside but
+ * does not gate the per-token loop — this sweep MEASURES, it does not
+ * short-circuit.
  *
  * Two sweep sources (`SweepSource`, exported below): "matched" walks only
  * epub tokens paired to a vtt token by `artifact.match.spans` (today's

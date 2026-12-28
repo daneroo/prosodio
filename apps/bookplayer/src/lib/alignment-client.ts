@@ -1,6 +1,5 @@
 /**
- * Client-side artifact contract for the transcript panel (plan
- * thoughts/plans/bookplayer-align-refine-model.md, T4.1). Two jobs, kept
+ * Client-side artifact contract for the transcript panel. Two jobs, kept
  * separate:
  *
  *  - fetchArtifact (player, Locate) and fetchComputedArtifact (a book's

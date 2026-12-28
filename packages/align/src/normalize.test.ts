@@ -48,7 +48,7 @@ describe("strict normalization", () => {
       "30",
     ]);
     // NFKC expands ½ to 1⁄2 with no boundary before it, so 3½ -> "31", "2" —
-    // identical to the design's whole-string reference normalizer.
+    // identical to a whole-string reference normalizer.
     expect(norms("3½")).toEqual(["31", "2"]);
   });
 
@@ -63,7 +63,7 @@ describe("strict normalization", () => {
   });
 });
 
-test("one-pass output equals the design's whole-string reference pipeline", () => {
+test("one-pass output equals the whole-string reference pipeline", () => {
   const samples = [
     '"And what is the use of a book?" thought Alice.',
     "don’t — Alice's well-known waistcoat-pocket",

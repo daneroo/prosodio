@@ -1,7 +1,7 @@
 /**
- * Browser-safe derive helpers over AlignmentArtifact (design D4 / plan T1.3):
- * per-token times, epub sequence numbers, per-cue aggregates, active-token
- * lookup, and the two point-read accessors (epub locator, raw token text).
+ * Browser-safe derive helpers over AlignmentArtifact: per-token times, epub
+ * sequence numbers, per-cue aggregates, active-token lookup, and the two
+ * point-read accessors (epub locator, raw token text).
  * Nothing here is stored on the wire — the artifact carries only the columns
  * these helpers read; every value below is recomputed client-side in one
  * derive pass (see apps/bookplayer/src/lib/alignment-client.ts, T4.1).
@@ -205,7 +205,7 @@ export function activeTokenAt(
 export interface EpubTokenLocation {
   spineHref: string;
   // Derived from the artifact's own spine row type (not hand-duplicated) so
-  // this never drifts from artifact.ts's parseMode enum (design D10 / H1/H2).
+  // this never drifts from artifact.ts's parseMode enum.
   parseMode: AlignmentArtifact["epub"]["spines"][number]["parseMode"];
   segPaths: number[][];
   segTextLen: number[];

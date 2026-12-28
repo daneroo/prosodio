@@ -95,11 +95,11 @@ and
   trusting any token locate in it; a parity failure warns once per section (not
   once per token) and the section is marked unlocatable.
 - Extraction parse mode is extension-driven, mirroring epub.js
-  (`parserPreferenceForHref`, `packages/align/src/epub-extract.ts`; design
-  D10/H1): `.xhtml`/`.xht` -> XML-first; `.html`/`.htm` -> straight HTML parse,
-  even when the content is well-formed XHTML (matching the browser matters more
-  than parser purity). `ParseMode` = `xhtml | html | html-fallback` —
-  `html-fallback` is malformed content forced through the lenient HTML parser:
+  (`parserPreferenceForHref`, `packages/align/src/epub-extract.ts`):
+  `.xhtml`/`.xht` -> XML-first; `.html`/`.htm` -> straight HTML parse, even when
+  the content is well-formed XHTML (matching the browser matters more than
+  parser purity). `ParseMode` = `xhtml | html | html-fallback` — `html-fallback`
+  is malformed content forced through the lenient HTML parser:
   predicted-unlocatable, since epub.js hits the same malformed markup and gets a
   parsererror tree.
 - Dev-only `/lab/locate/:bookId` (`src/routes/lab.locate.$bookId.tsx`) sweeps

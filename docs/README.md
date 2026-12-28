@@ -34,6 +34,8 @@ invariants. Grows by harvesting settled `thoughts/design/` docs.
     narrator come from (m4b tags are canonical; basename is a flagged fallback)
   - [corpora/validation.md](corpora/validation.md) — corpus validation: one
     core, CLI + web skins, three corpora; milestones to nx-audiobook parity
+- [align/alignment.md](align/alignment.md) — how transcript words are matched to
+  ebook words, what each matching step is worth, what may come next
 - [caching.md](caching.md) — caching principles (keyed, versioned,
   always-revalidated, managed), and why alignments have no cache on disk
 

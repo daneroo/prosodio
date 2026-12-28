@@ -6,8 +6,24 @@ token's server-captured EPUB address and a working epub.js locator in the
 browser. Dev-only; never in CI (needs a browser and a served book).
 
 Code: `apps/bookplayer/src/lib/locate-sweep.ts` (`sweepBook`). Pages:
-`/lab/locate/:bookId` (one book), `/lab/locate` (whole corpus). Design context:
-`thoughts/design/bookplayer-align-refine-model.md` ("The DOM path", ladder L3).
+`/lab/locate/:bookId` (one book), `/lab/locate` (whole corpus).
+
+## Why, and the other two checks
+
+The server records each EPUB word's place as a DOM path in its own parse (jsdom)
+of the section. The browser parses the same bytes again, and the path only holds
+if both trees are the same. That can't be proven, so there are three checks:
+
+- **L1, capture** (unit test, Alice): the paths resolve in a fresh jsdom parse,
+  and give the same words. It proves the capture and the resolver, not that the
+  browser's tree is the same.
+- **L2, section parity** (`checkSectionParity`, in the player): before any word
+  of a section is located, all its paths and text lengths are compared with the
+  browser's tree. One that differs marks the whole section unlocatable.
+- **L3, this sweep**: word by word, through the real epub.js.
+
+An epubcfi is only ever made in the browser. One made on the server would test
+another tree than the one shown.
 
 ## Scope
 
@@ -46,8 +62,8 @@ short-circuit.
 
 `SweepReport`:
 `{ bookId, totals { sections, tokens, ok, failed }, sections[] }`. Each section
-carries `parseMode`, `extensionPredictedMode` (a mismatch predicts parity risk —
-see design D10), parity result, and capped `failures`. Persisted as
+carries `parseMode`, `extensionPredictedMode` (a mismatch predicts parity risk),
+parity result, and capped `failures`. Persisted as
 `data/bookplayer/cache/<bookId>.locate-sweep.json` via
 `PUT /api/locate-sweep/:bookId`; `/lab/locate` reads the index
 (`GET /api/locate-sweep`) and re-runs on demand.

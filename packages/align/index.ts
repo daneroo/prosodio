@@ -1,10 +1,9 @@
 /**
- * @prosodio/align — the sparse VTT–EPUB alignment engine (epoch 4), extracted
- * from apps/align so the CLI and bookplayer share one implementation. IO stays
- * at the edges: text/paths in, pure serialized data out (jsdom is confined to
- * EPUB extraction, server-side only). Design:
- * thoughts/design/epoch4-alignment-design.md; extraction decision record:
- * thoughts/plans/bookplayer-align.md.
+ * @prosodio/align — the sparse VTT–EPUB alignment engine, extracted from
+ * apps/align so the CLI and bookplayer share one implementation. IO stays at
+ * the edges: text/paths in, pure serialized data out (jsdom is confined to EPUB
+ * extraction, server-side only). How it matches, and why:
+ * docs/align/alignment.md.
  */
 export { alignBook } from "./src/align-book.ts";
 export type { AlignOptions, BookAlignment } from "./src/align-book.ts";

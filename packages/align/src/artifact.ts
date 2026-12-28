@@ -6,8 +6,8 @@
 // — the VTT provenance block is source data read from the input file, so
 // identical inputs still serialize byte-identically.
 //
-// Wire principle (design D4): row objects only for small tables (spans,
-// gaps, spines, metrics); plain parallel JSON `number[]` columns for cue- and
+// Wire principle: row objects only for small tables (spans, gaps, spines,
+// metrics); plain parallel JSON `number[]` columns for cue- and
 // token-scale data. No base64, no typed arrays on the wire.
 import { z } from "zod";
 import type { BookAlignment } from "./align-book.ts";
@@ -76,8 +76,8 @@ const spanSchema = z.strictObject({
 
 const spineSchema = z.strictObject({
   href: z.string(),
-  // Which parser produced this section's tree server-side (design D10,
-  // resolved — plan bookplayer-locate-hardening H1/H2): chosen by extension,
+  // Which parser produced this section's tree server-side (resolved —
+  // plan bookplayer-locate-hardening H1/H2): chosen by extension,
   // mirroring epub.js, so "xhtml"/"html" are expected parity-clean and only
   // "html-fallback" (malformed content) predicts parity risk.
   parseMode: z.enum(["xhtml", "html", "html-fallback"]),
@@ -102,7 +102,7 @@ function columnLengthIssue(
 export const alignmentArtifactSchema = z
   .strictObject({
     schemaVersion: z.literal(ALIGNMENT_ARTIFACT_SCHEMA_VERSION),
-    // Reserved for future packed-column codecs (design D4); empty for now.
+    // Reserved for future packed-column codecs; empty for now.
     features: z.array(z.string()),
     // Public, browser-served block (Codex review #1): no filesystem paths.
     // `root` is the root NAME (e.g. "fixtures" | "private"), not a directory.
