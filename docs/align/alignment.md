@@ -127,14 +127,13 @@ identical words in each gap after step 2 would reach only 93.29% VTT coverage
 (study).
 
 1. **One-for-one differences** like grey / gray and repeatedly misheard names.
-   Sound alone is risky (2.9% chance rate for words sounding the same and
-   spelled alike, study). In gaps of one word per side, pairs learned in each
+   Sound alone is risky (same sound: 2.9% chance rate with similar spelling,
+   9.3% without, study). In gaps of one word per side, pairs learned in each
    book's first half gave the printed word 95,984 of 97,703 times they applied
    in the second (study).
    - Check short matches against the words around them. That could catch many
-     wrong matches where the sentence differs. Include the 15 step 4 matches
-     shortened to one word by overlap with an earlier match
-     ([counted 2026-12-27](https://github.com/daneroo/prosodio/issues/125)).
+     wrong matches where the sentence differs. Include step 4 matches that an
+     overlap shortened to one word.
    - Highlight a differing word when its neighbors fix its place, but count it
      apart from matched words.
 2. **Label long gaps** as credits, interviews, repeated audio or a wrong EPUB.
