@@ -1,7 +1,7 @@
 /**
  * The last few alignments the player used, in memory. A book is looked up by
- * its id and the dates of its transcript and EPUB; the least recently used
- * one is dropped first. Nothing is written to disk.
+ * its id and its two files, transcript and EPUB, each by path and date; the
+ * least recently used one is dropped first. Nothing is written to disk.
  *
  * A code change has to empty it, so an instance belongs in module scope (see
  * server/handlers/alignment.ts), never on globalThis like the library: the dev
@@ -24,19 +24,19 @@ export function createAlignmentMemory(options: {
 }): ReadAlignment {
   const { size, compute, log = console.log } = options;
   // Least recently used first: a Map keeps insertion order.
-  const held = new Map<string, { dates: string; alignment: AlignmentBytes }>();
+  const held = new Map<string, { files: string; alignment: AlignmentBytes }>();
   const computing = new Map<string, Promise<AlignmentBytes>>();
 
   return async (source) => {
-    const dates = fileDates(source);
+    const files = filesKey(source);
     const remembered = held.get(source.bookId);
-    if (remembered?.dates === dates) {
-      hold(source.bookId, dates, remembered.alignment);
+    if (remembered?.files === files) {
+      hold(source.bookId, files, remembered.alignment);
       logUse(source, "remembered", remembered.alignment);
       return remembered.alignment;
     }
 
-    const key = `${source.bookId} ${dates}`;
+    const key = `${source.bookId} ${files}`;
     const underway = computing.get(key);
     if (underway) {
       const alignment = await underway;
@@ -50,7 +50,7 @@ export function createAlignmentMemory(options: {
     try {
       const alignment = await promise;
       const elapsedMs = Math.round(performance.now() - started);
-      hold(source.bookId, dates, alignment);
+      hold(source.bookId, files, alignment);
       logUse(source, `computed in ${elapsedMs}ms`, alignment);
       return alignment;
     } finally {
@@ -60,11 +60,11 @@ export function createAlignmentMemory(options: {
 
   function hold(
     bookId: string,
-    dates: string,
+    files: string,
     alignment: AlignmentBytes,
   ): void {
     held.delete(bookId);
-    held.set(bookId, { dates, alignment });
+    held.set(bookId, { files, alignment });
     for (const oldest of held.keys()) {
       if (held.size <= size) break;
       held.delete(oldest);
@@ -85,6 +85,10 @@ export function createAlignmentMemory(options: {
   }
 }
 
-function fileDates({ vttPath, epubPath }: AlignmentSource): string {
-  return `${statSync(vttPath).mtimeMs} ${statSync(epubPath).mtimeMs}`;
+/** Which files, and their dates: a rescan can choose another EPUB for a book.
+ * Holds paths, so it stays in this module. */
+function filesKey({ vttPath, epubPath }: AlignmentSource): string {
+  return JSON.stringify(
+    [vttPath, epubPath].map((path) => [path, statSync(path).mtimeMs]),
+  );
 }

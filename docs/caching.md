@@ -40,9 +40,9 @@ audiobook, in `data/bookplayer/cache/index.json`.
 A change to the matcher changes every alignment, and no file date shows it. So
 alignments are not written to disk.
 
-- The player's server remembers the last few in memory, keyed by book and the
-  dates of its transcript and EPUB. A restart empties it, and so does a code
-  change on the dev server.
+- The player's server remembers the last few in memory, keyed by book and its
+  two files, transcript and EPUB, each by path and date. A restart empties it,
+  and so does a code change on the dev server.
 - `rememberedAlignments` in bookplayer's `config.ts` sets how many; 0 turns it
   off. The server logs each use with its size, gzipped as it is held.
 - The lab's alignment page of a book always computes. The list page shows the

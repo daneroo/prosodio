@@ -72,6 +72,50 @@ describe("createAlignmentMemory", () => {
     },
   );
 
+  describe.each(["vttPath", "epubPath"] as const)(
+    "another file as %s, with the same dates",
+    (file) => {
+      const date = "2020-01-02T03:04:05Z";
+
+      /** The same book twice, the second time with another file. */
+      function rescannedBook(): [AlignmentSource, AlignmentSource] {
+        const before = fakeBook("a");
+        const after = { ...before, [file]: fakeBook("other")[file] };
+        for (const source of [before, after]) {
+          setDate(source.vttPath, date);
+          setDate(source.epubPath, date);
+        }
+        return [before, after];
+      }
+
+      test("computes again, and replaces the old entry", async () => {
+        const { read, computed, lines } = countingMemory(5);
+        const [before, after] = rescannedBook();
+        const first = await read(before);
+        const second = await read(after);
+        expect(second.etag).not.toBe(first.etag);
+        expect(await read(after)).toBe(second);
+        expect(computed).toEqual(["a", "a"]);
+        expect(lines.at(-1)).toContain("; 1 held,");
+        expect(lines.join()).not.toContain(tmpdir());
+      });
+
+      test.each([0, 2])(
+        "size %p: does not share a computation under way",
+        async (size) => {
+          const { read, computed } = countingMemory(size);
+          const [before, after] = rescannedBook();
+          const [first, second] = await Promise.all([
+            read(before),
+            read(after),
+          ]);
+          expect(second.etag).not.toBe(first.etag);
+          expect(computed).toEqual(["a", "a"]);
+        },
+      );
+    },
+  );
+
   test("drops the book used longest ago", async () => {
     const { read, computed } = countingMemory(2);
     const [a, b, c] = [fakeBook("a"), fakeBook("b"), fakeBook("c")];
