@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+  chooseEpub,
   classifyMatch,
   makeBookId,
   normalizeBasename,
@@ -190,6 +191,74 @@ describe("scanRoot grouping", () => {
     expect(books[0]?.epubMatch).toBe("near");
   });
 
+  describe("a folder with several epubs", () => {
+    test("the one named like the audiobook wins over an earlier name", () => {
+      const root = makeRoot();
+      addBook(root, "omnibus", [
+        "Author - Series 1 - Book One.m4b",
+        "Author - Series - Omnibus.epub",
+        "Author - Series 1 - Book One.epub",
+        "cover.jpg",
+      ]);
+
+      const { books } = scanRoot(root);
+      expect(books[0]?.epubRelPath).toBe(
+        join("omnibus", "Author - Series 1 - Book One.epub"),
+      );
+      expect(books[0]?.epubMatch).toBe("exact");
+    });
+
+    test("without one named like the audiobook, the first by name wins", () => {
+      const root = makeRoot();
+      addBook(root, "others", [
+        "Book One.m4b",
+        "Second Edition.epub",
+        "First Edition.epub",
+        "cover.jpg",
+      ]);
+
+      const { books } = scanRoot(root);
+      expect(books[0]?.epubRelPath).toBe(join("others", "First Edition.epub"));
+      expect(books[0]?.epubMatch).toBe("mismatch");
+    });
+
+    test("a name differing only in case is still named like the audiobook", () => {
+      const root = makeRoot();
+      addBook(root, "case", [
+        "Book One.m4b",
+        "A Collection.epub",
+        "book one.epub",
+        "cover.jpg",
+      ]);
+
+      const { books } = scanRoot(root);
+      expect(books[0]?.epubRelPath).toBe(join("case", "book one.epub"));
+      expect(books[0]?.epubMatch).toBe("near");
+    });
+
+    // Not on disk: a case-insensitive volume can't hold both names.
+    test("the exact name wins over one differing in case", () => {
+      expect(chooseEpub("Book One", ["BOOK ONE.epub", "Book One.epub"])).toBe(
+        "Book One.epub",
+      );
+    });
+
+    test("a name differing in punctuation is not", () => {
+      const root = makeRoot();
+      addBook(root, "punctuation", [
+        "The Book's Name.m4b",
+        "A Collection.epub",
+        "The Books Name.epub",
+        "cover.jpg",
+      ]);
+
+      const { books } = scanRoot(root);
+      expect(books[0]?.epubRelPath).toBe(
+        join("punctuation", "A Collection.epub"),
+      );
+    });
+  });
+
   test("vtt exact name is present and hasVtt true", () => {
     const root = makeRoot();
     addBook(root, "vtt-exact", ["Vtt Exact.m4b", "cover.jpg"]);
@@ -220,6 +289,21 @@ describe("scanRoot grouping", () => {
     const { books } = scanRoot(root);
     expect(books[0]?.vttMatch).toBe("absent");
     expect(books[0]?.hasVtt).toBe(false);
+  });
+
+  test("transcripts no audiobook is named like are listed by name", () => {
+    const root = makeRoot();
+    addBook(root, "kept", ["Kept.m4b", "cover.jpg"]);
+    addBook(root, "no-cover", ["Bare.m4b"]);
+    addBook(root, "near", ["Nearly Right.m4b", "cover.jpg"]);
+    for (const name of ["Kept", "Orphan", "Bare", "nearly right"]) {
+      writeFileSync(join(root.transcriptionsDir, `${name}.vtt`), "WEBVTT");
+    }
+
+    expect(scanRoot(root).transcriptsWithoutAudiobook).toEqual([
+      "nearly right",
+      "Orphan",
+    ]);
   });
 
   test("CorpusRoot with no transcriptionsDir: every book reads vttMatch absent (bare-path staging)", () => {

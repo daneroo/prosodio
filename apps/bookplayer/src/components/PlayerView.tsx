@@ -28,11 +28,7 @@ import {
   selectView,
   showsLinkToggle,
 } from "#/lib/player-rules";
-import type {
-  EbookNavigation,
-  Effect,
-  TranscriptView,
-} from "#/lib/player-rules";
+import type { EbookNavigation, Effect } from "#/lib/player-rules";
 import { tokenInfoAt } from "#/lib/token-info";
 import { seekTargetForBookPoint, usePlayerSync } from "#/lib/player-sync";
 import type { ActiveTokenInfo } from "#/lib/player-sync";
@@ -41,6 +37,7 @@ import type {
   EbookChapterId,
   EbookChapterSnapshot,
 } from "#/lib/ebook-chapters";
+import { useTranscriptPanelChoices } from "#/lib/transcript-panel-choices";
 import { useWakeLock } from "#/lib/wake-lock";
 import type { BookRow } from "#/server/library";
 import type {
@@ -56,19 +53,14 @@ type LocateFailure = Extract<LocateResult, { ok: false }>;
 const isPageVisible = () =>
   typeof document === "undefined" || document.visibilityState === "visible";
 
-/** Global, not per-book: whether the transcript panel is shown. (The key keeps
- * its original name so stored preferences survive.) */
-const ALIGN_OPEN_KEY = "bookplayer:align-open";
-
-/** Global, not per-book: the listener's chosen transcript view. */
-const TRANSCRIPT_VIEW_KEY = "bookplayer:transcript-view";
-
 const EpubReader = lazy(() =>
   import("#/components/EpubReader").then((m) => ({ default: m.EpubReader })),
 );
 
 interface PlayerViewProps {
   book: BookRow;
+  /** Present: a visit, opened at this time (lib/player-visit.ts). */
+  visitTime?: number;
   /** Seconds into the audiobook; drives the active token/cue. null while
    *  unknown (follow mode before its first tick). */
   audioPosition: number | null;
@@ -89,6 +81,7 @@ interface PlayerViewProps {
 // (plus the transcript panel), and the bottom bar its caller supplies.
 export function PlayerView({
   book,
+  visitTime,
   audioPosition,
   onSeek,
   onSkip,
@@ -134,41 +127,14 @@ export function PlayerView({
   }, []);
   // Transcript panel: default on (plan D3) whenever both sides exist.
   const canAlign = book.hasEpub && book.hasVtt;
-  const [alignOpen, setAlignOpen] = useState(canAlign);
+  const panel = useTranscriptPanelChoices({
+    openAtFirst: canAlign,
+    visiting: visitTime !== undefined,
+    localMode: onSeek !== undefined,
+  });
+  const alignOpen = panel.open;
   // A VTT without an EPUB: the panel is the main area, always shown, no toggle.
   const transcriptOnly = book.hasVtt && !book.hasEpub;
-  // Persisted globally (a layout preference, like the reader theme). Read
-  // after mount, not in the initializer: the server can't see localStorage,
-  // so reading it during render would mismatch hydration.
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(ALIGN_OPEN_KEY);
-      if (stored !== null) setAlignOpen(stored === "1");
-    } catch {
-      /* persistence is best-effort */
-    }
-  }, []);
-  const toggleAlign = useCallback(() => {
-    const next = !alignOpen;
-    setAlignOpen(next);
-    try {
-      localStorage.setItem(ALIGN_OPEN_KEY, next ? "1" : "0");
-    } catch {
-      /* persistence is best-effort */
-    }
-  }, [alignOpen]);
-  // The listener's view choice, a global preference (like the panel's open
-  // state above, read after mount). The view actually shown comes from the
-  // player rules; a fallback to the cues view never overwrites this.
-  const [viewChoice, setViewChoice] = useState<TranscriptView>("alignment");
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(TRANSCRIPT_VIEW_KEY);
-      if (stored === "alignment" || stored === "cues") setViewChoice(stored);
-    } catch {
-      /* persistence is best-effort */
-    }
-  }, []);
   // Link (plan D6, there "reader follow"): while linked, the ebook panel
   // keeps the active matched token in view; any manual ebook navigation
   // unlinks it.
@@ -180,22 +146,14 @@ export function PlayerView({
   // works with it closed.
   const sync = usePlayerSync(book.id, audioPosition, canAlign);
   const viewSelection = selectView({
-    stored: viewChoice,
+    stored: panel.view,
     hasEpub: book.hasEpub,
     alignment: sync.status,
   });
   // The toggle shows only when both views are possible, so the view shown is
-  // the stored choice; flipping it stores the other one.
-  const toggleView = useCallback(() => {
-    const next: TranscriptView =
-      viewSelection.view === "alignment" ? "cues" : "alignment";
-    setViewChoice(next);
-    try {
-      localStorage.setItem(TRANSCRIPT_VIEW_KEY, next);
-    } catch {
-      /* persistence is best-effort */
-    }
-  }, [viewSelection.view]);
+  // the choice; flipping it chooses the other one.
+  const toggleView = () =>
+    panel.chooseView(viewSelection.view === "alignment" ? "cues" : "alignment");
 
   const submitSearch = useCallback(
     (event: FormEvent) => {
@@ -596,6 +554,7 @@ export function PlayerView({
       view={viewSelection.view}
       showToggle={viewSelection.toggle}
       onToggleView={toggleView}
+      steps={panel.steps}
       prepared={sync.prepared}
       status={sync.status}
       audioPosition={audioPosition}
@@ -634,7 +593,7 @@ export function PlayerView({
           canAlign && (
             <button
               type="button"
-              onClick={toggleAlign}
+              onClick={panel.toggleOpen}
               className={`p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
                 alignOpen ? "text-primary" : "text-quiet"
               }`}

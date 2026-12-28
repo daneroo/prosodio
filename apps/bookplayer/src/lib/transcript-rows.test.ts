@@ -32,6 +32,8 @@ interface CueSpec {
   tokens: Array<[number, number]>;
   /** Which of the tokens matched no ebook word. */
   unmatched?: Array<number>;
+  /** The step of each token; 1 when absent. */
+  steps?: Array<number>;
 }
 
 function fixture({
@@ -47,6 +49,7 @@ function fixture({
   const charEnd: Array<number> = [];
   const cueIndex: Array<number> = [];
   const epubSeq: Array<number> = [];
+  const tokenStep: Array<number> = [];
   const cueTokenStart: Array<number> = [];
   const cueTokenCount: Array<number> = [];
   cues.forEach((cue, index) => {
@@ -54,6 +57,9 @@ function fixture({
     cueTokenCount.push(cue.tokens.length);
     cue.tokens.forEach(([start, end], token) => {
       epubSeq.push(cue.unmatched?.includes(token) ? -1 : charStart.length);
+      tokenStep.push(
+        cue.unmatched?.includes(token) ? -1 : (cue.steps?.[token] ?? 1),
+      );
       charStart.push(start);
       charEnd.push(end);
       cueIndex.push(index);
@@ -78,7 +84,7 @@ function fixture({
     tokenStart: new Array<number>(tokenCount).fill(0),
     tokenEnd: new Array<number>(tokenCount).fill(0),
     epubSeq,
-    matchedRatio: cues.map(() => 0),
+    tokenStep,
     gapEpubTokens,
     leadingGapEpubTokens,
     cueTokenStart,
@@ -192,6 +198,46 @@ describe("a cue's words and marks", () => {
     ]);
   });
 
+  test("each matched word has its step, and so has the text inside a phrase", () => {
+    const steps: Array<CueSpec> = [
+      {
+        startSec: 1,
+        text: "«one, two x three four»",
+        tokens: [
+          [1, 4],
+          [6, 9],
+          [10, 11],
+          [12, 17],
+          [18, 22],
+        ],
+        steps: [2, 2, 0, 2, 4],
+        unmatched: [2],
+      },
+    ];
+    const prepared = fixture({ cues: steps, gapEpubTokens: [3] });
+    const [row] = rowsOf(prepared);
+
+    expect(
+      rowParts(row!, steps, prepared).map(({ text, step }) => [text, step]),
+    ).toEqual([
+      ["«", null],
+      ["one", 2],
+      [", ", 2],
+      ["two", 2],
+      [" ", null],
+      ["x", null],
+      [" ", null],
+      ["three", 2],
+      [" ", null],
+      ["four", 4],
+      ["»", null],
+      ["~3 words~", null],
+    ]);
+    // The cues view knows no steps.
+    const [cue] = buildRows(steps, null);
+    expect(rowParts(cue!, steps, null).map(({ step }) => step)).toEqual([null]);
+  });
+
   test("keys are unique in a row", () => {
     const prepared = fixture({ cues, gapEpubTokens: [1, 1, 1] });
     for (const row of rowsOf(prepared)) {
@@ -257,8 +303,8 @@ three
         activeRoot: { name: "fixtures", corporaDir, transcriptionsDir },
         dataDir: join(base, "data"),
         cacheFile: join(base, "data", "cache", "index.json"),
-        evidenceDir: join(base, "data", "evidence"),
         ffprobeConcurrency: 2,
+        rememberedAlignments: 0,
         audiobookshelf: null,
       };
       const [book] = scanRoot(config.activeRoot).books;

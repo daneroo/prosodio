@@ -29,6 +29,18 @@ const config = defineConfig({
         route: "/api/alignment/:bookId",
         handler: "./server/handlers/alignment.ts",
       },
+      {
+        route: "/api/lab/alignment/:bookId",
+        handler: "./server/handlers/lab-alignment.ts",
+      },
+      {
+        route: "/api/lab/alignment-results",
+        handler: "./server/handlers/lab-alignment-results.ts",
+      },
+      {
+        route: "/api/lab/alignment-run",
+        handler: "./server/handlers/lab-alignment-run.ts",
+      },
       { route: "/api/audio/:bookId", handler: "./server/handlers/audio.ts" },
       { route: "/api/cover/:bookId", handler: "./server/handlers/cover.ts" },
       { route: "/api/epub/:bookId", handler: "./server/handlers/epub.ts" },

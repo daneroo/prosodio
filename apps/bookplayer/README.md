@@ -36,10 +36,9 @@ and
 - `bun run build` then `bun run start` — production build + serve
 - `bun run scripts/burn-in --help` — private-corpus browser and RSS probe
 - Quality gates are root-level: `bun run ci` from the repo root
-- Volatile state: `data/bookplayer/{cache,evidence}` (gitignored); `cache/`
-  holds the metadata index (`index.json`) and per-book alignment artifacts
-  (`<bookId>.alignment.{json,json.gz,key.json}`) keyed by schema version +
-  source mtimes — delete a file to force recompute
+- `data/bookplayer/cache/` (gitignored, can be deleted any time) holds the
+  metadata index (`index.json`) and the locate sweep reports. No alignment is
+  written to disk.
 
 ## Setup
 
@@ -58,31 +57,47 @@ and
   dispatches media-element requests (`Sec-Fetch-Dest` image/audio) to routes in
   its own routing table.
 - Canonical record: one `.m4b` + `cover.jpg|png` per directory; `.epub` and a
-  basename-matched `.vtt` (from the transcriptions dir) are capabilities.
+  basename-matched `.vtt` (from the transcriptions dir) are capabilities. Of
+  several EPUBs, the one named like the audiobook wins, else the first by name.
 - Progress (audio position, EPUB CFI, filters) lives in `localStorage`.
+- Player addresses: `/player/:bookId` plays the book from the saved audio
+  position; `?follow=audiobookshelf` is follow mode; `?at=<seconds>` is a visit
+  (what it shows and leaves alone: `src/lib/player-visit.ts`). A missing,
+  malformed, negative or too late time opens the book normally, and follow mode
+  ignores it. Link to a visit with `playerVisit(bookId, sec, audioSec)`, which
+  gives the props of a `Link` or `navigate`, or null where the player would open
+  the book normally instead.
 - `GET /api/alignment/:bookId` (`server/handlers/alignment.ts`) serves the
-  versioned `AlignmentArtifact` (`@prosodio/align`) as pure bytes: `ETag`
-  (`W/"a<schemaVersion>-<vttMtimeMs>-<epubMtimeMs>"`), `If-None-Match` -> 304,
-  gzip variant when `Accept-Encoding` allows, `Cache-Control: no-cache`. First
-  call for a book computes and caches the artifact — can take minutes on large
-  private books, same UX as before. The client derives everything else
-  (`@prosodio/align/browser`: token times, epubSeq, cue aggregates, locator
-  lookup) — no server-side join.
-- Alignment cache:
-  `data/bookplayer/cache/<bookId>.alignment.{json,json.gz,key.json}`.
-  `.key.json` is the staleness sidecar (`schemaVersion`, `vttMtimeMs`,
-  `epubMtimeMs` only — no filesystem paths; the artifact is a browser-served
-  asset).
+  versioned `AlignmentArtifact` (`@prosodio/align`) to the player and Locate:
+  `If-None-Match` -> 304, gzipped when `Accept-Encoding` allows,
+  `Cache-Control: no-cache`. `GET /api/lab/alignment/:bookId` serves the lab's
+  book page. What is remembered and what is computed:
+  [caching.md](../../docs/caching.md). The client derives everything else
+  (`@prosodio/align/browser`: token times, epubSeq, steps, cue aggregates,
+  locator lookup) — no server-side join.
+- Dev-only `/lab/alignment` shows the last full run over every book
+  (`GET /api/lab/alignment-results`), the same results file the align CLI
+  writes. "Run all" starts a new one (`/api/lab/alignment-run`: `POST` starts,
+  `GET` tells how far it is). It runs in worker processes of the server, so it
+  goes on when the page is closed and stops when the server does. Only a run
+  that completes replaces the results.
+- Dev-only `/lab/alignment/:bookId` counts one book with the full run's own code
+  (`@prosodio/align/evaluation`), so on the same files and steps its numbers are
+  the book's row on the list. Each place links to a visit at a matched word
+  (`placeVisitTime` in `src/components/lab/places.ts`), because the ebook only
+  moves to one: a gap opens on the last matched word before it. Without a time
+  before the end of the audio, or while its length isn't known, there is a note
+  instead of the link.
 - EPUB locate (`EpubReader.tsx`) validates whole-section parity
   (`checkSectionParity`, `@prosodio/align/browser`) once per section href before
   trusting any token locate in it; a parity failure warns once per section (not
   once per token) and the section is marked unlocatable.
 - Extraction parse mode is extension-driven, mirroring epub.js
-  (`parserPreferenceForHref`, `packages/align/src/epub-extract.ts`; design
-  D10/H1): `.xhtml`/`.xht` -> XML-first; `.html`/`.htm` -> straight HTML parse,
-  even when the content is well-formed XHTML (matching the browser matters more
-  than parser purity). `ParseMode` = `xhtml | html | html-fallback` —
-  `html-fallback` is malformed content forced through the lenient HTML parser:
+  (`parserPreferenceForHref`, `packages/align/src/epub-extract.ts`):
+  `.xhtml`/`.xht` -> XML-first; `.html`/`.htm` -> straight HTML parse, even when
+  the content is well-formed XHTML (matching the browser matters more than
+  parser purity). `ParseMode` = `xhtml | html | html-fallback` — `html-fallback`
+  is malformed content forced through the lenient HTML parser:
   predicted-unlocatable, since epub.js hits the same malformed markup and gets a
   parsererror tree.
 - Dev-only `/lab/locate/:bookId` (`src/routes/lab.locate.$bookId.tsx`) sweeps

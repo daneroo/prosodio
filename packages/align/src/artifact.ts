@@ -1,28 +1,19 @@
-// The versioned columnar alignment artifact — the single wire/cache format
-// consumed by the CLI report projection, the bookplayer server cache, and the
-// browser client. Every TS type is inferred from its Zod schema (never
-// hand-written in parallel); strictObject rejects undeclared fields.
+// The versioned columnar alignment artifact — the single format consumed
+// by the bookplayer server and the browser client.
+// Every TS type is inferred from its Zod schema (never hand-written in
+// parallel); strictObject rejects undeclared fields.
 // Determinism: no run-instant, hostname, or wall-clock value may appear here
 // — the VTT provenance block is source data read from the input file, so
 // identical inputs still serialize byte-identically.
 //
-// Wire principle (design D4): row objects only for small tables (spans,
-// gaps, spines, metrics); plain parallel JSON `number[]` columns for cue- and
+// Wire principle: row objects only for small tables (spans, gaps, spines,
+// metrics); plain parallel JSON `number[]` columns for cue- and
 // token-scale data. No base64, no typed arrays on the wire.
 import { z } from "zod";
 import type { BookAlignment } from "./align-book.ts";
 import { config } from "./config.ts";
 
-export const ALIGNMENT_ARTIFACT_SCHEMA_VERSION = 3;
-
-export const spanEvidenceSchema = z.strictObject({
-  kind: z.literal("exact-unique-ngram"),
-  ngramSize: z.number().int().positive(),
-  uniquenessScope: z.enum(["global", "gap"]),
-  anchors: z.number().int().positive(),
-  extendedLeft: z.number().int().nonnegative(),
-  extendedRight: z.number().int().nonnegative(),
-});
+export const ALIGNMENT_ARTIFACT_SCHEMA_VERSION = 6;
 
 export const gapSchema = z.strictObject({
   vttStart: z.number().int().nonnegative(),
@@ -31,20 +22,16 @@ export const gapSchema = z.strictObject({
   epubEnd: z.number().int().nonnegative(),
 });
 
-export const passStatsSchema = z.strictObject({
-  passId: z.string(),
-  candidates: z.number().int().nonnegative(),
-  selected: z.number().int().nonnegative(),
-  survivalRate: z.number(),
-  acceptedSpans: z.number().int().nonnegative(),
+export const matchingStepSchema = z.strictObject({
+  phraseLength: z.number().int().positive(),
+  gapLimit: z.number().int().nonnegative().optional(),
 });
 
-export const distributionSchema = z.strictObject({
-  count: z.number().int().nonnegative(),
-  min: z.number(),
-  max: z.number(),
-  mean: z.number(),
-  median: z.number(),
+export const stepRecordSchema = matchingStepSchema.extend({
+  step: z.number().int().positive(),
+  spans: z.number().int().nonnegative(),
+  wordsGained: z.number().int().nonnegative(),
+  vttCoverage: z.number(),
 });
 
 export const spineStatsSchema = z.strictObject({
@@ -59,52 +46,28 @@ export const spineStatsSchema = z.strictObject({
   lowMatch: z.boolean(),
 });
 
-export const anomalySchema = z.strictObject({
-  gap: gapSchema,
-  seconds: z.number(),
-  impliedWpm: z.number().nullable(),
-  wordRatio: z.number().nullable(),
-  reasons: z.array(z.string()),
-});
-
-export const densityBucketSchema = z.strictObject({
-  startSec: z.number(),
-  anchorSpans: z.number().int().nonnegative(),
-});
-
 export const metricsSchema = z.strictObject({
-  passes: z.array(passStatsSchema),
-  vttTokens: z.number().int().nonnegative(),
   epubTokens: z.number().int().nonnegative(),
-  vttMatchedTokens: z.number().int().nonnegative(),
-  epubMatchedTokens: z.number().int().nonnegative(),
   vttCoverage: z.number(),
   epubCoverage: z.number(),
   spanCount: z.number().int().nonnegative(),
   gapCount: z.number().int().nonnegative(),
-  gapVttTokens: distributionSchema,
-  gapEpubTokens: distributionSchema,
-  gapSeconds: distributionSchema,
   spines: z.array(spineStatsSchema),
-  anchorDensity: z.array(densityBucketSchema),
-  anomalies: z.array(anomalySchema),
-  warnings: z.array(z.string()),
 });
 
 const spanSchema = z.strictObject({
-  passId: z.string(),
+  step: z.number().int().positive(),
   // Half-open flat-token ranges, both sides.
   vttStart: z.number().int().nonnegative(),
   vttEnd: z.number().int().nonnegative(),
   epubStart: z.number().int().nonnegative(),
   epubEnd: z.number().int().nonnegative(),
-  evidence: spanEvidenceSchema,
 });
 
 const spineSchema = z.strictObject({
   href: z.string(),
-  // Which parser produced this section's tree server-side (design D10,
-  // resolved — plan bookplayer-locate-hardening H1/H2): chosen by extension,
+  // Which parser produced this section's tree server-side (resolved —
+  // plan bookplayer-locate-hardening H1/H2): chosen by extension,
   // mirroring epub.js, so "xhtml"/"html" are expected parity-clean and only
   // "html-fallback" (malformed content) predicts parity risk.
   parseMode: z.enum(["xhtml", "html", "html-fallback"]),
@@ -129,13 +92,10 @@ function columnLengthIssue(
 export const alignmentArtifactSchema = z
   .strictObject({
     schemaVersion: z.literal(ALIGNMENT_ARTIFACT_SCHEMA_VERSION),
-    // Reserved for future packed-column codecs (design D4); empty for now.
+    // Reserved for future packed-column codecs; empty for now.
     features: z.array(z.string()),
     // Public, browser-served block (Codex review #1): no filesystem paths.
     // `root` is the root NAME (e.g. "fixtures" | "private"), not a directory.
-    // Absolute paths (vttPath/epubPath/m4bPath) live only in the server cache
-    // sidecar and the local CLI report projection (apps/align/lib/report.ts's
-    // ReportSource); they never reach this artifact.
     source: z.strictObject({
       root: z.string(),
       base: z.string(),
@@ -145,8 +105,6 @@ export const alignmentArtifactSchema = z
     }),
     config: z.strictObject({
       normalizationPolicy: z.string(),
-      pass1NgramSize: z.number().int().positive(),
-      proofNgramSize: z.number().int().positive(),
       extraction: z.strictObject({
         includeNonLinearSpineItems: z.boolean(),
         excludedElements: z.array(z.string()),
@@ -157,6 +115,8 @@ export const alignmentArtifactSchema = z
     match: z.strictObject({
       spans: z.array(spanSchema),
       gaps: z.array(gapSchema),
+      // The steps this alignment was run with, and what each one did.
+      steps: z.array(stepRecordSchema),
       metrics: metricsSchema,
     }),
     vtt: z.strictObject({
@@ -380,9 +340,9 @@ export const alignmentArtifactSchema = z
 
 export type AlignmentArtifact = z.infer<typeof alignmentArtifactSchema>;
 
-// Deliberately narrower than apps/align/lib/report.ts's ReportSource: this
-// is the only input buildAlignmentArtifact accepts, so it cannot smuggle
-// filesystem paths into the public artifact even by accident.
+// Deliberately narrow: beside the alignment, this is the only input
+// buildAlignmentArtifact accepts, so it cannot smuggle filesystem paths into
+// the public artifact even by accident.
 export interface ArtifactSource {
   root: string;
   base: string;
@@ -409,8 +369,6 @@ export function buildAlignmentArtifact(
     },
     config: {
       normalizationPolicy: config.normalizationPolicy,
-      pass1NgramSize: config.passes.pass1NgramSize,
-      proofNgramSize: config.passes.proofNgramSize,
       extraction: {
         includeNonLinearSpineItems:
           alignment.epub.config.includeNonLinearSpineItems,
@@ -421,14 +379,14 @@ export function buildAlignmentArtifact(
     },
     match: {
       spans: alignment.spans.map((span) => ({
-        passId: span.passId,
+        step: span.step,
         vttStart: span.vttStart,
         vttEnd: span.vttEnd,
         epubStart: span.epubStart,
         epubEnd: span.epubEnd,
-        evidence: span.evidence,
       })),
       gaps: alignment.gaps.map((gap) => ({ ...gap })),
+      steps: alignment.steps.map((record) => ({ ...record })),
       metrics: alignment.metrics,
     },
     vtt: {

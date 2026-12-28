@@ -131,8 +131,7 @@ export function readSweep(
  * already on disk (readSweepFile -> merge -> write whole; a v1 or corrupt
  * file on disk reads as absent per readSweepFile, so it's silently replaced
  * rather than merged into). mkdir -p's the cache dir, writes compact JSON
- * (sweep files run ~1 MB+; no pretty-printing, same call as
- * artifact-cache.ts). */
+ * (sweep files run ~1 MB+; no pretty-printing). */
 export function writeSweep(
   path: string,
   bookId: string,

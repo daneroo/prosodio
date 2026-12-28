@@ -3,7 +3,7 @@ import { normalizeText } from "./normalize.ts";
 
 const norms = (raw: string) => normalizeText(raw).tokens.map((t) => t.norm);
 
-describe("strict Pass 1 normalization", () => {
+describe("strict normalization", () => {
   test("lowercases and treats punctuation as boundaries", () => {
     expect(norms('"And what is the use of a book?" thought Alice')).toEqual([
       "and",
@@ -48,7 +48,7 @@ describe("strict Pass 1 normalization", () => {
       "30",
     ]);
     // NFKC expands ½ to 1⁄2 with no boundary before it, so 3½ -> "31", "2" —
-    // identical to the design's whole-string reference normalizer.
+    // identical to a whole-string reference normalizer.
     expect(norms("3½")).toEqual(["31", "2"]);
   });
 
@@ -63,7 +63,7 @@ describe("strict Pass 1 normalization", () => {
   });
 });
 
-test("one-pass output equals the design's whole-string reference pipeline", () => {
+test("one-pass output equals the whole-string reference pipeline", () => {
   const samples = [
     '"And what is the use of a book?" thought Alice.',
     "don’t — Alice's well-known waistcoat-pocket",

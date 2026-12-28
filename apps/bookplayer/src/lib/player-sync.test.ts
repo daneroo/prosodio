@@ -41,7 +41,7 @@ function fixtureArtifact(): AlignmentArtifact {
   const segTextLen = segRanges.map((range) => range.end - range.start);
 
   return {
-    schemaVersion: 3,
+    schemaVersion: 6,
     features: [],
     source: {
       root: "fixtures",
@@ -51,8 +51,6 @@ function fixtureArtifact(): AlignmentArtifact {
     },
     config: {
       normalizationPolicy: "strict-nfkc-v1",
-      pass1NgramSize: 6,
-      proofNgramSize: 4,
       extraction: {
         includeNonLinearSpineItems: true,
         excludedElements: ["head", "script", "style"],
@@ -66,39 +64,22 @@ function fixtureArtifact(): AlignmentArtifact {
       // side of the span, for the two snap/refusal cases below.
       spans: [
         {
-          passId: "p1",
+          step: 1,
           vttStart: 0,
           vttEnd: 2,
           epubStart: 1,
           epubEnd: 3,
-          evidence: {
-            kind: "exact-unique-ngram",
-            ngramSize: 3,
-            uniquenessScope: "global",
-            anchors: 1,
-            extendedLeft: 0,
-            extendedRight: 0,
-          },
         },
       ],
       gaps: [],
+      steps: [],
       metrics: {
-        passes: [],
-        vttTokens: 2,
         epubTokens: 4,
-        vttMatchedTokens: 2,
-        epubMatchedTokens: 2,
         vttCoverage: 1,
         epubCoverage: 0.5,
         spanCount: 1,
         gapCount: 0,
-        gapVttTokens: { count: 0, min: 0, max: 0, mean: 0, median: 0 },
-        gapEpubTokens: { count: 0, min: 0, max: 0, mean: 0, median: 0 },
-        gapSeconds: { count: 0, min: 0, max: 0, mean: 0, median: 0 },
         spines: [],
-        anchorDensity: [],
-        anomalies: [],
-        warnings: [],
       },
     },
     vtt: {

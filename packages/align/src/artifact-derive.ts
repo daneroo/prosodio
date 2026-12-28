@@ -1,7 +1,7 @@
 /**
- * Browser-safe derive helpers over AlignmentArtifact (design D4 / plan T1.3):
- * per-token times, epub sequence numbers, per-cue aggregates, active-token
- * lookup, and the two point-read accessors (epub locator, raw token text).
+ * Browser-safe derive helpers over AlignmentArtifact: per-token times, epub
+ * sequence numbers, per-cue aggregates, active-token lookup, and the two
+ * point-read accessors (epub locator, raw token text).
  * Nothing here is stored on the wire — the artifact carries only the columns
  * these helpers read; every value below is recomputed client-side in one
  * derive pass (see apps/bookplayer/src/lib/alignment-client.ts, T4.1).
@@ -20,8 +20,7 @@ import type { DomTokenLocator } from "./epub-dom-path.ts";
  * Run the callback once per contiguous run of tokens sharing a cue. Relies on
  * the artifact invariant that vtt.tokens.cueIndex is non-decreasing, so each
  * cue's tokens are a single contiguous slice — one linear pass suffices for
- * every per-cue derive below (deriveTokenTimes, deriveTokenEndTimes,
- * deriveCueAggregates).
+ * the per-cue derives below (deriveTokenTimes, deriveTokenEndTimes).
  */
 function forEachCueRun(
   cueIndex: ReadonlyArray<number>,
@@ -109,9 +108,18 @@ export function deriveEpubSeq(
   return epubSeq;
 }
 
+/** The step that matched each VTT word (`MatchedSpan.step`), by flat VTT seq; -1
+ * where unmatched. */
+export function deriveTokenSteps(
+  spans: AlignmentArtifact["match"]["spans"],
+  vttTokenCount: number,
+): number[] {
+  const steps = new Array<number>(vttTokenCount).fill(-1);
+  for (const span of spans) steps.fill(span.step, span.vttStart, span.vttEnd);
+  return steps;
+}
+
 export interface CueAggregates {
-  /** Matched-token fraction per cue; 0 for a cue with zero tokens. */
-  matchedRatio: number[];
   /** EPUB tokens skipped by a gap, attributed to the preceding cue. */
   gapEpubTokens: number[];
   /** Gap EPUB tokens with no preceding word (gap at the stream start). */
@@ -119,33 +127,21 @@ export interface CueAggregates {
 }
 
 /**
- * Per-cue matched ratio and gap-token attribution, ported verbatim from the
- * deleted alignment.ts's joinAlignedCues: each gap's epub token count is
- * charged to the cue holding the last VTT word before the gap
- * (`cueIndex[gap.vttStart - 1]`); a gap at
- * the very start of the stream (vttStart 0, so `vttStart - 1` indexes
- * nothing) has no preceding cue and becomes the leading marker instead.
+ * Per-cue gap-token attribution, ported verbatim from the deleted alignment.ts's
+ * joinAlignedCues: each gap's epub token count is charged to the cue holding the
+ * last VTT word before the gap (`cueIndex[gap.vttStart - 1]`); a gap at the very
+ * start of the stream (vttStart 0, so `vttStart - 1` indexes nothing) has no
+ * preceding cue and becomes the leading marker instead.
  */
 export function deriveCueAggregates(
   vtt: AlignmentArtifact["vtt"],
-  epubSeq: number[],
   gaps: AlignmentArtifact["match"]["gaps"],
 ): CueAggregates {
   const cueCount = vtt.cues.startSec.length;
-  const matchedRatio = new Array<number>(cueCount).fill(0);
   const gapEpubTokens = new Array<number>(cueCount).fill(0);
   let leadingGapEpubTokens = 0;
 
   const { cueIndex } = vtt.tokens;
-  forEachCueRun(cueIndex, (cue, start, end) => {
-    let matched = 0;
-    for (let j = start; j < end; j++) {
-      if (epubSeq[j] !== -1) matched++;
-    }
-    const count = end - start;
-    matchedRatio[cue] = count > 0 ? matched / count : 0;
-  });
-
   for (const gap of gaps) {
     const epubTokens = gap.epubEnd - gap.epubStart;
     if (epubTokens <= 0) continue;
@@ -157,7 +153,7 @@ export function deriveCueAggregates(
     gapEpubTokens[beforeCue] = (gapEpubTokens[beforeCue] ?? 0) + epubTokens;
   }
 
-  return { matchedRatio, gapEpubTokens, leadingGapEpubTokens };
+  return { gapEpubTokens, leadingGapEpubTokens };
 }
 
 /**
@@ -194,7 +190,7 @@ export function activeTokenAt(
 export interface EpubTokenLocation {
   spineHref: string;
   // Derived from the artifact's own spine row type (not hand-duplicated) so
-  // this never drifts from artifact.ts's parseMode enum (design D10 / H1/H2).
+  // this never drifts from artifact.ts's parseMode enum.
   parseMode: AlignmentArtifact["epub"]["spines"][number]["parseMode"];
   segPaths: number[][];
   segTextLen: number[];

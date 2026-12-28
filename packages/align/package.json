@@ -7,7 +7,12 @@
   "types": "./index.ts",
   "exports": {
     ".": "./index.ts",
-    "./browser": "./browser.ts"
+    "./browser": "./browser.ts",
+    "./chance": "./src/chance.ts",
+    "./config": "./src/config.ts",
+    "./evaluation": "./src/evaluation.ts",
+    "./excerpt": "./src/excerpt.ts",
+    "./runner": "./src/runner.ts"
   },
   "dependencies": {
     "@likecoin/epub-ts": "catalog:runtime",

@@ -49,6 +49,10 @@ words.
 both the VTT and the ebook side. It can be empty on either side.\
 _Avoid_: hole, miss
 
+**Place**: One span or one gap of a book, as the lab lists it: its time, its
+words with some around them, and a link that opens a visit there.\
+_Avoid_: location, spot, occurrence
+
 **VTT coverage**: The share of the VTT's words that fall inside spans. It is
 measured from the transcript side: how much of what is heard is found in the
 ebook.\
@@ -57,6 +61,16 @@ _Avoid_: coverage (unqualified), narration %
 **Ebook coverage**: The share of the ebook's words that fall inside spans. It is
 measured from the ebook side: how much of what is written is heard.\
 _Avoid_: coverage (unqualified), book %
+
+**Matching step**: One stage of the alignment, with its own phrase length and
+gap limit. Steps run in order; each only adds spans inside the gaps the earlier
+ones left.\
+_Avoid_: pass, phase, stage
+
+**Chance rate**: How often a matching step pairs unrelated text: the words it
+matches with deliberately wrong ebook text, per 100 with the right text. It
+shows where a step becomes risky; it is not the share of wrong matches.\
+_Avoid_: error rate, luck
 
 ## Transcription
 
@@ -203,12 +217,16 @@ cues view.\
 _Avoid_: alignment panel, transcript strip
 
 **Alignment view**: The transcript panel's view of the cues annotated with how
-each word matched the ebook. Always say "alignment view", never just
-"alignment", which is the matching data itself.
+each word matched the ebook, and on request by which matching step. Always say
+"alignment view", never just "alignment", which is the matching data itself.
 
 **Cues view**: The transcript panel's view of the cues as the VTT has them,
 without anything from the ebook. Always say "cues view", never just "cues".\
 _Avoid_: plain view, transcript view
+
+**Visit**: Opening a book in the player at a given time, from a link, to look at
+one place. It leaves the saved audio position alone. Local mode only.\
+_Avoid_: preview, peek, inspection
 
 **Bottom bar**: The strip across the bottom of the player: the rate, and the
 position and time left in the audio chapter and in the book. Before them, local

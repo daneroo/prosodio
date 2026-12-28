@@ -1,7 +1,6 @@
 /**
- * L3 locate-coverage sweep page (plan
- * thoughts/plans/bookplayer-align-refine-model.md, T4.4; matched/all mode
- * toggle added by thoughts/plans/lab-routes-refined.md, S5/D5). Dev-gated:
+ * L3 locate-coverage sweep page (docs/bookplayer/locate-sweep.md; matched/all
+ * mode toggle added by thoughts/plans/lab-routes-refined.md, S5/D5). Dev-gated:
  * this page runs the real epub.js in the real browser against every epub
  * token in a book (matched-only, or all tokens — see the toggle) and
  * reports whether each resolves to a working, round-tripped epubcfi. Never
@@ -16,6 +15,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import { LabBookHeader } from "#/components/lab/LabBookHeader";
 import { fetchArtifact } from "#/lib/alignment-client";
 import { sweepBook } from "#/lib/locate-sweep";
 import type {
@@ -131,17 +131,7 @@ function LocateSweepPage() {
 
   return (
     <div className="p-4" data-testid="locate-sweep">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h1 className="text-sm font-medium text-quiet">
-          Locate sweep — {bookId}
-        </h1>
-        <a
-          href="/lab/locate"
-          className="text-xs text-quiet underline hover:text-content"
-        >
-          all books
-        </a>
-      </div>
+      <LabBookHeader bookId={bookId} />
 
       <SourceToggle source={source} onSelect={setSource} disabled={running} />
 

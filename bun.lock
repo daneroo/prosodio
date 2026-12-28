@@ -23,6 +23,8 @@
       "version": "0.1.0",
       "dependencies": {
         "@prosodio/align": "workspace:*",
+        "@prosodio/config": "workspace:*",
+        "@prosodio/corpus": "workspace:*",
         "@types/yargs": "^17.0.35",
         "yargs": "^18.2.0",
       },

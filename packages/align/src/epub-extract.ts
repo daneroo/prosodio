@@ -1,5 +1,4 @@
 import { JSDOM } from "jsdom";
-import type { EpubTextAddress } from "./contracts.ts";
 import type { DomTokenLocator, SegPath } from "./epub-dom-path.ts";
 import { normalizeText, type NormalizedText } from "./normalize.ts";
 
@@ -9,9 +8,8 @@ import { normalizeText, type NormalizedText } from "./normalize.ts";
  * normalized text + offset map via the shared normalizer, and the flat
  * whole-book token sequence the matcher consumes.
  *
- * UNRESOLVED PARSER DECISION — placeholder, not decided policy. Changes
- * extraction for EVERY book and must be evaluated before epoch4 close (BACKLOG
- * align-epub-parser-decisions; design "Open implementation decisions"):
+ * UNRESOLVED PARSER DECISION — placeholder, not decided policy; changing it
+ * changes extraction for EVERY book (BACKLOG epubts-node-jsdom-always):
  *   1. DOM engine: jsdom, always, in-process — bypasses epub-validate's proven
  *      LinkeDOM-first + jsdom-fallback hybrid (apps/epub-validate/src/
  *      epubts-node.ts); no subprocess hang guard.
@@ -36,12 +34,11 @@ export interface ExtractionConfig {
 }
 
 /**
- * Which parser actually produced a spine document's tree (design D10,
- * resolved by corpus evidence — plan bookplayer-locate-hardening, decision
- * H1/H2; BACKLOG align-epub-parser-decisions). The parser is chosen BY
- * EXTENSION (parserPreferenceForHref), mirroring epub.js's own per-extension
- * choice (archive.js), so the server-captured tree matches what the browser
- * will build:
+ * Which parser actually produced a spine document's tree (resolved by corpus
+ * evidence — plan bookplayer-locate-hardening, decision H1/H2). The parser is
+ * chosen BY EXTENSION (parserPreferenceForHref), mirroring epub.js's own
+ * per-extension choice (archive.js), so the server-captured tree matches what
+ * the browser will build:
  *  - "xhtml": XML parse succeeded for a `.xhtml`/`.xht` (or other non-`.html`
  *    extension) section — matches what epub.js will do (parity-clean,
  *    expected).
@@ -85,7 +82,7 @@ export interface EpubToken {
   /** Offset in the whole-book flat token sequence. */
   seq: number;
   spineIndex: number;
-  /** Index into the spine doc's normalized.tokens (address resolution). */
+  /** Index into the spine doc's normalized.tokens. */
   tokenIndex: number;
 }
 
@@ -155,11 +152,10 @@ export function parserPreferenceForHref(href: string): "xml-first" | "html" {
 }
 
 /**
- * Parse an EPUB content document per the extension-driven policy (design
- * D10, resolved — plan bookplayer-locate-hardening, decision H1): `prefer`
- * is normally `parserPreferenceForHref(spineHref)`, so the tree captured
- * here matches what epub.js's own per-extension parser choice will build in
- * the browser.
+ * Parse an EPUB content document per the extension-driven policy (resolved —
+ * plan bookplayer-locate-hardening, decision H1): `prefer` is normally
+ * `parserPreferenceForHref(spineHref)`, so the tree captured here matches what
+ * epub.js's own per-extension parser choice will build in the browser.
  *  - prefer "html" (a `.html`/`.htm` spine href): parse straight as
  *    text/html, mode "html" — even when the content is well-formed XHTML;
  *    matching the browser matters more than parser purity.
@@ -412,35 +408,4 @@ export async function extractEpub(
   }
 
   return { spineDocs, tokens, config, warnings };
-}
-
-/**
- * Resolve a half-open flat-token range to addresses in normalized-text space.
- * One address per spine document touched — a span that crosses a document
- * boundary yields several.
- */
-export function resolveAddresses(
-  extraction: EpubExtraction,
-  startSeq: number,
-  endSeq: number,
-): EpubTextAddress[] {
-  const addresses: EpubTextAddress[] = [];
-  for (let seq = startSeq; seq < endSeq; seq++) {
-    const token = extraction.tokens[seq];
-    if (!token) throw new Error(`token seq ${seq} out of bounds`);
-    const doc = extraction.spineDocs[token.spineIndex]!;
-    const range = doc.normalized.tokens[token.tokenIndex]!;
-    const last = addresses.at(-1);
-    if (last && last.spineIndex === token.spineIndex) {
-      last.end = range.end;
-    } else {
-      addresses.push({
-        spineIndex: doc.spineIndex,
-        spineHref: doc.spineHref,
-        start: range.start,
-        end: range.end,
-      });
-    }
-  }
-  return addresses;
 }

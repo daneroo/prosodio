@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 /**
- * Single source for transcribe's paths. The volatile data tree derives from one
+ * Single source for transcribe's paths. The data tree derives from one
  * DATA_DIR root so the data/<app>/<category> layout cannot drift; the committed
  * public fixtures tree hangs off REPO_ROOT instead. Both anchor three levels up
  * from lib/ (app -> apps -> repo root). A later step adds DATA_DIR / CORPORA_DIR
@@ -18,6 +18,6 @@ export const config = {
   outputDir: join(DATA_DIR, "output"),
   modelsDir: join(DATA_DIR, "models"),
   // Committed public test fixtures (scripts/fetch-and-check-fixtures.ts) — NOT
-  // volatile data, so anchored at REPO_ROOT rather than DATA_DIR.
+  // in the data tree, so anchored at REPO_ROOT rather than DATA_DIR.
   fixturesDir: join(REPO_ROOT, "fixtures"),
 };

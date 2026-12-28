@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { fetchArtifact, prepareAlignment } from "./alignment-client.ts";
+import {
+  fetchArtifact,
+  fetchComputedArtifact,
+  prepareAlignment,
+} from "./alignment-client.ts";
 import type { PreparedAlignment } from "./alignment-client.ts";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
 
@@ -18,7 +22,7 @@ import type { AlignmentArtifact } from "@prosodio/align/browser";
  */
 function syntheticArtifact(): AlignmentArtifact {
   return {
-    schemaVersion: 3,
+    schemaVersion: 6,
     features: [],
     source: {
       root: "fixtures",
@@ -28,8 +32,6 @@ function syntheticArtifact(): AlignmentArtifact {
     },
     config: {
       normalizationPolicy: "strict-nfkc-v1",
-      pass1NgramSize: 6,
-      proofNgramSize: 4,
       extraction: {
         includeNonLinearSpineItems: true,
         excludedElements: ["head", "script", "style"],
@@ -40,42 +42,25 @@ function syntheticArtifact(): AlignmentArtifact {
     match: {
       spans: [
         {
-          passId: "p1",
+          step: 3,
           vttStart: 0,
           vttEnd: 4,
           epubStart: 50,
           epubEnd: 54,
-          evidence: {
-            kind: "exact-unique-ngram",
-            ngramSize: 3,
-            uniquenessScope: "global",
-            anchors: 1,
-            extendedLeft: 0,
-            extendedRight: 0,
-          },
         },
       ],
       gaps: [
         { vttStart: 0, vttEnd: 0, epubStart: 0, epubEnd: 50 },
         { vttStart: 4, vttEnd: 4, epubStart: 54, epubEnd: 60 },
       ],
+      steps: [],
       metrics: {
-        passes: [],
-        vttTokens: 6,
         epubTokens: 60,
-        vttMatchedTokens: 4,
-        epubMatchedTokens: 4,
         vttCoverage: 4 / 6,
         epubCoverage: 4 / 60,
         spanCount: 1,
         gapCount: 2,
-        gapVttTokens: { count: 2, min: 0, max: 0, mean: 0, median: 0 },
-        gapEpubTokens: { count: 2, min: 6, max: 50, mean: 28, median: 28 },
-        gapSeconds: { count: 2, min: 0, max: 0, mean: 0, median: 0 },
         spines: [],
-        anchorDensity: [],
-        anomalies: [],
-        warnings: [],
       },
     },
     vtt: {
@@ -134,8 +119,8 @@ describe("prepareAlignment", () => {
     expect(prepared.epubSeq).toEqual([50, 51, 52, 53, -1, -1]);
   });
 
-  test("matchedRatio: cue 0 fully matched, zero-token cue is 0, unmatched cue is 0", () => {
-    expect(prepared.matchedRatio).toEqual([1, 0, 0]);
+  test("tokenStep: a matched word has its span's step, unmatched is -1", () => {
+    expect(prepared.tokenStep).toEqual([3, 3, 3, 3, -1, -1]);
   });
 
   test("gapEpubTokens: the post-cue-0 gap attaches to cue 0", () => {
@@ -214,10 +199,12 @@ describe("fetchArtifact", () => {
     await expect(fetchArtifact("abc123def456")).rejects.toThrow();
   });
 
-  test("the request URL contains the book id", async () => {
+  test("the player's request and the lab's always-computed one differ", async () => {
     stubFetch(() => new Response(null, { status: 404 }));
     await fetchArtifact("abc123def456");
-    expect(capturedUrl).toContain("abc123def456");
+    expect(capturedUrl).toBe("/api/alignment/abc123def456");
+    await fetchComputedArtifact("abc123def456");
+    expect(capturedUrl).toBe("/api/lab/alignment/abc123def456");
   });
 
   test("the abort signal is forwarded to fetch", async () => {

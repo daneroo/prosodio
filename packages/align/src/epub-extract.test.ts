@@ -5,7 +5,6 @@ import {
   parseContentDocument,
   parserPreferenceForHref,
   projectVisibleText,
-  resolveAddresses,
   visibleTextFromHtml,
 } from "./epub-extract.ts";
 import { aliceEpubBytes } from "./fixture-paths.ts";
@@ -167,24 +166,14 @@ describe("extractEpub on the committed Alice EPUB", async () => {
     expect(extraction.tokens.length).toBeGreaterThan(13_000);
   });
 
-  test("flat seq offsets are contiguous and addresses resolve to their tokens", () => {
+  test("flat seq offsets are contiguous, and each token is its document's text", () => {
     extraction.tokens.forEach((token, i) => {
       expect(token.seq).toBe(i);
     });
-    const mid = Math.floor(extraction.tokens.length / 2);
-    const [address] = resolveAddresses(extraction, mid, mid + 1);
-    const doc = extraction.spineDocs[address!.spineIndex]!;
-    expect(doc.normalized.text.slice(address!.start, address!.end)).toBe(
-      extraction.tokens[mid]!.norm,
-    );
-  });
-
-  test("a multi-token range yields one address per spine document touched", () => {
-    const addresses = resolveAddresses(extraction, 0, 50);
-    expect(addresses.length).toBeGreaterThanOrEqual(1);
-    for (const address of addresses) {
-      expect(address.end).toBeGreaterThan(address.start);
-    }
+    const token = extraction.tokens[Math.floor(extraction.tokens.length / 2)]!;
+    const { normalized } = extraction.spineDocs[token.spineIndex]!;
+    const { start, end } = normalized.tokens[token.tokenIndex]!;
+    expect(normalized.text.slice(start, end)).toBe(token.norm);
   });
 
   test("extraction is deterministic", async () => {

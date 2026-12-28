@@ -1,209 +1,505 @@
 /**
- * /lab/alignment/$bookId — standalone alignment artifact inspector (plan
- * thoughts/plans/lab-routes-refined.md, S4b; decisions D1/D9/D10). Full-page,
- * read-only: renders straight off one cached artifact's `match.metrics` /
- * `match.gaps` (packages/align/src/metrics.ts, artifact.ts) — no audio, no
- * player chrome, no locate affordance. This is the "detail-view candidate"
- * D1 called out for Alignment specifically.
- *
- * Dev-gate, param handling, and the fetch idiom (useEffect + AbortController,
- * "unavailable" as a real render state rather than an error) are copied
- * exactly from lab.locate.$bookId.tsx, including reuse of fetchArtifact
- * (#/lib/alignment-client) — same contract the player uses.
+ * /lab/alignment/$bookId — one book's alignment, computed by the server on
+ * every visit: where in the audio words aren't matched, how big the gaps are,
+ * what each step added, and the places themselves, with links into the player.
+ * Clicking a bar of what is still not matched lists its gaps. Its counts are
+ * the evaluation's, as in a full run, so on the same files and steps they equal
+ * the book's row on the list page.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { fetchArtifact } from "#/lib/alignment-client";
+import {
+  countBook,
+  gapSizes,
+  longGapSeconds,
+  matchedWords,
+  sum,
+  vttCoverage,
+  wordsOverTime,
+} from "@prosodio/align/evaluation";
+import { hourLabels, secondsPerAudioBar } from "#/components/lab/audio-axis";
+import { evaluatedArtifact } from "#/components/lab/evaluated-artifact";
+import {
+  formatCount,
+  formatMinutes,
+  formatPercent,
+} from "#/components/lab/format";
+import { GapSizeHistogram } from "#/components/lab/GapSizeHistogram";
+import { Histogram } from "#/components/lab/Histogram";
+import { LabBookHeader } from "#/components/lab/LabBookHeader";
+import { FilterButton } from "#/components/lab/LabListHeader";
+import { LabTable, numberColumn } from "#/components/lab/LabTable";
+import { PlaceList } from "#/components/lab/PlaceList";
+import {
+  gapsInAudioBar,
+  gapsOfSize,
+  placeText,
+  placeTime,
+  placeVisitTime,
+  placesOf,
+} from "#/components/lab/places";
+import { EARLIER_STEPS } from "#/components/lab/step-moments";
+import {
+  fetchComputedArtifact,
+  prepareAlignment,
+} from "#/lib/alignment-client";
+import { formatDuration } from "#/lib/browse";
+import { stepBackground, stepRunsIn } from "#/lib/step-display";
+import { useAsked } from "#/lib/use-asked";
 import { fetchBook } from "#/server/library";
-import { LabTable } from "#/components/lab/LabTable";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
+import type { AudioBar, BookCounts } from "@prosodio/align/evaluation";
 import type { LabColumn } from "#/components/lab/LabTable";
+import type { PlaceRow } from "#/components/lab/PlaceList";
+import type { Place } from "#/components/lab/places";
+import type { PreparedAlignment } from "#/lib/alignment-client";
 
 export const Route = createFileRoute("/lab/alignment/$bookId")({
-  component: DevAlignmentDetailRoute,
+  component: AlignmentBookRoute,
 });
 
-// Guards the fetch itself, not just rendering — mirrors lab.locate.$bookId.tsx:
-// import.meta.env.DEV is checked before AlignmentDetailPage mounts, so no
-// hooks run and nothing fetches outside dev.
-function DevAlignmentDetailRoute() {
+function AlignmentBookRoute() {
+  const { bookId } = Route.useParams();
   if (!import.meta.env.DEV) {
     return <p className="p-4 text-sm text-quiet">Alignment is dev-only.</p>;
   }
-  return <AlignmentDetailPage />;
-}
-
-type Metrics = AlignmentArtifact["match"]["metrics"];
-type PassRow = Metrics["passes"][number];
-type SpineRow = Metrics["spines"][number];
-type GapEntry = AlignmentArtifact["match"]["gaps"][number];
-
-type PageState =
-  | { status: "loading" }
-  | { status: "unavailable" }
-  | { status: "error"; message: string }
-  | { status: "ready"; artifact: AlignmentArtifact; title: string };
-
-function AlignmentDetailPage() {
-  const { bookId } = Route.useParams();
-  const [state, setState] = useState<PageState>({ status: "loading" });
-
-  useEffect(() => {
-    let cancelled = false;
-    // A function accessor, not a raw boolean read: TS narrows a captured
-    // `let` to a literal after one `if (cancelled)` check and won't
-    // re-widen it across further checks in the same closure, even across an
-    // `await` (same reasoning as lab.locate.$bookId.tsx's `isCancelled`).
-    const isCancelled = () => cancelled;
-    const controller = new AbortController();
-    setState({ status: "loading" });
-
-    fetchArtifact(bookId, controller.signal)
-      .then(async (result) => {
-        if (isCancelled()) return;
-        if (result.status === "unavailable") {
-          setState({ status: "unavailable" });
-          return;
-        }
-        // Title is cosmetic only (header text) — a failed/invalid lookup
-        // still renders the artifact, falling back to the raw bookId.
-        let title = bookId;
-        try {
-          const book = await fetchBook({ data: bookId });
-          if (!isCancelled()) title = book.title;
-        } catch {
-          // tolerate: header falls back to bookId
-        }
-        if (isCancelled()) return;
-        setState({ status: "ready", artifact: result.artifact, title });
-      })
-      .catch((error: unknown) => {
-        if (!isCancelled()) {
-          setState({
-            status: "error",
-            message: error instanceof Error ? error.message : String(error),
-          });
-        }
-      });
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [bookId]);
-
   return (
-    <div className="p-4" data-testid="alignment-detail">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h1 className="text-sm font-medium text-quiet">
-          Alignment — {state.status === "ready" ? state.title : bookId}
-        </h1>
-        <a
-          href="/lab/alignment"
-          className="text-xs text-quiet underline hover:text-content"
-        >
-          all pairs
-        </a>
-      </div>
-      {state.status === "loading" && (
-        <p className="text-xs text-faint">Loading alignment…</p>
-      )}
-      {state.status === "unavailable" && (
-        <p className="text-xs text-faint">
-          No alignment for this book (needs both EPUB and transcript).
-        </p>
-      )}
-      {state.status === "error" && (
-        <p className="text-xs text-error">Load failed: {state.message}</p>
-      )}
-      {state.status === "ready" && <ArtifactReport artifact={state.artifact} />}
+    <div className="p-4">
+      <LabBookHeader bookId={bookId} />
+      {/* Another book starts from nothing, filters included. */}
+      <AlignmentBook key={bookId} bookId={bookId} />
     </div>
   );
 }
 
-function ArtifactReport({ artifact }: { artifact: AlignmentArtifact }) {
-  const { metrics, gaps } = artifact.match;
-  return (
-    <>
-      <MetricsLine metrics={metrics} />
+function AlignmentBook({ bookId }: { bookId: string }) {
+  const state = useComputedAlignment(bookId);
+  const audioSec = useAudioSec(bookId);
+  switch (state.status) {
+    case "loading":
+      return <p className="text-xs text-faint">Computing alignment…</p>;
+    case "unavailable":
+      return (
+        <p className="text-xs text-faint">
+          No alignment for this book (needs both EPUB and transcript).
+        </p>
+      );
+    case "error":
+      return <p className="text-xs text-error">Failed: {state.message}</p>;
+    case "ready":
+      return (
+        <BookReport
+          bookId={bookId}
+          prepared={state.prepared}
+          audioSec={audioSec}
+        />
+      );
+  }
+}
 
-      <section className="mb-6">
-        <h2 className="mb-2 text-sm font-medium text-quiet">Passes</h2>
+type AlignmentState =
+  | { status: "loading" }
+  | { status: "unavailable" }
+  | { status: "error"; message: string }
+  | { status: "ready"; prepared: PreparedAlignment };
+
+function useComputedAlignment(bookId: string): AlignmentState {
+  const [state, setState] = useState<AlignmentState>({ status: "loading" });
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setState({ status: "loading" });
+    fetchComputedArtifact(bookId, signal)
+      .then((result) => {
+        if (signal.aborted) return;
+        setState(
+          result.status === "ready"
+            ? { status: "ready", prepared: prepareAlignment(result.artifact) }
+            : result,
+        );
+      })
+      .catch((error: unknown) => {
+        if (signal.aborted) return;
+        setState({
+          status: "error",
+          message: error instanceof Error ? error.message : String(error),
+        });
+      });
+    return () => controller.abort();
+  }, [bookId]);
+  return state;
+}
+
+const ASK_AGAIN_MS = 5000;
+
+/** The audio's length, asked for until the library has read it; null until
+ * then. Only while the page is looked at: some audio can't be read. */
+function useAudioSec(bookId: string): number | null {
+  const [audioSec, setAudioSec] = useState<number | null>(null);
+  const [asked] = useAsked();
+  useEffect(() => {
+    let ended = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = async () => {
+      if (document.hidden) return;
+      const book = await fetchBook({ data: bookId }).catch(() => null);
+      if (ended) return;
+      const length = book?.durationSec ?? null;
+      setAudioSec(length);
+      if (length === null) timer = setTimeout(() => void ask(), ASK_AGAIN_MS);
+    };
+    void ask();
+    return () => {
+      ended = true;
+      clearTimeout(timer);
+    };
+  }, [bookId, asked]);
+  return audioSec;
+}
+
+// THE REPORT
+
+type Kind = number | "gaps";
+
+/** A clicked bar: which stretch of audio, or which size of gap. */
+type ClickedBar = { by: "time" | "size"; index: number };
+
+interface PlaceFilter {
+  kinds: ReadonlySet<Kind>;
+  /** While a bar is on, the list shows its gaps and nothing else. */
+  bar: ClickedBar | null;
+}
+
+function BookReport({
+  bookId,
+  prepared,
+  audioSec,
+}: {
+  bookId: string;
+  prepared: PreparedAlignment;
+  audioSec: number | null;
+}) {
+  const { metrics, steps } = prepared.artifact.match;
+  const book = useMemo(() => measure(prepared), [prepared]);
+  // Opens with what the later steps added, and what is left.
+  const [filter, setFilter] = useState<PlaceFilter>(() => ({
+    kinds: new Set<Kind>([
+      ...steps.slice(EARLIER_STEPS).map(({ step }) => step),
+      "gaps",
+    ]),
+    bar: null,
+  }));
+  const { bar } = filter;
+
+  const placesRef = useRef<HTMLElement>(null);
+  // Once its gaps are listed: before that, the list has another height.
+  useEffect(() => {
+    if (bar) placesRef.current?.scrollIntoView({ block: "nearest" });
+  }, [bar]);
+
+  function clickBar(clicked: ClickedBar) {
+    const again = bar?.by === clicked.by && bar.index === clicked.index;
+    setFilter({ ...filter, bar: again ? null : clicked });
+  }
+
+  return (
+    <div className="flex flex-col gap-y-5">
+      <Totals counts={book.counts} metrics={metrics} />
+      <WhereHistogram
+        bars={book.audioBars}
+        secondsPerBar={book.secondsPerBar}
+        steps={steps}
+        selected={bar?.by === "time" ? bar.index : undefined}
+        onSelect={(index) => clickBar({ by: "time", index })}
+      />
+      <div className="grid grid-cols-1 gap-x-8 gap-y-5 xl:grid-cols-2">
+        <GapSizeHistogram
+          counts={book.counts}
+          selected={bar?.by === "size" ? bar.index : undefined}
+          onSelect={(index) => clickBar({ by: "size", index })}
+        />
         <LabTable
-          rows={metrics.passes}
-          rowKey={(row) => row.passId}
-          columns={PASS_COLUMNS}
+          rows={steps}
+          rowKey={(row) => String(row.step)}
+          columns={STEP_COLUMNS}
           minWidthClassName="min-w-[480px]"
         />
+      </div>
+      <section ref={placesRef}>
+        <Places
+          bookId={bookId}
+          prepared={prepared}
+          audioSec={audioSec}
+          book={book}
+          filter={filter}
+          onFilter={setFilter}
+        />
       </section>
-
-      <section className="mb-6">
-        <h2 className="mb-2 text-sm font-medium text-quiet">Spines</h2>
+      <section>
+        <h2 className="mb-1 text-xs font-medium text-content">
+          Ebook sections
+        </h2>
         <LabTable
           rows={metrics.spines}
           rowKey={(row) => String(row.spineIndex)}
-          columns={SPINE_COLUMNS}
+          columns={SECTION_COLUMNS}
           minWidthClassName="min-w-[640px]"
         />
       </section>
-
-      <GapsSection gaps={gaps} />
-    </>
+    </div>
   );
 }
 
-/** Whole percent, as the player's header rounds VTT coverage (the lab keeps
- *  ebook coverage and gaps, which the header dropped) — extended with
- *  matched/total token counts for both sides. */
-function playerPercent(ratio: number): string {
-  return `${Math.round(ratio * 100)}%`;
+/** Everything the page counts, once per alignment. */
+interface MeasuredBook {
+  counts: BookCounts;
+  secondsPerBar: number;
+  audioBars: Array<AudioBar>;
+  places: Array<Place>;
 }
 
-/** One decimal — matches the list page's `percent()`
- *  (lab.alignment.index.tsx), used here for the finer-grained per-row
- *  survival/match ratios. */
-function percent1(ratio: number): string {
-  return `${(ratio * 100).toFixed(1)}%`;
+function measure(prepared: PreparedAlignment): MeasuredBook {
+  const { match, vtt } = prepared.artifact;
+  const alignment = evaluatedArtifact(prepared);
+  const secondsPerBar = secondsPerAudioBar(vtt.cues.endSec.at(-1) ?? 0);
+  return {
+    counts: countBook(alignment),
+    secondsPerBar,
+    audioBars: wordsOverTime(alignment, secondsPerBar),
+    places: placesOf(match),
+  };
 }
 
-function MetricsLine({ metrics }: { metrics: Metrics }) {
+function Totals({
+  counts,
+  metrics,
+}: {
+  counts: BookCounts;
+  metrics: AlignmentArtifact["match"]["metrics"];
+}) {
+  const matched = matchedWords(counts);
   return (
-    <p className="mb-4 text-xs tabular-nums text-quiet">
-      narration {playerPercent(metrics.vttCoverage)} · book{" "}
-      {playerPercent(metrics.epubCoverage)} · {metrics.spanCount} spans ·{" "}
-      {metrics.gapCount} gaps · vtt {metrics.vttMatchedTokens}/
-      {metrics.vttTokens} tokens · epub {metrics.epubMatchedTokens}/
-      {metrics.epubTokens} tokens
+    <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-quiet">
+      <span className="text-content">
+        VTT coverage {formatPercent(vttCoverage(counts))}
+      </span>
+      <span>
+        {formatCount(matched)} of {formatCount(counts.words)} words
+      </span>
+      <span>{formatCount(counts.words - matched)} not matched</span>
+      <span>
+        gaps over {longGapSeconds} s: {formatMinutes(counts.secondsInLongGaps)}
+      </span>
+      <span>
+        ebook coverage {formatPercent(metrics.epubCoverage)} of{" "}
+        {formatCount(metrics.epubTokens)} words
+      </span>
+      <span>{formatCount(metrics.spanCount)} spans</span>
+      <span>{formatCount(metrics.gapCount)} gaps</span>
+      {!counts.english && <span>not English</span>}
     </p>
   );
 }
 
-const PASS_COLUMNS: Array<LabColumn<PassRow>> = [
-  { header: "pass", className: "text-quiet", cell: (row) => row.passId },
+// WHERE
+
+type StepRecord = AlignmentArtifact["match"]["steps"][number];
+
+function WhereHistogram({
+  bars,
+  secondsPerBar,
+  steps,
+  selected,
+  onSelect,
+}: {
+  bars: ReadonlyArray<AudioBar>;
+  secondsPerBar: number;
+  steps: ReadonlyArray<StepRecord>;
+  selected: number | undefined;
+  onSelect: (bar: number) => void;
+}) {
+  const parts = [
+    {
+      label: "still not matched",
+      color: "bg-unmatched",
+      wordsIn: (bar: AudioBar) => bar.unmatched,
+      selected,
+      onSelect,
+    },
+    ...steps.slice(EARLIER_STEPS).map(({ step }, i) => ({
+      label: `found by step ${step}`,
+      color: stepBackground(step),
+      wordsIn: (bar: AudioBar) => bar.foundByStep[EARLIER_STEPS + i]!,
+    })),
+  ];
+  return (
+    <Histogram
+      title={`Words not matched, per ${secondsPerBar / 60} minutes of audio`}
+      labels={hourLabels(bars.length, secondsPerBar)}
+      format={(share) => formatPercent(share, 0)}
+      stacked={{
+        axis: [0, 0.25, 0.5, 0.75, 1],
+        describe: (index) => {
+          const bar = bars[index]!;
+          const found = parts.map(
+            ({ label, wordsIn }) => `${label} ${formatCount(wordsIn(bar))}`,
+          );
+          return `${barTimes(index, secondsPerBar)}: ${formatCount(bar.words)} words, ${found.join(", ")}`;
+        },
+      }}
+      series={parts.map(({ wordsIn, ...part }) => ({
+        ...part,
+        total: formatCount(sum(bars.map(wordsIn))),
+        values: bars.map((bar) =>
+          bar.words > 0 ? wordsIn(bar) / bar.words : 0,
+        ),
+      }))}
+    />
+  );
+}
+
+function barTimes(bar: number, secondsPerBar: number): string {
+  const [from, to] = [bar, bar + 1].map((n) =>
+    formatDuration(n * secondsPerBar),
+  );
+  return `${from}–${to}`;
+}
+
+// PLACES
+
+function Places({
+  bookId,
+  prepared,
+  audioSec,
+  book,
+  filter,
+  onFilter,
+}: {
+  bookId: string;
+  prepared: PreparedAlignment;
+  audioSec: number | null;
+  book: MeasuredBook;
+  filter: PlaceFilter;
+  onFilter: (filter: PlaceFilter) => void;
+}) {
+  const { kinds, bar } = filter;
+  const { places, secondsPerBar } = book;
+  const listed = useMemo(() => {
+    if (!bar) return places.filter((place) => kinds.has(kindOf(place)));
+    return bar.by === "size"
+      ? gapsOfSize(places, bar.index)
+      : gapsInAudioBar(places, prepared, bar.index, secondsPerBar);
+  }, [places, kinds, bar, prepared, secondsPerBar]);
+  const counts = useMemo(() => {
+    const byKind = new Map<Kind, number>();
+    for (const place of places) {
+      byKind.set(kindOf(place), (byKind.get(kindOf(place)) ?? 0) + 1);
+    }
+    return byKind;
+  }, [places]);
+
+  const all: Array<Kind> = [
+    ...prepared.artifact.match.steps.map(({ step }) => step),
+    "gaps",
+  ];
+  // With a bar on, none of these are: clicking one starts from there.
+  const on: ReadonlySet<Kind> = bar ? new Set() : kinds;
+  function toggle(kind: Kind) {
+    const next = new Set(on);
+    if (!next.delete(kind)) next.add(kind);
+    onFilter({ kinds: next, bar: null });
+  }
+
+  function rowAt(index: number): PlaceRow {
+    const place = listed[index]!;
+    return {
+      bookId,
+      timeSec: placeTime(place, prepared),
+      visitSec: placeVisitTime(place, prepared, audioSec),
+      step: place.step,
+      words: place.vttEnd - place.vttStart,
+      ebookWords: place.step === null ? place.epubEnd - place.epubStart : 0,
+      text: placeText(place, prepared),
+    };
+  }
+
+  const shown = bar ? `${bar.by} ${bar.index}` : [...kinds].join(" ");
+  return (
+    <>
+      <div className="mb-1 flex flex-wrap items-center gap-x-1 gap-y-2 text-xs tabular-nums text-quiet">
+        <h2 className="mr-2 font-medium text-content">
+          Places {formatCount(listed.length)}
+        </h2>
+        {all.map((kind) => (
+          <FilterButton
+            key={kind}
+            on={on.has(kind)}
+            onClick={() => toggle(kind)}
+          >
+            {kind === "gaps" ? kind : `step ${kind}`} ·{" "}
+            {formatCount(counts.get(kind) ?? 0)}
+          </FilterButton>
+        ))}
+        {bar && (
+          <FilterButton on onClick={() => onFilter({ kinds, bar: null })}>
+            {bar.by === "size"
+              ? `gaps of ${gapSizes[bar.index]!.label} ${bar.index === 0 ? "word" : "words"}`
+              : `gaps in ${barTimes(bar.index, secondsPerBar)}`}{" "}
+            ✕
+          </FilterButton>
+        )}
+      </div>
+      <PlaceList
+        key={shown}
+        count={listed.length}
+        audioSec={audioSec}
+        rowAt={rowAt}
+      />
+    </>
+  );
+}
+
+function kindOf({ step }: Place): Kind {
+  return step ?? "gaps";
+}
+
+// TABLES
+
+const STEP_COLUMNS: Array<LabColumn<StepRecord>> = [
   {
-    header: "candidates",
-    className: "tabular-nums text-quiet",
-    cell: (row) => row.candidates,
+    header: "step",
+    className: "tabular-nums text-content",
+    cell: ({ step }) => (
+      <>
+        <i className={`mr-1.5 inline-block size-2 ${stepBackground(step)}`} />
+        {step}
+      </>
+    ),
   },
   {
-    header: "selected",
+    header: "phrase",
     className: "tabular-nums text-quiet",
-    cell: (row) => row.selected,
+    cell: (row) => `${row.phraseLength} words`,
+  },
+  { header: "runs in", className: "tabular-nums text-quiet", cell: stepRunsIn },
+  { ...numberColumn, header: "spans", cell: (row) => formatCount(row.spans) },
+  {
+    ...numberColumn,
+    header: "words gained",
+    cell: (row) => formatCount(row.wordsGained),
   },
   {
-    header: "survival",
-    className: "tabular-nums text-quiet",
-    cell: (row) => percent1(row.survivalRate),
-  },
-  {
-    header: "accepted spans",
-    className: "tabular-nums text-quiet",
-    cell: (row) => row.acceptedSpans,
+    alignRight: true,
+    header: "VTT coverage after",
+    className: "tabular-nums text-content",
+    cell: (row) => formatPercent(row.vttCoverage),
   },
 ];
 
-const SPINE_COLUMNS: Array<LabColumn<SpineRow>> = [
+type SectionRow = AlignmentArtifact["match"]["metrics"]["spines"][number];
+
+const SECTION_COLUMNS: Array<LabColumn<SectionRow>> = [
   {
     header: "index",
     className: "tabular-nums text-faint",
@@ -214,38 +510,34 @@ const SPINE_COLUMNS: Array<LabColumn<SpineRow>> = [
     className: "max-w-[360px] truncate font-mono text-quiet",
     cell: (row) => row.spineHref,
   },
+  { ...numberColumn, header: "words", cell: (row) => formatCount(row.tokens) },
   {
-    header: "tokens",
-    className: "tabular-nums text-quiet",
-    cell: (row) => row.tokens,
-  },
-  {
+    ...numberColumn,
     header: "matched",
-    className: "tabular-nums text-quiet",
-    cell: (row) => row.matchedTokens,
+    cell: (row) => formatCount(row.matchedTokens),
   },
   {
-    header: "ratio",
-    className: "tabular-nums text-quiet",
-    cell: (row) => percent1(row.matchRatio),
+    ...numberColumn,
+    header: "ebook coverage",
+    cell: (row) => formatPercent(row.matchRatio),
   },
   {
-    header: "anchor spans",
-    className: "tabular-nums text-quiet",
-    cell: (row) => row.anchorSpans,
+    ...numberColumn,
+    header: "spans",
+    cell: (row) => formatCount(row.anchorSpans),
   },
-  { header: "flags", cell: (row) => <SpineFlags spine={row} /> },
+  { header: "flags", cell: (row) => <SectionFlag section={row} /> },
 ];
 
-function SpineFlags({ spine }: { spine: SpineRow }) {
-  if (spine.zeroMatch) {
+function SectionFlag({ section }: { section: SectionRow }) {
+  if (section.zeroMatch) {
     return (
       <span className="rounded bg-error-tint px-1.5 py-0.5 text-[10px] font-medium text-error">
         zero
       </span>
     );
   }
-  if (spine.lowMatch) {
+  if (section.lowMatch) {
     return (
       <span className="rounded bg-warning-tint px-1.5 py-0.5 text-[10px] font-medium text-warning">
         low
@@ -253,119 +545,4 @@ function SpineFlags({ spine }: { spine: SpineRow }) {
     );
   }
   return <span className="text-faint">—</span>;
-}
-
-/** Denormalized once per gap (plan-required columns: token counts derived
- *  from the half-open ranges, plus the ranges themselves) so filter/sort
- *  don't recompute on every render — see the GapsSection memoization
- *  below. `index` is the gap's position in `artifact.match.gaps`, kept
- *  stable across filtering/sorting as a cross-reference key. */
-interface GapRowView {
-  index: number;
-  vttTokens: number;
-  epubTokens: number;
-  vttStart: number;
-  vttEnd: number;
-  epubStart: number;
-  epubEnd: number;
-}
-
-/** D9/D10: no virtualization for the gaps table — cap rendering instead,
- *  same "totals + capped sample" discipline as the locate sweep report. */
-const GAP_ROW_CAP = 500;
-
-const GAP_COLUMNS: Array<LabColumn<GapRowView>> = [
-  {
-    header: "#",
-    className: "tabular-nums text-faint",
-    cell: (row) => row.index,
-  },
-  {
-    header: "vtt tokens",
-    className: "tabular-nums text-quiet",
-    cell: (row) => row.vttTokens,
-  },
-  {
-    header: "epub tokens",
-    className: "tabular-nums text-quiet",
-    cell: (row) => row.epubTokens,
-  },
-  {
-    header: "vtt range",
-    className: "tabular-nums text-faint",
-    cell: (row) => `${row.vttStart}–${row.vttEnd}`,
-  },
-  {
-    header: "epub range",
-    className: "tabular-nums text-faint",
-    cell: (row) => `${row.epubStart}–${row.epubEnd}`,
-  },
-];
-
-function GapsSection({ gaps }: { gaps: ReadonlyArray<GapEntry> }) {
-  const [minEpubTokens, setMinEpubTokens] = useState(0);
-
-  const rows = useMemo<Array<GapRowView>>(
-    () =>
-      gaps.map((gap, index) => ({
-        index,
-        vttTokens: gap.vttEnd - gap.vttStart,
-        epubTokens: gap.epubEnd - gap.epubStart,
-        vttStart: gap.vttStart,
-        vttEnd: gap.vttEnd,
-        epubStart: gap.epubStart,
-        epubEnd: gap.epubEnd,
-      })),
-    [gaps],
-  );
-
-  // The payoff view: book content the narration never reads (and vice
-  // versa), biggest first.
-  const filtered = useMemo(
-    () =>
-      rows
-        .filter((row) => row.epubTokens >= minEpubTokens)
-        .sort((a, b) => b.epubTokens - a.epubTokens),
-    [rows, minEpubTokens],
-  );
-
-  const capped = filtered.length > GAP_ROW_CAP;
-  const visible = capped ? filtered.slice(0, GAP_ROW_CAP) : filtered;
-
-  return (
-    <section>
-      <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="text-sm font-medium text-quiet">Gaps</h2>
-        <label className="flex items-center gap-1.5 text-xs text-quiet">
-          min epub tokens
-          <input
-            type="number"
-            min={0}
-            value={minEpubTokens}
-            onChange={(event) =>
-              setMinEpubTokens(Math.max(0, Number(event.target.value) || 0))
-            }
-            className="w-16 rounded border border-border bg-raised px-1.5 py-0.5 text-xs tabular-nums text-content"
-          />
-        </label>
-      </div>
-
-      {capped && (
-        <p className="mb-2 text-[11px] text-faint">
-          showing {GAP_ROW_CAP} of {filtered.length}
-        </p>
-      )}
-
-      {visible.length === 0 ? (
-        <p className="text-xs text-faint">No gaps match the current filter.</p>
-      ) : (
-        <LabTable
-          rows={visible}
-          rowKey={(row) => String(row.index)}
-          columns={GAP_COLUMNS}
-          minWidthClassName="min-w-[560px]"
-        />
-      )}
-    </section>
-  );
 }

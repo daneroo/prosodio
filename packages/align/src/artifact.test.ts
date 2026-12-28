@@ -81,21 +81,21 @@ describe("buildAlignmentArtifact", async () => {
     });
   });
 
-  test("match block carries spans (no addresses/vttStartSec/vttEndSec), gaps, and metrics unchanged", () => {
+  test("match block carries spans (no addresses/vttStartSec/vttEndSec), gaps, steps, and metrics unchanged", () => {
     expect(artifact.match.spans.length).toBe(alignment.spans.length);
     for (const [i, span] of artifact.match.spans.entries()) {
       const source = alignment.spans[i]!;
-      expect(span.passId).toBe(source.passId);
+      expect(span.step).toBe(source.step);
       expect(span.vttStart).toBe(source.vttStart);
       expect(span.vttEnd).toBe(source.vttEnd);
       expect(span.epubStart).toBe(source.epubStart);
       expect(span.epubEnd).toBe(source.epubEnd);
-      expect(span.evidence).toEqual(source.evidence);
       expect(span).not.toHaveProperty("addresses");
       expect(span).not.toHaveProperty("vttStartSec");
       expect(span).not.toHaveProperty("vttEndSec");
     }
     expect(artifact.match.gaps).toEqual(alignment.gaps);
+    expect(artifact.match.steps).toEqual(alignment.steps);
     expect(artifact.match.metrics).toEqual(alignment.metrics);
   });
 
@@ -117,10 +117,9 @@ describe("buildAlignmentArtifact", async () => {
   });
 
   test("source block carries no filesystem paths (Codex review #1)", () => {
-    // The artifact is served straight to the browser; absolute paths belong
-    // only in the server cache sidecar and the local CLI report (ResultSource
-    // in result.ts). Assert the exact public field set, and that neither
-    // fixture path leaked in under a different key.
+    // The artifact is served straight to the browser.
+    // Assert the exact public field set, and that neither fixture path leaked
+    // in under a different key.
     expect(Object.keys(artifact.source).sort()).toEqual(
       ["base", "root", "vttProvenance", "vttTiming"].sort(),
     );
@@ -154,19 +153,11 @@ describe("alignmentArtifactSchema invariant violations", () => {
 
   function span(overrides: Partial<Span>): Span {
     return {
-      passId: "p1",
+      step: 1,
       vttStart: 0,
       vttEnd: 1,
       epubStart: 0,
       epubEnd: 1,
-      evidence: {
-        kind: "exact-unique-ngram",
-        ngramSize: 3,
-        uniquenessScope: "global",
-        anchors: 1,
-        extendedLeft: 0,
-        extendedRight: 0,
-      },
       ...overrides,
     };
   }
@@ -182,8 +173,6 @@ describe("alignmentArtifactSchema invariant violations", () => {
     },
     config: {
       normalizationPolicy: "strict-nfkc-v1",
-      pass1NgramSize: 6,
-      proofNgramSize: 4,
       extraction: {
         includeNonLinearSpineItems: true,
         excludedElements: ["head", "script", "style"],
@@ -200,23 +189,22 @@ describe("alignmentArtifactSchema invariant violations", () => {
         span({ vttStart: 1, vttEnd: 2, epubStart: 1, epubEnd: 2 }),
       ],
       gaps: [{ vttStart: 2, vttEnd: 3, epubStart: 2, epubEnd: 2 }],
+      steps: [
+        {
+          step: 1,
+          phraseLength: 1,
+          spans: 2,
+          wordsGained: 2,
+          vttCoverage: 0.67,
+        },
+      ],
       metrics: {
-        passes: [],
-        vttTokens: 3,
         epubTokens: 2,
-        vttMatchedTokens: 2,
-        epubMatchedTokens: 2,
         vttCoverage: 0.67,
         epubCoverage: 1,
         spanCount: 2,
         gapCount: 1,
-        gapVttTokens: { count: 1, min: 1, max: 1, mean: 1, median: 1 },
-        gapEpubTokens: { count: 1, min: 0, max: 0, mean: 0, median: 0 },
-        gapSeconds: { count: 1, min: 0, max: 0, mean: 0, median: 0 },
         spines: [],
-        anchorDensity: [],
-        anomalies: [],
-        warnings: [],
       },
     },
   };
@@ -224,7 +212,7 @@ describe("alignmentArtifactSchema invariant violations", () => {
   function validArtifact(): AlignmentArtifact {
     return {
       ...baseSource,
-      schemaVersion: ALIGNMENT_ARTIFACT_SCHEMA_VERSION as 3,
+      schemaVersion: ALIGNMENT_ARTIFACT_SCHEMA_VERSION as 6,
       vtt: {
         cues: { startSec: [0, 1], endSec: [1, 2], text: ["one two", "three"] },
         tokens: {
@@ -257,9 +245,9 @@ describe("alignmentArtifactSchema invariant violations", () => {
     expect(() => alignmentArtifactSchema.parse(validArtifact())).not.toThrow();
   });
 
-  test("schemaVersion 3 round-trips through JSON", () => {
+  test("schemaVersion 6 round-trips through JSON", () => {
     const artifact = validArtifact();
-    expect(artifact.schemaVersion).toBe(3);
+    expect(artifact.schemaVersion).toBe(6);
     const reparsed = alignmentArtifactSchema.parse(
       JSON.parse(JSON.stringify(artifact)),
     );

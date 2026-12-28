@@ -23,7 +23,7 @@ then share the WAV conversion. Set `audio` to the full audiobook path.
 
 ```bash
 audio='/path/to/The Player of Games.m4b'
-trial=$(mktemp -d "$PWD/data/transcribe/word-align-full.XXXXXX")
+trial=$(mktemp -d "${TMPDIR:-/tmp}/word-align-full.XXXXXX")
 input="$trial/The Player of Games-full-${trial##*.}.m4b"
 ln -s "$audio" "$input"
 
@@ -37,8 +37,8 @@ done
 
 For each VTT, pass its text and the corresponding EPUB bytes to the shared
 `alignBook` function. This lets the comparison use both files directly,
-including when the audiobook and EPUB have different basenames. The saved VTTs
-live under gitignored `data/transcribe/`.
+including when the audiobook and EPUB have different basenames. The VTTs are in
+that temporary folder.
 
 <!-- full-book trial results begin -->
 

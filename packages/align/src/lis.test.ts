@@ -5,7 +5,7 @@ const pick = (values: number[]) =>
   longestIncreasingSubsequence(values).map((i) => values[i]);
 
 describe("longestIncreasingSubsequence", () => {
-  test("the design's bisection counterexample keeps 1,2,3,4 not 1,2,100", () => {
+  test("keeps 1,2,3,4 where a choice from the middle out keeps 1,2,100", () => {
     expect(pick([1, 2, 100, 3, 4])).toEqual([1, 2, 3, 4]);
   });
 

@@ -30,6 +30,10 @@ export {
 } from "./scan.ts";
 export type { ScanResult } from "./scan.ts";
 
+// Which books can be aligned
+export { alignableBooks } from "./alignable.ts";
+export type { AlignableBooks } from "./alignable.ts";
+
 // Metadata extraction
 export { extractMetadata, parseGrouping } from "./metadata.ts";
 

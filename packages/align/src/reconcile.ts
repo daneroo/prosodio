@@ -2,9 +2,9 @@ import type { MatchedSpan, ResidualGap } from "./contracts.ts";
 
 /**
  * Shared reconciliation: the only way spans enter the accepted set. Enforces
- * bounds, strict monotonicity, and non-overlap in both streams, so no pass —
- * however weak — can move, replace, or cross a stronger accepted span.
- * Passes emit candidates; this gate decides.
+ * bounds, strict monotonicity, and non-overlap in both streams, so no matching
+ * step can move, replace, or cross a span an earlier one found. Steps emit
+ * candidates; this gate decides.
  */
 
 export interface StreamBounds {
@@ -12,9 +12,14 @@ export interface StreamBounds {
   epubLength: number;
 }
 
+export interface RejectedSpan {
+  span: MatchedSpan;
+  reason: string;
+}
+
 export interface ReconcileResult {
   accepted: MatchedSpan[];
-  rejected: { span: MatchedSpan; reason: string }[];
+  rejected: RejectedSpan[];
 }
 
 export function reconcile(

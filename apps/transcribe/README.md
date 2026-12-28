@@ -136,7 +136,7 @@ to the original input (`.m4b`), even when there is only one generated segment
 
 Two-level cache speeds up re-runs:
 
-**WAV Cache** (`data/cache/wav/`):
+**WAV Cache** (`data/transcribe/cache/wav/`):
 
 ```txt
 hobbit-seg00-d10m.wav
@@ -150,7 +150,7 @@ hobbit-seg00-d10m.wav
 - Reusable across all models and runs
 - Lifetime: Permanent
 
-**VTT Cache** (`data/cache/vtt/`):
+**VTT Cache** (`data/transcribe/cache/vtt/`):
 
 ```txt
 hobbit-seg00-d10m-mtiny-en-wt0.vtt

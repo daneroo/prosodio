@@ -6,10 +6,6 @@
  * via env). PURE: repoRoot and env are inputs, never read from process.env
  * here — callers own their own env var names for selection (see
  * resolveRoot's selectionEnvVar) and process.env itself.
- *
- * Extracted from apps/bookplayer/src/lib/config.ts (BACKLOG
- * promote-app-config lifts transcribe/align/epub-validate onto this same
- * surface later; they are untouched by this step).
  */
 import { statSync } from "node:fs";
 import { join } from "node:path";

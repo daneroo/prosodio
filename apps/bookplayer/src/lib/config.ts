@@ -2,8 +2,7 @@
  * Bookplayer's own data dirs and tuning, composed on top of the shared
  * named-root model in @prosodio/config (packages/config/roots.ts — root-set
  * shape, fixtures/private construction, selection + directory validation all
- * live there now; extracted here, BACKLOG promote-app-config lifts
- * transcribe/align/epub-validate onto the same package next).
+ * live there).
  *
  * Exactly one root is active per server run, selected by BOOKPLAYER_ROOT
  * (default "fixtures"); the private root's dirs can be overridden with
@@ -27,12 +26,13 @@ export type { RootName, RootSet };
 export interface BookplayerConfig {
   repoRoot: string;
   activeRoot: RootSet;
-  /** Gitignored volatile state: data/bookplayer/… (docs/file-layout.md). */
+  /** data/bookplayer, gitignored (docs/file-layout.md). */
   dataDir: string;
   cacheFile: string;
-  evidenceDir: string;
   /** Bounded background ffprobe workers (plan: documented default 4). */
   ffprobeConcurrency: number;
+  /** How many alignments the player's endpoint remembers; 0 turns it off. */
+  rememberedAlignments: number;
   /** null when follow mode is not configured. The key stays server-side. */
   audiobookshelf: AudiobookshelfConfig | null;
 }
@@ -56,8 +56,8 @@ export function resolveConfig(
     activeRoot,
     dataDir,
     cacheFile: join(dataDir, "cache", "index.json"),
-    evidenceDir: join(dataDir, "evidence"),
     ffprobeConcurrency: 4,
+    rememberedAlignments: 5,
     audiobookshelf: resolveAudiobookshelf(env),
   };
 }

@@ -31,25 +31,25 @@ into a spec. Once its spec is published, delete the line. Rules:
       (`@readium`), foliate-js, or a custom paginator over the spine text
       `packages/align` already extracts.
 - [ ] bookplayer-serve-vtt-track — serve the VTT to the media element
-      (`<track>`); kept open by design D9. Revisit when native captions become a
-      real want.
+      (`<track>`). Revisit when native captions become a real want.
 - [ ] bookplayer-media-chrome — consider Media-Chrome web components
       ([react version](https://www.media-chrome.org/docs/en/react/get-started)).
 
 ## alignment quality
 
-- [ ] alignment-evaluation — aggregate quality scores for alignment, to compare
-      matcher implementations and word- vs phrase-timed VTTs. Today's metrics
-      (`vttCoverage`, `anchorDensity`, `anomalies`, …; baseline in
-      `thoughts/design/matching-quality-design.md`) measure coverage, not
-      correctness; manual `reviewSamples` reading doesn't scale to ~700 books.
-      Precision seeds needing no ground truth: diagonal consistency of spans,
-      time-monotonicity outliers, WPM anomalies, cross-edition agreement.
-      Becomes an issue (or a `/wayfinder` map) when alignment algorithm work
-      starts.
+- [ ] alignment-next-steps — match more words, and explain the ones that can't
+      be matched. The ideas, in order:
+      [what may come next](../docs/align/alignment.md#what-may-come-next).
 - [ ] locate-sweep-epubjs-console-noise — epub.js emits internal `substitute`
       TypeErrors during the sweep's renderless `section.load`; cosmetic, results
       unaffected, low priority.
+
+## lab
+
+- [ ] lab-by-book — reorganize the lab into one list of books and one page per
+      book, instead of one list per kind of file. Pattern: the alignment pages
+      (`/lab/alignment` and its book page), built from shared pieces: list
+      header, book header, histogram, sortable table, list of places.
 
 ## corpus validation
 
@@ -80,10 +80,10 @@ vtt/alignment.
 - [ ] book-metadata-identity — possibly use canonical metadata as the bookId
       (suffixed with a short sha digest, 5-7 hex). Gate CLEARED 2026-07-19:
       `metadata-canonical-from-tags` closed, tag reliability proven (952/952
-      source=tags). Big blast radius (alignment artifact cache keys,
-      locate-sweep reports, localStorage progress, URLs) and a digest-input
-      decision (basename = rename-fragile; file content = rename-stable but
-      reads every m4b). Needs its own design + migration story before code.
+      source=tags). Big blast radius (locate-sweep reports, localStorage
+      progress, URLs) and a digest-input decision (basename = rename-fragile;
+      file content = rename-stable but reads every m4b). Needs its own design +
+      migration story before code.
 - [ ] corpora-omnibus-mapping — some EPUBs are omnibus editions mapping to MANY
       audiobooks (Neal Stephenson, Baroque Cycle: the "Quicksilver" audiobook
       dir contains an epub covering volumes 01-02-03; other series omnibuses
@@ -91,19 +91,19 @@ vtt/alignment.
       1-epub:N-audiobooks (and the alignment window per audiobook: each book
       would match a SUB-RANGE of the epub, breaking the whole-book linearity
       assumption). Relates: `align-soft-basename-match`, #6
-      (`known-mismatch-naming`), and the matching-quality content-qualification
-      direction.
-- [ ] align-soft-basename-match — case-insensitive VTT<->epub pairing fallback
-      (books missed on filename case only). Corpus DIRECTORIES cannot be renamed
-      (audiobookshelf history); `.epub` rename or a soft fallback in
-      `apps/align/lib/discovery.ts` (exact-first, refuse on ambiguity).
+      (`known-mismatch-naming`), and labels for long unmatched stretches in
+      [what may come next](../docs/align/alignment.md#what-may-come-next).
+- [ ] align-soft-basename-match — find a book's transcript when the two names
+      differ only in case (exact-first, refuse on ambiguity). The library scan
+      pairs them, in `packages/corpus/scan.ts`. Corpus DIRECTORIES cannot be
+      renamed (audiobookshelf history).
 - [ ] storyteller-package-doc-failures — 17 books fail Storyteller "could not
       read the package document"; not EPUB 2, both epub.ts paths open them.
 - [ ] epubts-node-jsdom-always — consider dropping the LinkeDOM-first hybrid for
       jsdom-always (jsdom opens every book LinkeDOM hangs on; simpler, some
-      speed cost). Also carries epoch4's open compromise 1: align forces jsdom
-      in-process, bypassing the hybrid proven over 756 books, with no subprocess
-      hang guard.
+      speed cost). The alignment already uses jsdom for every book, without the
+      hybrid proven over 756 books. It parses in the same process, so nothing
+      can stop a parse that hangs.
 - [ ] epub-text-extraction-gate — text-content extraction gate (10B) in
       epub-validate; raw spine bytes already agree. Revisit when downstream
       needs it.
@@ -131,11 +131,6 @@ vtt/alignment.
 - [ ] align-cli-rename — rename `apps/align/` to match its CLI-only role (npm
       name already `@prosodio/align-cli`); must ship with a full reference
       sweep. Revisit when align-cli gets real work.
-- [ ] align-cli-zod-ci — `bun run ci` fails on a fresh install:
-      `apps/align/lib/report.ts` (align-cli, the CLI over `packages/align`)
-      imports `zod`, which `apps/align/package.json` doesn't declare. It passes
-      in an existing checkout only through a leftover `node_modules/zod` link.
-      zod and valibot are both in the root `runtime` catalog.
 - [ ] dependency-refresh — run `bun run outdated` and update; pair with
       `dependency-update-doc`. Bump root `markdownlint` with `markdownlint-cli2`
       (exact pin; see `.markdownlint-cli2.jsonc`).
@@ -156,18 +151,13 @@ vtt/alignment.
       lab-routes-refined S5 (matched/all mode toggle, report file v2, the
       `failed > 0` = bug framing); confirm what it says an `ok`/sweep means
       still matches, and refresh it if not.
-- [ ] docs-taxonomy — grouped `docs/` index landed 2026-07-10 (working-here /
-      pipeline-and-data / frameworks; flat files, index in docs/README.md).
-      Remaining: write data-contracts.md (per-artifact axes — deterministic?
-      stored or cached? transported? schema-versioned? — and the version policy:
-      single client, a version bump is a cache-invalidation tool, not a compat
-      promise) and alignment.md (matcher pass contracts, extraction parse-mode
-      policy, L1/L2/L3 validation ladder) by harvesting `thoughts/design/`;
-      prune the harvested designs after. The harvest now also covers
-      `design/matching-quality-design.md` (Daniel, P3.2 2026-07-12: revisit the
-      baseline when it is digested and simplified into docs/). First piece
-      queued: #12 adds `docs/bookplayer/lab.md` (the lab design rules D1–D10,
-      harvested from the deleted `lab-routes-refined` plan).
+- [ ] docs-taxonomy — write `docs/data-contracts.md`: for each kind of data the
+      apps save or send (library index, alignment, results of a full run, sweep
+      reports), whether computing it again gives the same, whether it is stored
+      or cached, and whether it has a version. Raising a version only empties a
+      cache; with a single client it is never a promise of compatibility. Also
+      to come: `docs/bookplayer/lab.md`, the lab's design rules, recovered from
+      the deleted `lab-routes-refined` plan (#12).
 - [ ] catalog-workflow-doc — document the `workspaces.catalogs` workflow in
       `docs/dependency.md`; demand-driven (entry only at 2+ consumers), named
       catalogs (`runtime`, `testing`) expected.

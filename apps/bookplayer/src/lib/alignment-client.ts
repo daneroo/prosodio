@@ -1,14 +1,13 @@
 /**
- * Client-side artifact contract for the transcript panel (plan
- * thoughts/plans/bookplayer-align-refine-model.md, T4.1). Two jobs, kept
+ * Client-side artifact contract for the transcript panel. Two jobs, kept
  * separate:
  *
- *  - fetchArtifact: the one honest fetch contract for GET
- *    /api/alignment/:bookId (Codex #2) — ready/unavailable is a real state
- *    the viewer must render, not an error; everything else throws.
+ *  - fetchArtifact (player, Locate) and fetchComputedArtifact (a book's
+ *    alignment page): one honest fetch contract (Codex #2) — ready/unavailable is a
+ *    real state the viewer must render, not an error; everything else throws.
  *  - prepareAlignment: a single derive pass that COMPOSES the Phase 1
  *    helpers from @prosodio/align/browser (deriveTokenTimes,
- *    deriveTokenEndTimes, deriveEpubSeq, deriveCueAggregates). The derive
+ *    deriveTokenEndTimes, deriveEpubSeq, deriveTokenSteps, deriveCueAggregates). The derive
  *    policy itself (word-timing collapse, gap attribution, span math) lives
  *    and is tested exactly once in packages/align/src/artifact-derive.ts;
  *    this module only assembles those columns plus the one thing that's
@@ -25,6 +24,7 @@ import {
   deriveCueAggregates,
   deriveEpubSeq,
   deriveTokenEndTimes,
+  deriveTokenSteps,
   deriveTokenTimes,
 } from "@prosodio/align/browser";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
@@ -32,17 +32,34 @@ import type { AlignmentArtifact } from "@prosodio/align/browser";
 export type AlignmentLoadResult =
   { status: "ready"; artifact: AlignmentArtifact } | { status: "unavailable" };
 
+/** One book's alignment, which the server may still remember. */
+export function fetchArtifact(
+  bookId: string,
+  signal?: AbortSignal,
+): Promise<AlignmentLoadResult> {
+  return fetchFrom(`/api/alignment/${bookId}`, bookId, signal);
+}
+
+/** One book's alignment, computed for this request. */
+export function fetchComputedArtifact(
+  bookId: string,
+  signal?: AbortSignal,
+): Promise<AlignmentLoadResult> {
+  return fetchFrom(`/api/lab/alignment/${bookId}`, bookId, signal);
+}
+
 /**
- * Fetches the artifact for one book. 404 means the book has no alignment
+ * 404 means the book has no alignment
  * (missing vtt or epub) — a normal, renderable state, not an error. Any
  * other non-OK response or network failure throws so the viewer's error
  * state catches it.
  */
-export async function fetchArtifact(
+async function fetchFrom(
+  url: string,
   bookId: string,
   signal?: AbortSignal,
 ): Promise<AlignmentLoadResult> {
-  const res = await fetch(`/api/alignment/${bookId}`, { signal });
+  const res = await fetch(url, { signal });
   if (res.status === 404) {
     return { status: "unavailable" };
   }
@@ -63,8 +80,8 @@ export interface PreparedAlignment {
   tokenEnd: number[];
   /** Flat VTT seq -> flat EPUB seq, -1 unmatched (deriveEpubSeq). */
   epubSeq: number[];
-  /** Matched-token fraction per cue; 0 for a zero-token cue. */
-  matchedRatio: number[];
+  /** Flat VTT seq -> the step that matched it, -1 unmatched (deriveTokenSteps). */
+  tokenStep: number[];
   /** EPUB tokens skipped by a gap, attributed to the preceding cue. */
   gapEpubTokens: number[];
   /** Gap EPUB tokens with no preceding word (gap at the stream start). */
@@ -86,8 +103,11 @@ export function prepareAlignment(
   const tokenEnd = deriveTokenEndTimes(tokenStart, artifact.vtt);
   const tokenCount = artifact.vtt.tokens.cueIndex.length;
   const epubSeq = deriveEpubSeq(artifact.match.spans, tokenCount);
-  const { matchedRatio, gapEpubTokens, leadingGapEpubTokens } =
-    deriveCueAggregates(artifact.vtt, epubSeq, artifact.match.gaps);
+  const tokenStep = deriveTokenSteps(artifact.match.spans, tokenCount);
+  const { gapEpubTokens, leadingGapEpubTokens } = deriveCueAggregates(
+    artifact.vtt,
+    artifact.match.gaps,
+  );
   const { cueTokenStart, cueTokenCount } = deriveCueTokenRanges(artifact.vtt);
 
   return {
@@ -95,7 +115,7 @@ export function prepareAlignment(
     tokenStart,
     tokenEnd,
     epubSeq,
-    matchedRatio,
+    tokenStep,
     gapEpubTokens,
     leadingGapEpubTokens,
     cueTokenStart,

@@ -1,4 +1,4 @@
-# volatile local outputs / scratch
+# local data; what is in it: docs/file-layout.md
 data
 
 # test fixtures (recreate via scripts/fetch-and-check-fixtures.ts): ignore only

@@ -1,11 +1,13 @@
 # Caching
 
-Derived artifacts are cached, never treated as source. Principles, with the
-bookplayer alignment artifact as the worked example.
+Derived data may be cached, but is never treated as source. Not everything
+derived needs a cache: when computing takes about a second, a small memory in
+the running process is enough, and nothing goes stale on disk (bookplayer's
+alignments, below).
 
 ## Principles
 
-- **Caches live under `data/<app>/`** (gitignored, volatile — see
+- **Caches live under `data/<app>/cache/`** (gitignored — see
   [file-layout.md](file-layout.md)). A wiped cache must always rebuild from the
   real inputs; nothing downstream may depend on a cache existing.
 - **Keyed by a fingerprint of the inputs**, so a stale entry is detectable
@@ -18,17 +20,35 @@ bookplayer alignment artifact as the worked example.
 - **Always revalidate, never trust blindly.** Serve the cache only after the
   fingerprint/version check passes; a fast not-modified path is fine, a skipped
   check is not.
+- **Managed.** A cache on disk that can get large has to show its size and offer
+  a way to clean it, as the transcribe TUI does: files and size on screen, `X`
+  to clean now, `T` to clean automatically.
 
-## Worked example: the alignment artifact
+## Worked example: the library index
 
-`apps/bookplayer` caches each book's VTT↔EPUB alignment as three files under
-`data/bookplayer/cache/`: `<bookId>.alignment.json`, a `.json.gz` for transport,
-and a `.key.json` staleness sidecar. It is served with
-`ETag: W/"a<schemaVersion>-<vttMtimeMs>-<epubMtimeMs>"` and always revalidated
-(304 fast path on an ETag hit). The three values in that ETag are exactly its
-fingerprint: bump the schema, or touch either source file, and the entry
-rebuilds.
+`apps/bookplayer` keeps the scanned library, with the metadata read from each
+audiobook, in `data/bookplayer/cache/index.json`.
 
-The library index cache (`data/bookplayer/cache/index.json`) follows the same
-shape — a `BookCache.version` integer that a metadata-shape change bumps, over
-per-book m4b fingerprints (see `packages/corpus` / bookplayer `library.ts`).
+- Fingerprint: each audiobook's path, date and size. A scan reads metadata again
+  only where it changed.
+- Version: `BOOK_CACHE_VERSION` (`types.ts`), raised when an index saved before
+  a change must not be served again.
+- One file, rewritten whole, so it doesn't grow with use.
+
+## No cache on disk: alignments
+
+A change to the matcher changes every alignment, and no file date shows it. So
+alignments are not written to disk.
+
+- The player's server remembers the last few in memory, keyed by book and its
+  two files, transcript and EPUB, each by path and date. A restart empties it,
+  and so does a code change on the dev server.
+- `rememberedAlignments` in bookplayer's `config.ts` sets how many; 0 turns it
+  off. The server logs each use with its size, gzipped as it is held.
+- The lab's alignment page of a book always computes. The list page shows the
+  results of the last full run, `data/align/cache/<root>.results.json`: counts
+  per book, not alignments. Without it, the page offers a new run.
+- The ETag is a hash of the content, so the browser downloads again only what
+  changed.
+
+If alignments ever go back to disk, that cache has to be managed too.

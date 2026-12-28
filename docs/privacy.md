@@ -6,7 +6,8 @@ What may be committed to this public repo, and what must not. Where things live:
 - Committed `fixtures/` — public test data. The location is the contract:
   placing a file under `fixtures/` declares it safe/legal to expose. Large
   binaries are fetched + verified via `fixtures/manifest.jsonc`, not committed.
-- Volatile `data/<app>/…` — gitignored: outputs, caches, scratch.
+- `data/` — gitignored, private: transcripts, caches and other local files
+  ([what is in it](file-layout.md#what-is-in-data)).
 - External private corpora — outside the worktree, via config (`CORPORA_DIR`,
   provisional; the shared config lib isn't promoted yet — see
   `promote-app-config` in [BACKLOG](../thoughts/BACKLOG.md)).

@@ -27,6 +27,9 @@ export interface RowPart {
   /** The VTT word it is; null for the text between words and for gap notes. */
   tokenSeq: number | null;
   mark: "unmatched" | "gap" | null;
+  /** The step that matched the word; also on the text between two words of
+   *  the same step, so that a phrase reads as one. */
+  step: number | null;
 }
 
 /** A cue as the cues view lists it, whichever source it came from (the
@@ -82,6 +85,7 @@ export function rowParts(
       text: `~${gapWords} ${gapWords === 1 ? "word" : "words"}~`,
       tokenSeq: null,
       mark: "gap",
+      step: null,
     });
   }
   return parts;
@@ -94,35 +98,48 @@ function cueParts(
   cueIndex: number,
   prepared: PreparedAlignment | null,
 ): Array<RowPart> {
-  if (!prepared) return [{ key: "cue", text, tokenSeq: null, mark: null }];
+  if (!prepared)
+    return [{ key: "cue", text, tokenSeq: null, mark: null, step: null }];
   const { charStart, charEnd } = prepared.artifact.vtt.tokens;
   const start = prepared.cueTokenStart[cueIndex] ?? -1;
   const count = prepared.cueTokenCount[cueIndex] ?? 0;
   // A cue without words (music notes) matched nothing.
   if (start < 0 || count <= 0) {
-    return [{ key: "cue", text, tokenSeq: null, mark: "unmatched" }];
+    return [
+      { key: "cue", text, tokenSeq: null, mark: "unmatched", step: null },
+    ];
   }
 
   const parts: Array<RowPart> = [];
   let cursor = 0;
-  const pushTextUpTo = (end: number, key: string) => {
+  let lastStep: number | null = null;
+  const pushTextUpTo = (end: number, key: string, nextStep: number | null) => {
     if (end <= cursor) return;
-    const between = text.slice(cursor, end);
-    parts.push({ key, text: between, tokenSeq: null, mark: null });
+    parts.push({
+      key,
+      text: text.slice(cursor, end),
+      tokenSeq: null,
+      mark: null,
+      step: nextStep === lastStep ? nextStep : null,
+    });
   };
   for (let seq = start; seq < start + count; seq++) {
     const from = charStart[seq] ?? cursor;
     const to = charEnd[seq] ?? from;
-    pushTextUpTo(from, `before-${seq}`);
+    const matched = (prepared.epubSeq[seq] ?? -1) >= 0;
+    const step = matched ? (prepared.tokenStep[seq] ?? null) : null;
+    pushTextUpTo(from, `before-${seq}`, step);
     parts.push({
       key: `word-${seq}`,
       text: text.slice(from, to),
       tokenSeq: seq,
-      mark: (prepared.epubSeq[seq] ?? -1) >= 0 ? null : "unmatched",
+      mark: matched ? null : "unmatched",
+      step,
     });
     cursor = to;
+    lastStep = step;
   }
-  pushTextUpTo(text.length, "trail");
+  pushTextUpTo(text.length, "trail", null);
   return parts;
 }
 

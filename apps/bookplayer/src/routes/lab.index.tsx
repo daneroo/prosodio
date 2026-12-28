@@ -58,7 +58,7 @@ const SURFACES: Array<SurfaceCard> = [
   {
     title: "Alignment",
     description:
-      "Epub/vtt pairs with coverage metrics from cached artifacts, plus artifact-cache visibility.",
+      "How each book's transcript matches its ebook: VTT coverage, matching steps, gaps.",
     to: "/lab/alignment",
   },
   {

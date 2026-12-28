@@ -1,28 +1,37 @@
 /**
- * /lab/alignment — epub/vtt alignment surface (plan
- * thoughts/plans/lab-routes-refined.md, S4a; decisions D3/D4/D9/D10). Lists
- * every eligible epub/vtt pair with the coverage metrics already baked into
- * each artifact at align time (server/alignment-lab.ts plucks them from
- * cached JSON — this page never computes anything). Cache presence, size,
- * age, and schema version are always visible (D4); per-row and clear-all
- * eviction are one click away.
+ * /lab/alignment — the last full run over every book: how many books reach each
+ * VTT coverage, how big the gaps are, and one row per book with what each
+ * matching step adds, linking to its alignment page. "Run all" starts a new
+ * run on the server.
  */
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import {
-  clearAlignmentArtifacts,
-  evictAlignmentArtifact,
-  fetchAlignmentIndex,
-} from "#/server/alignment-lab";
-import { formatBytes, formatTimestamp } from "#/components/lab/format";
-import { LabTable } from "#/components/lab/LabTable";
-import type { ReactNode } from "react";
-import type {
-  AlignmentListMetrics,
-  AlignmentRow,
-} from "#/server/alignment-lab";
+  booksByVttCoverage,
+  longGapSeconds,
+  matchedWords,
+  sumBooks,
+  vttCoverage,
+  vttCoverageBars,
+} from "@prosodio/align/evaluation";
+import {
+  formatMinutes,
+  formatPercent,
+  formatSteps,
+  formatThousands,
+  formatTimestamp,
+} from "#/components/lab/format";
+import { GapSizeHistogram } from "#/components/lab/GapSizeHistogram";
+import { Histogram } from "#/components/lab/Histogram";
+import { LabFilter, LabListHeader } from "#/components/lab/LabListHeader";
+import { LabTable, numberColumn } from "#/components/lab/LabTable";
+import { momentsToCompare } from "#/components/lab/step-moments";
+import { stepBackground } from "#/lib/step-display";
+import { useAlignmentRun } from "#/lib/alignment-run-client";
+import type { BookCounts, RunResults } from "@prosodio/align/evaluation";
 import type { LabColumn } from "#/components/lab/LabTable";
+import type { AlignmentRunView } from "#/lib/alignment-run-client";
 
 export const Route = createFileRoute("/lab/alignment/")({
   component: AlignmentRoute,
@@ -35,348 +44,262 @@ function AlignmentRoute() {
   return <AlignmentPage />;
 }
 
-type LoadState =
-  | { status: "loading" }
-  | { status: "ready" }
-  | { status: "error"; message: string };
-
-/** Which row (if any) currently has an action in flight, and what kind —
- *  mirrors the locate sweep page's `running` flag: only one action runs at
- *  a time, and every other Compute/Evict/Clear control disables meanwhile
- *  (a cold Compute can take minutes — see computeRow). */
-type RowBusy = "computing" | "evicting" | null;
-
-/** One decimal (the player's header rounds to a whole percent). */
-function percent(ratio: number): string {
-  return `${(ratio * 100).toFixed(1)}%`;
-}
-
-function mean(values: Array<number>): string {
-  if (values.length === 0) return "—";
-  const avg = values.reduce((sum, value) => sum + value, 0) / values.length;
-  return percent(avg);
-}
+type Language = "english" | "all";
 
 function AlignmentPage() {
-  const [loadState, setLoadState] = useState<LoadState>({ status: "loading" });
-  const [rows, setRows] = useState<Array<AlignmentRow>>([]);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [busyKind, setBusyKind] = useState<RowBusy>(null);
-  const [clearing, setClearing] = useState(false);
-  const [actionError, setActionError] = useState<{
-    label: string;
-    message: string;
-  } | null>(null);
-
-  const aliveRef = useRef(true);
-
-  useEffect(() => {
-    aliveRef.current = true;
-    void load();
-    return () => {
-      aliveRef.current = false;
-    };
-  }, []);
-
-  async function load() {
-    setLoadState({ status: "loading" });
-    try {
-      const data = await fetchAlignmentIndex();
-      if (!aliveRef.current) return;
-      setRows(data.rows);
-      setLoadState({ status: "ready" });
-    } catch (error) {
-      if (!aliveRef.current) return;
-      setLoadState({
-        status: "error",
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  async function refetchRows() {
-    const data = await fetchAlignmentIndex();
-    if (aliveRef.current) setRows(data.rows);
-  }
-
-  const busy = busyId !== null || clearing;
-
-  async function computeRow(row: AlignmentRow) {
-    setActionError(null);
-    setBusyId(row.id);
-    setBusyKind("computing");
-    try {
-      // Triggers the server's compute-and-cache path (server/handlers/
-      // alignment.ts -> loadOrComputeArtifact); a cold cache can take
-      // minutes on a big book, hence "computing…" rather than a spinner
-      // that implies seconds. The response body itself is unneeded here —
-      // the row refresh below re-reads the freshly written cache.
-      const res = await fetch(`/api/alignment/${row.id}`);
-      if (!res.ok) {
-        throw new Error(`compute failed: ${res.status} ${res.statusText}`);
-      }
-      await res.arrayBuffer();
-      await refetchRows();
-    } catch (error) {
-      if (!aliveRef.current) return;
-      setActionError({
-        label: row.title,
-        message: error instanceof Error ? error.message : String(error),
-      });
-    } finally {
-      if (aliveRef.current) {
-        setBusyId(null);
-        setBusyKind(null);
-      }
-    }
-  }
-
-  async function evictRow(row: AlignmentRow) {
-    setActionError(null);
-    setBusyId(row.id);
-    setBusyKind("evicting");
-    try {
-      await evictAlignmentArtifact({ data: row.id });
-      await refetchRows();
-    } catch (error) {
-      if (!aliveRef.current) return;
-      setActionError({
-        label: row.title,
-        message: error instanceof Error ? error.message : String(error),
-      });
-    } finally {
-      if (aliveRef.current) {
-        setBusyId(null);
-        setBusyKind(null);
-      }
-    }
-  }
-
-  async function clearAll() {
-    if (!window.confirm("Evict every cached alignment artifact?")) return;
-    setActionError(null);
-    setClearing(true);
-    try {
-      await clearAlignmentArtifacts();
-      await refetchRows();
-    } catch (error) {
-      if (aliveRef.current) {
-        setActionError({
-          label: "Clear cache",
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
-    } finally {
-      if (aliveRef.current) setClearing(false);
-    }
-  }
-
-  const cached = rows.filter((row) => row.cache !== null);
-  const withMetrics = cached.filter((row) => row.cache?.metrics != null);
+  const view = useAlignmentRun();
+  const [language, setLanguage] = useState<Language>("english");
+  const { results } = view;
+  const all = results?.books ?? [];
+  const english = all.filter((book) => book.english);
+  const books = language === "english" ? english : all;
 
   return (
     <div className="p-4">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h1 className="text-sm font-medium text-quiet">
-          Alignment — epub/vtt pairs
-        </h1>
-        <button
-          type="button"
-          onClick={() => void clearAll()}
-          disabled={busy || rows.length === 0}
-          className="rounded border border-error-tint px-2 py-1 text-xs text-error hover:text-content disabled:text-faint"
-        >
-          Clear cache
-        </button>
-      </div>
-
-      {loadState.status === "loading" && (
-        <p className="text-xs text-faint">Loading…</p>
+      <LabListHeader title="Alignment" right={<LastRun view={view} />}>
+        {results && (
+          <LabFilter
+            value={language}
+            onChange={setLanguage}
+            choices={[
+              { value: "english", label: "English", count: english.length },
+              { value: "all", label: "all", count: all.length },
+            ]}
+          />
+        )}
+      </LabListHeader>
+      <RunNotes view={view} />
+      {results && books.length === 0 && (
+        <p className="text-xs text-faint">No English books.</p>
       )}
-      {loadState.status === "error" && (
-        <p className="text-xs text-error">Load failed: {loadState.message}</p>
-      )}
-      {loadState.status === "ready" && (
+      {results && books.length > 0 && (
         <>
-          <p className="mb-3 text-xs tabular-nums text-faint">
-            {rows.length} pairs · {cached.length} cached
-            {withMetrics.length > 0 && (
-              <>
-                {" · narration "}
-                {mean(
-                  withMetrics.map((row) => row.cache!.metrics!.vttCoverage),
-                )}
-                {" · book "}
-                {mean(
-                  withMetrics.map((row) => row.cache!.metrics!.epubCoverage),
-                )}
-              </>
-            )}
-          </p>
-
-          {rows.length === 0 ? (
-            <p className="text-xs text-faint">
-              No books with both an epub and a transcript.
-            </p>
-          ) : (
-            <LabTable
-              rows={rows}
-              rowKey={(row) => row.id}
-              columns={buildColumns(
-                busyId,
-                busyKind,
-                clearing,
-                computeRow,
-                evictRow,
-              )}
-              minWidthClassName="min-w-[780px]"
-            />
-          )}
-
-          {actionError && (
-            <p className="mt-3 text-xs text-error">
-              {actionError.label} failed: {actionError.message}
-            </p>
-          )}
+          <Histograms books={books} />
+          <BookTable results={results} books={books} language={language} />
         </>
       )}
     </div>
   );
 }
 
-/** null (uncached), "unreadable" (cached but metrics failed to parse), or a
- *  rendered metric value — the three states every metrics column shares. */
-function metricsCell(
-  row: AlignmentRow,
-  unreadableLabel: string,
-  render: (metrics: AlignmentListMetrics) => string,
-): ReactNode {
-  if (!row.cache) return <span className="text-faint">—</span>;
-  if (!row.cache.metrics) {
-    return (
-      <span className="text-error" title="artifact JSON did not parse">
-        {unreadableLabel}
-      </span>
-    );
-  }
-  return render(row.cache.metrics);
-}
+// THE RUN
 
-function CacheCell({ row }: { row: AlignmentRow }) {
-  if (!row.cache) return <span className="text-faint">—</span>;
-  const { bytes, mtimeMs, schemaVersion } = row.cache;
+function LastRun({ view }: { view: AlignmentRunView }) {
+  const { status, results, resultsError, problem, start } = view;
+  const run = status?.run;
+  // What was last heard says nothing once the server stops answering.
+  const running = run?.status === "running" && !problem;
+  const steps = results && formatSteps(results.steps);
+  const shipped = status && formatSteps(status.shippedSteps);
   return (
-    <span className="tabular-nums text-faint">
-      {formatBytes(bytes)} · {formatTimestamp(mtimeMs)}
-      {schemaVersion !== null && (
-        <span className="ml-1 text-faint">
-          v<em>{schemaVersion}</em>
+    <>
+      {results && (
+        <span>
+          last run {formatTimestamp(results.date)} · steps {steps}
         </span>
       )}
-    </span>
+      {steps && shipped && steps !== shipped && (
+        <span className="text-warning">not the shipped steps {shipped}</span>
+      )}
+      {results === null && <span>no full run yet</span>}
+      {results === undefined && !resultsError && !problem && (
+        <span className="text-faint">Loading…</span>
+      )}
+      {running && (
+        <span className="text-faint">goes on if you close this page</span>
+      )}
+      <button
+        type="button"
+        onClick={start}
+        disabled={!status || running || !!problem || status.books === 0}
+        className="rounded border border-border px-2 py-0.5 transition-colors hover:text-content disabled:text-faint"
+      >
+        {running
+          ? `Running ${run.done} of ${run.total}`
+          : `Run all ${status?.books ?? ""}`}
+      </button>
+    </>
   );
 }
 
-function RowAction({
-  row,
-  busy,
-  otherBusy,
-  onCompute,
-  onEvict,
+/** What went wrong, if anything. A run that doesn't complete saves nothing. */
+function RunNotes({ view }: { view: AlignmentRunView }) {
+  const { status, resultsError, problem, startProblem, interruptedAt } = view;
+  const run = status?.run;
+  return (
+    <div className="text-xs text-error">
+      {problem && (
+        <p className="mb-3">
+          {problem} Asking again. If the server stopped, so did a run.
+        </p>
+      )}
+      {startProblem && <p className="mb-3">Not started. {startProblem}</p>}
+      {resultsError !== undefined && <p className="mb-3">{resultsError}</p>}
+      {interruptedAt !== undefined && (
+        <p className="mb-3">
+          The run of {formatTimestamp(interruptedAt)} didn’t complete, and the
+          server has restarted since. It saved nothing.
+        </p>
+      )}
+      {run?.status === "failed" && (
+        <p className="mb-3 max-h-40 overflow-y-auto whitespace-pre-wrap">
+          The run of {formatTimestamp(run.startedAt)} failed. It saved nothing.{" "}
+          {run.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// HISTOGRAMS
+
+function Histograms({ books }: { books: Array<BookCounts> }) {
+  const totals = sumBooks(books);
+  return (
+    <div className="mb-5 grid grid-cols-1 gap-x-8 gap-y-5 xl:grid-cols-2">
+      <Histogram
+        title="Number of books at each VTT coverage"
+        labels={vttCoverageBars}
+        series={momentsToCompare(totals).map(
+          ({ done, last, label, counts }) => ({
+            label,
+            total: formatPercent(vttCoverage(counts), 2),
+            color: last ? "bg-bar-books" : "bg-bar-before",
+            values: booksByVttCoverage(books, done),
+          }),
+        )}
+      />
+      <GapSizeHistogram counts={totals} format={formatThousands} />
+    </div>
+  );
+}
+
+// TABLE
+
+/** A book, or the total of those shown, which has no page of its own. */
+interface Row extends Pick<
+  BookCounts,
+  "words" | "steps" | "secondsInLongGaps"
+> {
+  name: string;
+  id?: string;
+  english: boolean;
+}
+
+function BookTable({
+  results,
+  books,
+  language,
 }: {
-  row: AlignmentRow;
-  busy: RowBusy;
-  otherBusy: boolean;
-  onCompute: () => void;
-  onEvict: () => void;
+  results: RunResults;
+  books: RunResults["books"];
+  language: Language;
 }) {
-  if (busy === "computing") {
-    return <span className="text-[11px] text-quiet">computing…</span>;
-  }
-  if (busy === "evicting") {
-    return <span className="text-[11px] text-quiet">evicting…</span>;
-  }
-  const className =
-    "rounded border border-border px-1.5 py-0.5 text-[11px] text-quiet hover:text-content disabled:text-faint";
-  return row.cache ? (
-    <button
-      type="button"
-      onClick={onEvict}
-      disabled={otherBusy}
-      className={className}
-    >
-      Evict
-    </button>
-  ) : (
-    <button
-      type="button"
-      onClick={onCompute}
-      disabled={otherBusy}
-      className={className}
-    >
-      Compute
-    </button>
+  const rows = books.map((book): Row => ({ ...book, name: book.base }));
+  const total: Row = {
+    ...sumBooks(books),
+    name: `${books.length} ${language === "english" ? "English " : ""}books`,
+    english: true,
+  };
+  return (
+    <LabTable
+      rows={rows}
+      totalRow={total}
+      rowKey={(row) => row.id ?? row.name}
+      columns={columnsFor(results.steps.length)}
+      sortedBy="VTT coverage"
+      minWidthClassName="min-w-[640px]"
+    />
   );
 }
 
-function buildColumns(
-  busyId: string | null,
-  busyKind: RowBusy,
-  clearing: boolean,
-  computeRow: (row: AlignmentRow) => void | Promise<void>,
-  evictRow: (row: AlignmentRow) => void | Promise<void>,
-): Array<LabColumn<AlignmentRow>> {
+function columnsFor(stepCount: number): Array<LabColumn<Row>> {
   return [
     {
-      header: "title",
-      className: "max-w-[300px] truncate",
-      cell: (row) => (
-        <Link
-          to="/lab/alignment/$bookId"
-          params={{ bookId: row.id }}
-          className="truncate underline hover:text-content"
-        >
-          <span className="text-quiet">{row.title}</span>
-          {row.author && <span className="text-faint"> — {row.author}</span>}
-        </Link>
-      ),
-    },
-    {
-      header: "narration",
-      className: "tabular-nums text-quiet",
-      cell: (row) =>
-        metricsCell(row, "unreadable artifact", (m) => percent(m.vttCoverage)),
-    },
-    {
       header: "book",
-      className: "tabular-nums text-quiet",
-      cell: (row) => metricsCell(row, "—", (m) => percent(m.epubCoverage)),
+      className: "max-sm:max-w-[150px] sm:max-w-[340px] sm:truncate",
+      sortValue: (row) => row.name,
+      cell: (row) => <BookName row={row} />,
+    },
+    ...Array.from({ length: stepCount }, (_, i) => ({
+      ...numberColumn,
+      header: `step ${i + 1}`,
+      sortValue: (row: Row) => share(row, row.steps[i]!.wordsGained),
+      cell: (row: Row) => {
+        const points = share(row, row.steps[i]!.wordsGained);
+        if (points === null) return "—";
+        return `${i === 0 ? "" : "+"}${(points * 100).toFixed(1)}`;
+      },
+    })),
+    {
+      alignRight: true,
+      header: "VTT coverage",
+      className: "tabular-nums text-content",
+      sortValue: (row) => share(row, matchedWords(row)),
+      cell: (row) => (row.words > 0 ? formatPercent(vttCoverage(row)) : "—"),
     },
     {
-      header: "spans",
-      className: "tabular-nums text-quiet",
-      cell: (row) => metricsCell(row, "—", (m) => String(m.spanCount)),
+      header: "red = not matched",
+      className: "w-[26%] min-w-[90px]",
+      sortValue: (row) => share(row, row.words - matchedWords(row)),
+      cell: (row) => row.words > 0 && <StepsBar row={row} />,
     },
     {
-      header: "gaps",
-      className: "tabular-nums text-quiet",
-      cell: (row) => metricsCell(row, "—", (m) => String(m.gapCount)),
-    },
-    {
-      header: "cache",
-      cell: (row) => <CacheCell row={row} />,
-    },
-    {
-      header: "",
-      cell: (row) => (
-        <RowAction
-          row={row}
-          busy={busyId === row.id ? busyKind : null}
-          otherBusy={clearing || (busyId !== null && busyId !== row.id)}
-          onCompute={() => void computeRow(row)}
-          onEvict={() => void evictRow(row)}
-        />
-      ),
+      ...numberColumn,
+      header: `gaps over ${longGapSeconds} s`,
+      sortValue: (row) => (row.words > 0 ? row.secondsInLongGaps : null),
+      cell: (row) => (row.words > 0 ? duration(row) : "—"),
     },
   ];
+}
+
+/** null for a book without words, which has no coverage. */
+function share({ words }: Row, part: number): number | null {
+  return words > 0 ? part / words : null;
+}
+
+function BookName({ row }: { row: Row }) {
+  if (row.id === undefined) {
+    return <span className="text-content">{row.name}</span>;
+  }
+  return (
+    <>
+      {!row.english && (
+        <span className="mr-1.5 rounded bg-raised px-1 text-[10px] text-quiet">
+          not English
+        </span>
+      )}
+      <Link
+        to="/lab/alignment/$bookId"
+        params={{ bookId: row.id }}
+        title={row.name}
+        className="text-quiet underline hover:text-content"
+      >
+        {row.name}
+      </Link>
+    </>
+  );
+}
+
+/** What each step matched, as parts of the book's words; the rest is red. */
+function StepsBar({ row }: { row: Row }) {
+  return (
+    <div className="flex h-2 bg-unmatched">
+      {row.steps.map(({ wordsGained }, i) => (
+        <i
+          key={i}
+          className={stepBackground(i + 1)}
+          style={{ width: `${(wordsGained / row.words) * 100}%` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Books always in minutes, so the column compares; a large total in hours. */
+function duration({ id, secondsInLongGaps }: Row): string {
+  const hours = secondsInLongGaps / 3600;
+  return id === undefined && hours >= 10
+    ? `${hours.toFixed(1)} h`
+    : formatMinutes(secondsInLongGaps);
 }

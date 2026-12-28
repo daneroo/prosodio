@@ -9,7 +9,7 @@ fi
 
 # Paths resolve from this script's own location so it works regardless of cwd.
 # Input is a committed public fixture (scripts/fetch-and-check-fixtures.ts);
-# output goes to the volatile repo-root data/transcribe (see lib/config.ts).
+# output goes to the repo-root data/transcribe (see lib/config.ts).
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SELF_DIR/../../../.." && pwd)"
 
