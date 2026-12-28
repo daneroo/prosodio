@@ -1,207 +1,148 @@
 # Alignment
 
-How the words of a transcript are matched to the words of its ebook.
+A **span** is a run of transcript words matched to ebook words. A **gap** is the
+unmatched text between spans or at either end. Either side can be empty.
 
-## What it does
+Each matching step ([set in config.ts](../../packages/align/src/config.ts)) adds
+spans without changing earlier matches. Its phrase must occur exactly once on
+each side.
 
-The matcher gets two lists of words: the transcript's, in the order they are
-heard, and the ebook's, in the order they are printed. Words are lowercased and
-split at punctuation, hyphens and apostrophes. It never sees the audio, the
-times or the meaning.
+| Step | Phrase  | Unique within | Where to look       |
+| ---- | ------- | ------------- | ------------------- |
+| 1    | 6 words | whole book    | whole book          |
+| 2    | 4 words | its gap       | every remaining gap |
+| 3    | 3 words | its gap       | gaps up to 60 words |
+| 4    | 2 words | its gap       | gaps up to 10 words |
 
-It runs a list of matching steps. Each step does the same thing, with a shorter
-phrase, in the gaps the steps before it left:
+Both limits count words on the gap's **longer side**. Short phrases match by
+chance more often in larger gaps. If Whisper hears “Mira ran past Niko” as
+“Meera ran past Nico”, step 4 can match **ran past** in that four-word gap.
 
 ```mermaid
 flowchart LR
-  words["Transcript words<br/>and ebook words"] --> unique["Find phrases that<br/>occur exactly once<br/>on each side"]
-  unique --> order["Keep the most that<br/>are in the same order<br/>on both sides"]
-  order --> extend["Extend each while<br/>the words on both<br/>sides are the same"]
-  extend --> spans["Spans:<br/>matched words"]
-  extend -->|"in the gaps left:<br/>next step,<br/>shorter phrase"| unique
+  words["Both texts"] --> find["Find unique phrases"] --> order["Keep strict order"] --> extend["Extend matches"] --> spans["Spans"]
+  spans -->|"Next step in gaps"| find
 ```
 
-| Step | Phrase  | Must be unique within | Runs in             |
-| ---- | ------- | --------------------- | ------------------- |
-| 1    | 6 words | the whole book        | the whole book      |
-| 2    | 4 words | its gap               | every gap           |
-| 3    | 3 words | its gap               | gaps up to 60 words |
-| 4    | 2 words | its gap               | gaps up to 10 words |
-
-- A gap is as large as its longer side, transcript or ebook.
-- **Strict order:** from one span to the next, the position moves forward in
-  both texts. Nothing crosses, and no word is used twice.
-- A step only adds. It never moves or removes a span an earlier step found.
-- What no step matches stays a gap. A gap is better than a guess: it only costs
-  the highlight, while a wrong match moves the ebook to the wrong place.
-
-The list of steps lives in
-[`packages/align/src/config.ts`](../../packages/align/src/config.ts), the
-matcher in [`matcher.ts`](../../packages/align/src/matcher.ts). The terms are in
-the [glossary](../../GLOSSARY.md#transcript-and-alignment).
+The [matcher](../../packages/align/src/matcher.ts) keeps the largest set of
+phrases in strict order, always forward in both texts, and extends them while
+words agree. No word is used twice. A gap costs the word highlight. A wrong
+match can move the ebook to the wrong place.
 
 ## Why these steps
 
-Unless marked, numbers are from 2026-12-27, on the 343 English books of the 347
-private ones, and the command that gives them is named. Run it from
-`apps/align`. The chance rates leave out 4 of the 343, probably paired with the
-wrong ebook.
+**VTT coverage** is the share of transcript words matched. **Chance rate**
+counts words matched with deliberately wrong ebook text per 100 with the right
+text. It isn't an error rate.
 
-- **(study)**: measured 2026-12-26 by one of the two studies, [Opus's][opus] or
-  [Astra's][astra], on the 330 to 339 books of that day.
-- **(judging)**: from the matches read on 2026-12-27, in [#124][judging].
+| Step | Words added | VTT coverage after | Chance rate | [Judged wrong](https://github.com/daneroo/prosodio/issues/124) | Share wrong (95% interval) |
+| ---- | ----------- | ------------------ | ----------- | -------------------------------------------------------------- | -------------------------- |
+| 1    | 41,058,821  | 89.94%             | 0.02%       | not judged                                                     | —                          |
+| 2    | 860,814     | 91.82%             | 0.06%       | not judged                                                     | —                          |
+| 3    | 292,930     | 92.47%             | 0.05%       | 1 of 200                                                       | 0.01% to 2.8%              |
+| 4    | 203,709     | 92.91%             | 0.24%       | 2 of 200                                                       | 0.1% to 3.6%               |
 
-[opus]:
-  https://github.com/daneroo/prosodio/blob/a93b109843429ee38408b7c1b9cde76bc19117b0/thoughts/design/alignment-improvement-opus-5.6.html
-[astra]:
-  https://github.com/daneroo/prosodio/blob/a93b109843429ee38408b7c1b9cde76bc19117b0/thoughts/design/alignment-improvement-astra-6.3.html
-[judging]: https://github.com/daneroo/prosodio/issues/124
-[single]: https://github.com/daneroo/prosodio/issues/125
+Steps 3 and 4 cut audio in gaps over five seconds from 100.4 to 80.1 hours. No
+book lost VTT coverage. No earlier word pair changed (`--compare 6,4 shipped`).
 
-### What each step is worth
+Run `bun run align -r private` in `apps/align` for words and VTT coverage, and
+append `--chance` for chance rates. Append the other flags the same way. Of 347
+private books on 2026-12-27 we count the 343 English ones. `--chance` skips 4
+likely wrong pairs among them. Study figures come from 330 to 339 books on
+2026-12-26
+([Opus](https://github.com/daneroo/prosodio/blob/a93b109843429ee38408b7c1b9cde76bc19117b0/thoughts/design/alignment-improvement-opus-5.6.html),
+[Astra](https://github.com/daneroo/prosodio/blob/a93b109843429ee38408b7c1b9cde76bc19117b0/thoughts/design/alignment-improvement-astra-6.3.html)).
 
-VTT coverage is the share of the transcript's words that are matched. The chance
-rate is not a share of errors: it is how many words a step matches with
-deliberately wrong ebook text, per 100 with the right text.
-
-| Step | Words added | VTT coverage after | Chance rate | Judged wrong (judging) |
-| ---- | ----------- | ------------------ | ----------- | ---------------------- |
-| 1    | 41,058,821  | 89.94%             | 0.02%       | not judged             |
-| 2    | 860,814     | 91.82%             | 0.06%       | not judged             |
-| 3    | 292,930     | 92.47%             | 0.05%       | 1 of 200               |
-| 4    | 203,709     | 92.91%             | 0.24%       | 2 of 200               |
-
-- Words and VTT coverage: `bun run align -r private`
-- Chance rates: `bun run align -r private --chance`
-- Steps 3 and 4 together: `bun run align -r private --compare 6,4 shipped`. No
-  book lost VTT coverage and no earlier word pair changed. Audio in gaps over
-  five seconds fell from 100.4 to 80.1 hours.
-
-**Why step 1 is safe:** six words are almost always unique. Only 0.9% of the
-six-word phrases in the ebooks occur more than once (study).
-
-**Why short phrases need small gaps:** the larger the gap, the likelier a short
-phrase matches by chance. For step 3 the chance rate goes from 0.03% in gaps of
-6 to 10 words to 0.20% at 11 to 20. At 21 to 60 it is 3.44%, on few gaps. For
-two-word phrases it is 0.34% at 6 to 10 words, and would be 1.51% at 11 to 20
+Only 0.9% of six-word ebook phrases repeat (study). Step 3's chance rate
+(`--chance`) rises from 0.03% in gaps of 6–10 words to 0.20% at 11–20 and 3.44%
+at 21–60 (few gaps). Step 4's rate is 0.34% at 6–10 and would be 1.51% at 11–20
 (`--chance 6,4,3:60,2:20`).
 
-### What the judging says, and what it can't
+### What the [judging](https://github.com/daneroo/prosodio/issues/124) found on 2026-12-27
 
-Two judges read each match separately; Daniel ruled on the three they disagreed
-on or doubted. The question: was the narrator reading that ebook word at that
-moment?
+Wrong matches are rare. The intervals can't distinguish 1 in 100 from 1 in
+1,000. Two judges independently read each randomly drawn match. Was the narrator
+reading that ebook word then? Daniel ruled on three doubtful or disputed
+matches. Neither judge listened, so errors that look right go unseen.
 
-- 1 wrong of 200 fits a true share between 0.01% and 2.8%; 2 of 200, between
-  0.1% and 3.6% (95% intervals). So wrong matches are rare. It doesn't say
-  whether they are 1 in 100 or 1 in 1,000.
-- A random draw hardly touches rare kinds of gap: 4 of step 3's 200 came from
-  gaps over 20 words. Of 100 more drawn from those gaps, read by one judge, none
-  was wrong, yet the search below found 12 there (judging).
-- The judges read, they didn't listen. A mistake that looks right in the text
-  stays unseen.
-- Steps 1 and 2 have no judged sample. Step 2 makes mistakes too: a search found
-  about ten spoken credits it had matched wrongly (judging).
+Only 4 of step 3's 200 came from gaps over 20 words. One judge found none wrong
+in 100 more from those gaps. Searching all books found 12 there and 32 in total
+across steps 3 and 4 (a lower bound out of about 199,000).
 
-A search of all books for more of the same found 32 wrong matches in steps 3 and
-4, out of about 199,000. That is a lower limit. They have two causes (judging):
+| Cause                                                                                               | Step 3 | Step 4 | What the listener sees                                                                             |
+| --------------------------------------------------------------------------------------------------- | ------ | ------ | -------------------------------------------------------------------------------------------------- |
+| Spoken credits match the author's name on a contents or copyright page                              | 12     | 0      | Wrong page for 10 to 87 seconds before the story starts                                            |
+| The sentence differs in wording or order, or was misheard. The same two or three words occur nearby | 4      | 16     | About 20 to 250 words off in step 3, 1 to 8 in step 4. The next match corrects it within 9 seconds |
 
-- **Spoken credits**, 12, all in step 3: the author's name, read aloud before
-  the book starts, matches a contents or copyright page. The ebook is on the
-  wrong page for 10 to 87 seconds, before the story begins.
-- **The sentence differs**, 4 in step 3 and 16 in step 4: the audio has other
-  words than the ebook, or another order, or was misheard, and the same two or
-  three words stand somewhere near: 1 to 8 words off in step 4, about 20 to 250
-  in step 3. The next match corrects it within 9 seconds.
+A search also found about ten spoken credits wrongly matched in step 2.
 
 ### Tried and rejected
 
-- **Tighter gap limits.** With `--compare shipped 6,4,3:20,2:10`, step 3 stops
-  at 20 words and 6,831 words are lost, for 12 of the 32 known wrong matches
-  (judging). With `6,4,3:60,2:5`, step 4 stops at 5 words and 81,543 are lost,
-  for 14. Neither cause comes from the size of the gap.
-- **Two-word phrases in gaps up to 20 words**
-  (`--compare shipped 6,4,3:60,2:20`): 0.03 points more VTT coverage, and 4.3
-  fewer hours of audio in gaps over five seconds, at that 1.51% chance rate. All
-  40 such matches that were read looked right (study).
-- **Single words:** 0.31 points more, but a chance rate of 10.4% (study).
-- **A first phrase of 5 or 8 words:** the same VTT coverage, and no book moves
-  by more than 0.2 points (study).
-- **Comparing the two sides of a gap by edit distance:** for runs of two or more
-  words it finds nearly what two-word phrases find, but its single words have a
-  chance rate of 10.9% (study).
-- **Choosing the order from the middle out**, instead of looking for the largest
-  ordered set: one bad early choice throws out good phrases around it. Argued,
-  not measured.
+Neither cause comes from gap size. Tighter limits cost many words per known
+error removed (judging). Extending step 4 to 20 words buys little at a 1.51%
+chance rate in gaps of 11–20 words, though all 40 matches read looked right
+(study).
+
+| Change                                                  | Result                                                                                            | Source                                                     |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Step 3 up to 20 words                                   | Lose 6,831 words to remove 12 of 32 known errors                                                  | `--compare shipped 6,4,3:20,2:10`, errors from the judging |
+| Step 4 up to 5 words                                    | Lose 81,543 words to remove 14 of 32                                                              | `--compare shipped 6,4,3:60,2:5`, errors from the judging  |
+| Step 4 up to 20 words                                   | +0.03 points of VTT coverage, 4.3 fewer hours in gaps over five seconds                           | `--compare shipped 6,4,3:60,2:20`                          |
+| Single words                                            | +0.31 points at a 10.4% chance rate                                                               | Study                                                      |
+| Start with 5 or 8 words                                 | Same VTT coverage, no book shifts by more than 0.2 points                                         | Study                                                      |
+| Edit distance across a gap                              | Nearly the same runs of two or more words as two-word phrases, 10.9% chance rate for single words | Study                                                      |
+| Choose phrases from the middle out, not the largest set | One bad early choice can discard good phrases around it                                           | Unmeasured                                                 |
 
 ### Why the headline is English only
 
-The headline VTT coverage counts books transcribed with an English-only model.
-The 4 others, in French or Italian, were transcribed with a multilingual model,
-and match less. Four are too few to tell whether the language, the model or the
-book is the reason, so they would only blur what a change to the matcher did.
-They are marked, not left out: a full run and a comparison print both totals.
+The headline counts books transcribed with an English-only model. The other 4
+(French or Italian, multilingual model) match less. Four are too few to isolate
+the effect of language, model or book, so they would blur what a matcher change
+did. Full runs and comparisons flag them and give both totals.
 
 ### How to judge the next step
 
-VTT coverage alone can't decide, because wrong matches raise it too. In this
-order, with a two-word limit of 20 as the example:
+Wrong matches raise VTT coverage too. Use the same transcripts since
+[a larger Whisper model](../transcribe/word-align.md) also raises it.
 
 ```bash
 cd apps/align
-# 1. The gain. No book may lose VTT coverage, no earlier word pair may change.
+# Try step 4 up to 20 words. No book may lose VTT coverage or change earlier pairs.
 bun run align -r private --compare shipped 6,4,3:60,2:20
-# 2. The chance rate by gap size. It shows where a rule gets risky,
-#    not how many matches are wrong.
-bun run align -r private --chance 6,4,3:60,2:20
-# 3. Put the step in config.ts: a draw uses the shipped steps. Then draw.
+bun run align -r private --chance 6,4,3:60,2:20  # risk by gap size
+# Only now set the limit in config.ts: draws use the shipped steps.
 bun run align -r private --sample 4 --count 200
-# 4. Two judges, separately; then Daniel's rulings. How far are they?
-bun run align --draws
-# 5. The new totals, for this page and the lab.
-bun run align -r private
+bun run align --draws     # judging progress
+bun run align -r private  # refresh totals for the lab and this page
 ```
 
-- How judges write their verdicts:
-  [Judging a draw](../../apps/align/README.md#judging-a-draw). To read and hear
-  the matches: `/lab/alignment/sample`.
-- Give every wrong match a cause, and look for that cause in all books. That
-  says more than the count.
-- Compare on the same transcripts. A larger Whisper model raises VTT coverage
-  too: [the trial](../transcribe/word-align.md).
+[Judge as above](../../apps/align/README.md#judging-a-draw). Read and listen at
+`/lab/alignment/sample`. Find each error's cause and search all books for it.
 
 ## What may come next
 
-Ideas, in the order they look worth trying. More than half of the words still
-unmatched are in gaps of one or two words (`bun run align -r private`), and
-matching identical words can't do much more: the best choice of them in every
-gap that step 2 leaves would stop at 93.29% (study).
+Ideas, in the order they look worth trying. Over half the unmatched words are in
+gaps of one or two words (`bun run align -r private`). Even the best choice of
+identical words in each gap after step 2 would reach only 93.29% VTT coverage
+(study).
 
-1. **Words that differ, one for one.** Spelling variants (grey / gray), and
-   names Whisper mishears the same way throughout a book. Sound can help to
-   recognize them, but alone it matches by chance too often: 2.9% for words that
-   sound the same and are spelled alike (study).
-   - The same pair coming back in a book is a second sign. In one test, on gaps
-     of one word on each side, pairs were learned from the first half of each
-     book. Where one applied in the second half, it gave the printed word 95,984
-     times of 97,703 (study).
-   - A word that stays different, but whose neighbors fix its place, could still
-     move the highlight. It would be counted apart from matched words.
-   - Check a short match against the words around it. That could also catch many
-     of the sentences that differ.
-   - When two matches overlap, the later one is shortened. In step 4 that leaves
-     15 matches of a single word (counted 2026-12-27, see [#125][single]), which
-     need the same check.
-2. **Labels for long unmatched stretches:** credits, interviews, repeated audio,
-   a wrong EPUB. They would explain a gap instead of only counting its words as
-   unmatched.
-   - Keep spoken credits from matching contents and copyright pages.
-3. **Grouped words** (sand bank / sandbank). A span has as many words on both
-   sides, so this needs a change to the format and the player first. That goes
-   for about 72% of the words that are the same but written differently (study).
-4. **Footnotes read out of place.** Detect them first. The strict order stays;
-   they would be a layer beside it. Worth 0.3 points at most, by an estimate
-   (study).
-5. **A language model as judge**, for more matches than people can read. It
-   first has to pass a test on matches already judged, mixed with ones known to
-   be wrong.
+1. **One-for-one differences** like grey / gray and repeatedly misheard names.
+   Sound alone is risky (2.9% chance rate for words sounding the same and
+   spelled alike, study). In gaps of one word per side, pairs learned in each
+   book's first half gave the printed word 95,984 of 97,703 times they applied
+   in the second (study).
+   - Check short matches against the words around them. That could catch many
+     wrong matches where the sentence differs. Include the 15 step 4 matches
+     shortened to one word by overlap with an earlier match
+     ([counted 2026-12-27](https://github.com/daneroo/prosodio/issues/125)).
+   - Highlight a differing word when its neighbors fix its place, but count it
+     apart from matched words.
+2. **Label long gaps** as credits, interviews, repeated audio or a wrong EPUB.
+   Keep spoken credits from matching contents and copyright pages.
+3. **Grouped words** (sand bank / sandbank) need format and player changes
+   because spans have equal word counts on both sides. About 72% of words that
+   are the same but written differently need grouping (study).
+4. **Footnotes read out of place.** Detect first, then handle separately to keep
+   strict order. Estimated gain at most 0.3 points (study).
+5. **A language model as judge** could handle more matches than people can read.
+   It must first pass a test mixing judged matches with known errors.
