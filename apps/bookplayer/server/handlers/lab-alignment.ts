@@ -1,6 +1,6 @@
 /**
- * Nitro-native /api/lab/alignment/:bookId handler: a book's alignment for the
- * lab's alignment pages, computed on every visit.
+ * Nitro-native /api/lab/alignment/:bookId handler: a book's alignment for its
+ * page in the lab, computed on every visit.
  */
 import { defineHandler } from "nitro/h3";
 

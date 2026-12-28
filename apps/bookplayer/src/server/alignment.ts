@@ -1,7 +1,7 @@
 /**
  * Shared by the two alignment endpoints: resolve the book's files, read its
  * alignment, answer. How it is read is the caller's choice: remembered for the
- * player and Locate, always computed for the lab's alignment pages.
+ * player and Locate, always computed for a book's page in the lab.
  */
 import { alignmentResponse } from "#/lib/alignment-http";
 import { assetPath, jsonError } from "#/lib/media";

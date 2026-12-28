@@ -60,6 +60,15 @@
   --color-cue-active: var(--color-primary-tint);
   --color-word-unmatched: var(--color-error-tint);
   --color-gap-note: var(--color-faint);
+  /* Lab: transcript words by the matching step that found them, and the
+     histograms' bars. */
+  --color-step-1: var(--color-raised);
+  --color-step-2: var(--color-faint);
+  --color-step-3: var(--color-success);
+  --color-step-4: var(--color-warning);
+  --color-unmatched: var(--color-error);
+  --color-bar-before: var(--color-faint);
+  --color-bar-books: var(--color-success);
 }
 
 /* The ebook's own roles per reading theme. EpubReader reads them from here and

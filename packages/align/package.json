@@ -9,6 +9,7 @@
     ".": "./index.ts",
     "./browser": "./browser.ts",
     "./chance": "./src/chance.ts",
+    "./config": "./src/config.ts",
     "./draw": "./src/draw.ts",
     "./draw-files": "./src/draw-files.ts",
     "./evaluation": "./src/evaluation.ts",

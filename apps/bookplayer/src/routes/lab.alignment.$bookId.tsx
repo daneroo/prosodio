@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { fetchComputedArtifact } from "#/lib/alignment-client";
 import { fetchBook } from "#/server/library";
+import { formatPercent } from "#/components/lab/format";
 import { LabTable } from "#/components/lab/LabTable";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
 import type { LabColumn } from "#/components/lab/LabTable";
@@ -160,13 +161,6 @@ function playerPercent(ratio: number): string {
   return `${Math.round(ratio * 100)}%`;
 }
 
-/** One decimal — matches the list page's `percent()`
- *  (lab.alignment.index.tsx), used here for the finer-grained per-row
- *  VTT coverage and match ratios. */
-function percent1(ratio: number): string {
-  return `${(ratio * 100).toFixed(1)}%`;
-}
-
 function MetricsLine({ metrics }: { metrics: Metrics }) {
   return (
     <p className="mb-4 text-xs tabular-nums text-quiet">
@@ -204,7 +198,7 @@ const STEP_COLUMNS: Array<LabColumn<StepRow>> = [
   {
     header: "VTT coverage after",
     className: "tabular-nums text-quiet",
-    cell: (row) => percent1(row.vttCoverage),
+    cell: (row) => formatPercent(row.vttCoverage),
   },
 ];
 
@@ -237,7 +231,7 @@ const SPINE_COLUMNS: Array<LabColumn<SpineRow>> = [
   {
     header: "ratio",
     className: "tabular-nums text-quiet",
-    cell: (row) => percent1(row.matchRatio),
+    cell: (row) => formatPercent(row.matchRatio),
   },
   {
     header: "anchor spans",

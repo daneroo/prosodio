@@ -15,7 +15,7 @@ import type { BookCounts } from "./run-results.ts";
  * processes.
  */
 
-export type { BookCounts } from "./run-results.ts";
+export type { BookCounts, RunResults } from "./run-results.ts";
 
 /** The parts of a BookAlignment the counts need. */
 export interface EvaluatedAlignment {
@@ -132,6 +132,34 @@ export function matchedWords({ steps }: Pick<Matched, "steps">): number {
 /** Total matched words over total words. */
 export function vttCoverage(counts: Matched): number {
   return counts.words > 0 ? matchedWords(counts) / counts.words : 0;
+}
+
+/** Bars of the books histogram: whole percents, open at both ends. */
+const lowestPercent = 85;
+const highestPercent = 96;
+export const vttCoverageBars: readonly string[] = [
+  `<${lowestPercent}%`,
+  ...Array.from(
+    { length: highestPercent - lowestPercent },
+    (_, i) => `${lowestPercent + i}%`,
+  ),
+  `${highestPercent}%+`,
+];
+
+/** Books per entry of `vttCoverageBars`, once this many steps are done. */
+export function booksByVttCoverage(
+  books: readonly Matched[],
+  stepsDone: number,
+): number[] {
+  const bars = vttCoverageBars.map(() => 0);
+  for (const { words, steps } of books) {
+    const matched = matchedWords({ steps: steps.slice(0, stepsDone) });
+    // Multiplied first: dividing first can put 87% just under its bar.
+    const percent = words > 0 ? Math.floor((matched * 100) / words) : 0;
+    const bar = Math.min(percent, highestPercent) - lowestPercent + 1;
+    bars[Math.max(0, bar)]! += 1;
+  }
+  return bars;
 }
 
 // COMPARING TWO LISTS OF STEPS

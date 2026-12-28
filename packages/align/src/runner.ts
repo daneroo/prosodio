@@ -1,5 +1,11 @@
 import { fork, type ChildProcess } from "node:child_process";
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AlignOptions } from "./align-book.ts";
@@ -57,16 +63,32 @@ export interface Progress<Result> {
 export interface RunOptions<Result> {
   /** Worker processes. */
   workers?: number;
+  /** The worker's file, for callers that bundle this module (see workerFile). */
+  workerFile?: string;
   onBook?: (progress: Progress<Result>) => void;
 }
 
 const defaultWorkers = 4;
+
+/**
+ * The file each worker process runs. In a bundle this module no longer sits
+ * beside it, so a bundled caller says where the repo is.
+ */
+export function workerFile(repoRoot: string): string {
+  return join(repoRoot, "packages", "align", "src", "run-worker.ts");
+}
 
 // FULL RUN
 
 /** Where the last full run of a root is kept; private like the books. */
 export function resultsPath(repoRoot: string, root: string): string {
   return join(alignDataFolder(repoRoot), `${root}.results.json`);
+}
+
+/** The last full run; undefined before the first. Throws on any other file. */
+export function readResults(path: string): RunResults | undefined {
+  if (!existsSync(path)) return undefined;
+  return runResultsSchema.parse(JSON.parse(readFileSync(path, "utf8")));
 }
 
 /**
@@ -185,9 +207,10 @@ export async function drawMatches(
 async function runOnBooks<Kind extends BookJob["kind"]>(
   books: readonly BookFiles[],
   job: BookJob & { kind: Kind },
-  { workers = defaultWorkers, onBook }: RunOptions<JobResults[Kind]>,
+  options: RunOptions<JobResults[Kind]>,
 ): Promise<JobResults[Kind][]> {
   type Result = JobResults[Kind];
+  const { workers = defaultWorkers, onBook } = options;
   const results = new Array<Result>(books.length);
   const failures: string[] = [];
   const queue = books.entries();
@@ -200,7 +223,7 @@ async function runOnBooks<Kind extends BookJob["kind"]>(
     try {
       for (const [index, book] of queue) {
         if (stopped) break;
-        if (!worker?.connected) worker = startWorker();
+        if (!worker?.connected) worker = startWorker(options.workerFile);
         const answer = await ask(worker, { book, job });
         done += 1;
         if (answer.ok) {
@@ -233,8 +256,9 @@ async function runOnBooks<Kind extends BookJob["kind"]>(
   return results;
 }
 
-function startWorker(): ChildProcess {
-  const path = fileURLToPath(new URL("./run-worker.ts", import.meta.url));
+function startWorker(
+  path = fileURLToPath(new URL("./run-worker.ts", import.meta.url)),
+): ChildProcess {
   // Without this process's own flags, which are for its own script.
   const worker = fork(path, { execArgv: [] });
   // `ask` reports it; without a listener it would take this process down.

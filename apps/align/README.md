@@ -44,11 +44,12 @@ bun run align --draws                 # the draws, and how far their judging is
 bun run align --exclude-nonlinear     # linear="no" comparison baseline
 ```
 
-- **Full run**: every book of a root with the shipped steps. It writes one
-  results file per root, `data/align/<root>.results.json`, replaced in one move
-  once every book is done. It holds counts per book and no text from the books,
-  but it names them, so it is private (root `docs/privacy.md`). Delete it
-  freely; the next full run makes it again.
+- **Full run**: every book of a root with the shipped steps, like "Run all" on
+  the lab's alignment page. It writes one results file per root,
+  `data/align/<root>.results.json`, replaced in one move once every book is
+  done. It holds counts per book and no text from the books, but it names them,
+  so it is private (root `docs/privacy.md`). Delete it freely; the next full run
+  makes it again.
 - **Some books** (`-s`, `--exclude-nonlinear`): the same numbers on screen, and
   the results file stays as it was.
 - **Compare**: runs both lists on the same words and shows each book that

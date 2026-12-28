@@ -22,8 +22,10 @@ import {
   countBooks,
   drawMatches,
   measureChance,
+  readResults,
   resultsPath,
   runAllBooks,
+  workerFile,
   type BookFiles,
 } from "./runner.ts";
 
@@ -210,6 +212,23 @@ describe("runAllBooks", () => {
     ]);
     // Nothing else is left beside it.
     expect(readdirSync(dirname(path))).toEqual(["fixtures.results.json"]);
+  }, 20_000);
+
+  test("the last results can be read back; there are none before a run", async () => {
+    expect(readResults(path)).toBeUndefined();
+    const results = await runAllBooks("fixtures", [short], path);
+    expect(readResults(path)).toEqual(results);
+    writeFileSync(path, JSON.stringify({ ...results, version: 0 }));
+    expect(() => readResults(path)).toThrow();
+  }, 20_000);
+
+  test("runs the worker file it is given, wherever this module is", async () => {
+    const repoRoot = join(import.meta.dir, "..", "..", "..");
+    const run = (file: string) =>
+      runAllBooks("fixtures", [short], path, { workerFile: file });
+    await expect(run(join(dir, "no-worker.ts"))).rejects.toThrow("Short");
+    expect(existsSync(path)).toBe(false);
+    expect((await run(workerFile(repoRoot))).books).toHaveLength(1);
   }, 20_000);
 
   test("a failed run leaves the last results as they were", async () => {

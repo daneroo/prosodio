@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { MatchedSpan } from "./contracts.ts";
 import {
+  booksByVttCoverage,
   compareAlignments,
   countBook,
   gapSizeIndex,
@@ -11,6 +12,7 @@ import {
   sumBooks,
   sumChanges,
   vttCoverage,
+  vttCoverageBars,
   type BookChange,
   type BookCounts,
   type EvaluatedAlignment,
@@ -302,5 +304,41 @@ describe("sumChanges", () => {
 
   test("no books, no worst book", () => {
     expect(sumChanges([]).worst).toBeUndefined();
+  });
+});
+
+describe("books by VTT coverage", () => {
+  const steps = (...gained: number[]) =>
+    gained.map((wordsGained) => ({ wordsGained, unmatchedByGapSize: [] }));
+  const barOf = (words: number, matched: number) => {
+    const bars = booksByVttCoverage([{ words, steps: steps(matched) }], 1);
+    expect(sum(bars)).toBe(1);
+    return vttCoverageBars[bars.indexOf(1)]!;
+  };
+
+  test("every book is in one bar, limits included", () => {
+    expect(barOf(100, 0)).toBe("<85%");
+    expect(barOf(10_000, 8499)).toBe("<85%");
+    // Every whole percent, where rounding could put it one bar too low.
+    for (let percent = 85; percent < 96; percent++) {
+      for (const words of [100, 700, 1100, 30_000]) {
+        expect(barOf(words, (words * percent) / 100)).toBe(`${percent}%`);
+      }
+    }
+    expect(barOf(10_000, 9599)).toBe("95%");
+    expect(barOf(100, 96)).toBe("96%+");
+    expect(barOf(100, 100)).toBe("96%+");
+  });
+
+  test("a book without words is in the lowest bar", () => {
+    expect(barOf(0, 0)).toBe("<85%");
+  });
+
+  test("counts only the steps done", () => {
+    const books = [{ words: 100, steps: steps(86, 2, 9) }];
+    const bars = [1, 2, 3].map(
+      (done) => vttCoverageBars[booksByVttCoverage(books, done).indexOf(1)],
+    );
+    expect(bars).toEqual(["86%", "88%", "96%+"]);
   });
 });

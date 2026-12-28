@@ -35,6 +35,11 @@ installed types override these notes.
   });
   ```
 
+- A file the server starts by path (a forked worker) isn't in the build, and
+  `import.meta.url` points into `.output/`: locate it from the repo root.
+- jsdom fails to load once bundled, and a static import from a handler stops the
+  built server at start. Import it dynamically, or not at all.
+
 ## Serving media (`<img>` / `<audio>`) — use nitro handlers
 
 Endpoints that media elements request MUST be nitro handlers registered in

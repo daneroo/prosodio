@@ -3,8 +3,8 @@
  * thoughts/plans/bookplayer-align-refine-model.md, T4.1). Two jobs, kept
  * separate:
  *
- *  - fetchArtifact (player, Locate) and fetchComputedArtifact (alignment
- *    pages): one honest fetch contract (Codex #2) — ready/unavailable is a
+ *  - fetchArtifact (player, Locate) and fetchComputedArtifact (a book's
+ *    alignment page): one honest fetch contract (Codex #2) — ready/unavailable is a
  *    real state the viewer must render, not an error; everything else throws.
  *  - prepareAlignment: a single derive pass that COMPOSES the Phase 1
  *    helpers from @prosodio/align/browser (deriveTokenTimes,

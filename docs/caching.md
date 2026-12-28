@@ -45,7 +45,8 @@ alignments are not written to disk.
   change on the dev server.
 - `rememberedAlignments` in bookplayer's `config.ts` sets how many; 0 turns it
   off. The server logs each use with its size, gzipped as it is held.
-- The lab's alignment pages always compute.
+- The lab's alignment page of a book always computes. The list page shows the
+  results of the last full run: counts per book, not alignments.
 - The ETag is a hash of the content, so the browser downloads again only what
   changed.
 

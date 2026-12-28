@@ -64,10 +64,16 @@ and
   versioned `AlignmentArtifact` (`@prosodio/align`) to the player and Locate:
   `If-None-Match` -> 304, gzipped when `Accept-Encoding` allows,
   `Cache-Control: no-cache`. `GET /api/lab/alignment/:bookId` serves the lab's
-  alignment pages. What is remembered and what is computed:
+  book page. What is remembered and what is computed:
   [caching.md](../../docs/caching.md). The client derives everything else
   (`@prosodio/align/browser`: token times, epubSeq, cue aggregates, locator
   lookup) — no server-side join.
+- Dev-only `/lab/alignment` shows the last full run over every book
+  (`GET /api/lab/alignment-results`), the same results file the align CLI
+  writes. "Run all" starts a new one (`/api/lab/alignment-run`: `POST` starts,
+  `GET` tells how far it is). It runs in worker processes of the server, so it
+  goes on when the page is closed and stops when the server does. Only a run
+  that completes replaces the results.
 - EPUB locate (`EpubReader.tsx`) validates whole-section parity
   (`checkSectionParity`, `@prosodio/align/browser`) once per section href before
   trusting any token locate in it; a parity failure warns once per section (not

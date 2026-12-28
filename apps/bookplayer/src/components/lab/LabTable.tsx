@@ -16,14 +16,25 @@
  * toggles a full-width detail `<tr><td colSpan=...>` immediately under that
  * row. Expansion state (a `Set` of row keys) lives inside this component —
  * callers never see it.
+ *
+ * Sorting is off unless a column has a `sortValue`: its header then sorts by
+ * it, and clicking it again reverses. Rows otherwise stay in the caller's
+ * order.
  */
 import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
 
 import { ChevronDown, ChevronRight } from "lucide-react";
 
+import { sortRows } from "./sort-rows.ts";
+import type { SortValue } from "./sort-rows.ts";
+
 export interface LabColumn<T> {
   header: string;
+  /** Makes the column sortable. */
+  sortValue?: (row: T) => SortValue;
+  /** For numbers: header and cells to the right. */
+  alignRight?: boolean;
   /** Applied to body `<td>`s for this column only; headers keep the standard
    * header classes. */
   className?: string;
@@ -32,6 +43,10 @@ export interface LabColumn<T> {
 
 export interface LabTableProps<T> {
   rows: Array<T>;
+  /** Shown above the rows, wherever sorting puts those. */
+  totalRow?: T;
+  /** Header of the column the page opens sorted by, lowest first. */
+  sortedBy?: string;
   rowKey: (row: T) => string;
   columns: Array<LabColumn<T>>;
   /** Optional per-row detail content. Presence of this prop is what turns on
@@ -43,12 +58,29 @@ export interface LabTableProps<T> {
 
 export function LabTable<T>({
   rows,
+  totalRow,
+  sortedBy,
   rowKey,
   columns,
   renderDetail,
   minWidthClassName,
 }: LabTableProps<T>) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  const [sort, setSort] = useState({ header: sortedBy, descending: false });
+  const sortValue = columns.find(
+    (column) => column.header === sort.header,
+  )?.sortValue;
+  const sortedRows = sortValue
+    ? sortRows(rows, sortValue, sort.descending)
+    : rows;
+
+  function sortBy(header: string) {
+    setSort((prev) => ({
+      header,
+      descending: prev.header === header && !prev.descending,
+    }));
+  }
 
   function toggle(key: string) {
     setExpanded((prev) => {
@@ -70,14 +102,29 @@ export function LabTable<T>({
           <tr className="border-b border-border text-faint">
             {renderDetail && <th className="py-1 pr-3 font-medium"></th>}
             {columns.map((column) => (
-              <th key={column.header} className="py-1 pr-3 font-medium">
-                {column.header}
-              </th>
+              <HeaderCell
+                key={column.header}
+                column={column}
+                sorted={
+                  column.sortValue && column.header === sort.header
+                    ? sort.descending
+                      ? "descending"
+                      : "ascending"
+                    : undefined
+                }
+                onSort={() => sortBy(column.header)}
+              />
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {totalRow !== undefined && (
+            <tr className="border-b border-faint font-medium">
+              {renderDetail && <td></td>}
+              <Cells row={totalRow} columns={columns} />
+            </tr>
+          )}
+          {sortedRows.map((row) => {
             const key = rowKey(row);
             const isExpanded = expanded.has(key);
             return (
@@ -99,14 +146,7 @@ export function LabTable<T>({
                       </button>
                     </td>
                   )}
-                  {columns.map((column) => (
-                    <td
-                      key={column.header}
-                      className={`py-1 pr-3 ${column.className ?? ""}`}
-                    >
-                      {column.cell(row)}
-                    </td>
-                  ))}
+                  <Cells row={row} columns={columns} />
                 </tr>
                 {renderDetail && isExpanded && (
                   <tr className="border-b border-border">
@@ -122,4 +162,43 @@ export function LabTable<T>({
       </table>
     </div>
   );
+}
+
+function HeaderCell<T>({
+  column,
+  sorted,
+  onSort,
+}: {
+  column: LabColumn<T>;
+  sorted: "ascending" | "descending" | undefined;
+  onSort: () => void;
+}) {
+  const align = column.alignRight ? "text-right" : "";
+  return (
+    <th className={`py-1 pr-3 font-medium ${align}`} aria-sort={sorted}>
+      {column.sortValue ? (
+        <button
+          type="button"
+          onClick={onSort}
+          className={`whitespace-nowrap transition-colors hover:text-content ${sorted ? "text-quiet" : ""}`}
+        >
+          {column.header}
+          {sorted && (sorted === "ascending" ? " ▲" : " ▼")}
+        </button>
+      ) : (
+        column.header
+      )}
+    </th>
+  );
+}
+
+function Cells<T>({ row, columns }: { row: T; columns: Array<LabColumn<T>> }) {
+  return columns.map((column) => (
+    <td
+      key={column.header}
+      className={`py-1 pr-3 ${column.alignRight ? "text-right" : ""} ${column.className ?? ""}`}
+    >
+      {column.cell(row)}
+    </td>
+  ));
 }

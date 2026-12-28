@@ -87,6 +87,13 @@ describe("import boundaries", () => {
     ]);
   });
 
+  test("a bundled server can start a run without loading jsdom", () => {
+    const handler = "apps/bookplayer/server/handlers/lab-alignment-run.ts";
+    const loaded = loadedFrom([join(REPO_ROOT, handler)]);
+    expect(loaded).toContain(RUNNER);
+    expect(loaded).not.toContain("jsdom");
+  });
+
   test("the matcher doesn't load the evaluation", () => {
     const loaded = loadedFrom([join(import.meta.dir, "matcher.ts")]);
     for (const file of NOT_FOR_THE_PLAYER) expect(loaded).not.toContain(file);
