@@ -61,9 +61,6 @@ The headline VTT coverage counts English books only
 Quality gate: root `bun run ci` (from the repo root) — no app-local check
 scripts.
 
-`reports/` holds the per-book reports of older versions, with a git history of
-its own. Nothing writes there any more.
-
 ## Setup
 
 `bun install` from the repo root. The roots come from
