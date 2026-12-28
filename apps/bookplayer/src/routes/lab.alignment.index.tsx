@@ -26,7 +26,7 @@ import {
 import { Histogram } from "#/components/lab/Histogram";
 import { LabFilter, LabListHeader } from "#/components/lab/LabListHeader";
 import { LabTable } from "#/components/lab/LabTable";
-import { stepBackground } from "#/components/lab/step-colors";
+import { stepBackground } from "#/lib/step-display";
 import { useAlignmentRun } from "#/lib/alignment-run-client";
 import type { BookCounts, RunResults } from "@prosodio/align/evaluation";
 import type { LabColumn } from "#/components/lab/LabTable";
@@ -309,7 +309,7 @@ function StepsBar({ row }: { row: Row }) {
       {row.steps.map(({ wordsGained }, i) => (
         <i
           key={i}
-          className={stepBackground(i)}
+          className={stepBackground(i + 1)}
           style={{ width: `${(wordsGained / row.words) * 100}%` }}
         />
       ))}

@@ -60,14 +60,20 @@ and
   basename-matched `.vtt` (from the transcriptions dir) are capabilities. Of
   several EPUBs, the one named like the audiobook wins, else the first by name.
 - Progress (audio position, EPUB CFI, filters) lives in `localStorage`.
+- Player addresses: `/player/:bookId` plays the book from the saved audio
+  position; `?follow=audiobookshelf` is follow mode; `?at=<seconds>` is a visit
+  (what it shows and leaves alone: `src/lib/player-visit.ts`). A missing,
+  malformed, negative or too late time opens the book normally, and follow mode
+  ignores it. Link to a visit with `playerVisit(bookId, sec)`, which gives the
+  props of a `Link` or `navigate`.
 - `GET /api/alignment/:bookId` (`server/handlers/alignment.ts`) serves the
   versioned `AlignmentArtifact` (`@prosodio/align`) to the player and Locate:
   `If-None-Match` -> 304, gzipped when `Accept-Encoding` allows,
   `Cache-Control: no-cache`. `GET /api/lab/alignment/:bookId` serves the lab's
   book page. What is remembered and what is computed:
   [caching.md](../../docs/caching.md). The client derives everything else
-  (`@prosodio/align/browser`: token times, epubSeq, cue aggregates, locator
-  lookup) — no server-side join.
+  (`@prosodio/align/browser`: token times, epubSeq, steps, cue aggregates,
+  locator lookup) — no server-side join.
 - Dev-only `/lab/alignment` shows the last full run over every book
   (`GET /api/lab/alignment-results`), the same results file the align CLI
   writes. "Run all" starts a new one (`/api/lab/alignment-run`: `POST` starts,

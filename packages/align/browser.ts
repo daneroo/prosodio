@@ -24,6 +24,7 @@ export {
   deriveCueAggregates,
   deriveEpubSeq,
   deriveTokenEndTimes,
+  deriveTokenSteps,
   deriveTokenTimes,
   epubLocatorAt,
   tokenRaw,
@@ -38,3 +39,4 @@ export type { SectionParityResult } from "./src/section-parity.ts";
 // type (not alignmentArtifactSchema) keeps zod's runtime out of the browser
 // bundle graph.
 export type { AlignmentArtifact } from "./src/artifact.ts";
+export type { MatchingStep } from "./src/contracts.ts";

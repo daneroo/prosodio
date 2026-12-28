@@ -226,12 +226,16 @@ cues view.\
 _Avoid_: alignment panel, transcript strip
 
 **Alignment view**: The transcript panel's view of the cues annotated with how
-each word matched the ebook. Always say "alignment view", never just
-"alignment", which is the matching data itself.
+each word matched the ebook, and on request by which matching step. Always say
+"alignment view", never just "alignment", which is the matching data itself.
 
 **Cues view**: The transcript panel's view of the cues as the VTT has them,
 without anything from the ebook. Always say "cues view", never just "cues".\
 _Avoid_: plain view, transcript view
+
+**Visit**: Opening a book in the player at a given time, from a link, to look at
+one place. It leaves the saved audio position alone. Local mode only.\
+_Avoid_: preview, peek, inspection
 
 **Bottom bar**: The strip across the bottom of the player: the rate, and the
 position and time left in the audio chapter and in the book. Before them, local

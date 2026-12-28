@@ -109,6 +109,17 @@ export function deriveEpubSeq(
   return epubSeq;
 }
 
+/** The step that matched each VTT word (`MatchSpan.step`), by flat VTT seq; -1
+ * where unmatched. */
+export function deriveTokenSteps(
+  spans: AlignmentArtifact["match"]["spans"],
+  vttTokenCount: number,
+): number[] {
+  const steps = new Array<number>(vttTokenCount).fill(-1);
+  for (const span of spans) steps.fill(span.step, span.vttStart, span.vttEnd);
+  return steps;
+}
+
 export interface CueAggregates {
   /** Matched-token fraction per cue; 0 for a cue with zero tokens. */
   matchedRatio: number[];

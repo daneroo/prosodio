@@ -11,7 +11,7 @@ import { Fragment, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Captions, Highlighter } from "lucide-react";
+import { Captions, Highlighter, Underline } from "lucide-react";
 
 import { formatDuration } from "#/lib/browse";
 import type { PreparedAlignment } from "#/lib/alignment-client";
@@ -19,7 +19,9 @@ import { activeCueIndex } from "#/lib/cues";
 import { playerModeFor, resolveGesture } from "#/lib/player-rules";
 import type { TranscriptView } from "#/lib/player-rules";
 import type { PlayerSync } from "#/lib/player-sync";
+import { stepRunsIn, stepUnderline } from "#/lib/step-display";
 import { useTranscriptLoad } from "#/lib/transcript-load";
+import type { StepsSetting } from "#/lib/transcript-panel-choices";
 import {
   anchorCueIndex,
   anchorRowIndex,
@@ -39,6 +41,8 @@ interface TranscriptPanelProps {
   /** Whether both views are possible, so the view toggle shows. */
   showToggle: boolean;
   onToggleView: () => void;
+  /** The alignment view's steps setting; null in follow mode, without it. */
+  steps: StepsSetting | null;
   prepared: PreparedAlignment | null;
   status: PlayerSync["status"];
   /** Seconds into the audiobook; null while unknown. Drives the cues view's
@@ -60,6 +64,7 @@ export function TranscriptPanel({
   view,
   showToggle,
   onToggleView,
+  steps,
   prepared,
   status,
   audioPosition,
@@ -88,6 +93,7 @@ export function TranscriptPanel({
         view={shownView}
         showToggle={showToggle}
         onToggleView={onToggleView}
+        steps={steps}
         prepared={aligned}
         locateFailure={locateFailure}
       />
@@ -100,6 +106,7 @@ export function TranscriptPanel({
           alignment={
             aligned && {
               prepared: aligned,
+              showSteps: steps?.shown ?? false,
               activeTokenSeq,
               activeCueIndex: alignedCueIndex,
               onWordClick,
@@ -121,12 +128,14 @@ function Header({
   view,
   showToggle,
   onToggleView,
+  steps,
   prepared,
   locateFailure,
 }: {
   view: TranscriptView;
   showToggle: boolean;
   onToggleView: () => void;
+  steps: StepsSetting | null;
   prepared: PreparedAlignment | null;
   locateFailure?: LocateFailure | null;
 }) {
@@ -136,8 +145,13 @@ function Header({
   const toggleLabel =
     view === "alignment" ? "Show cues view" : "Show alignment view";
   const metrics = prepared?.artifact.match.metrics;
+  const stepsLabel = steps?.shown ? "Hide steps" : "Show steps";
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] text-faint">
+    <div
+      className={`flex shrink-0 items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] text-faint ${
+        prepared && steps?.shown ? "flex-wrap gap-y-1" : ""
+      }`}
+    >
       {showToggle && (
         <button
           type="button"
@@ -151,6 +165,20 @@ function Header({
       )}
       {prepared && metrics && (
         <>
+          {steps && (
+            <button
+              type="button"
+              onClick={steps.onToggle}
+              className={`-my-1 p-1 transition-colors hover:text-content focus-visible:ring-2 focus-visible:ring-focus ${
+                steps.shown ? "text-primary" : "text-quiet"
+              }`}
+              aria-label={stepsLabel}
+              aria-pressed={steps.shown}
+              title={stepsLabel}
+            >
+              <Underline className="h-3.5 w-3.5" />
+            </button>
+          )}
           {locateFailure && (
             <span
               className="font-medium text-error"
@@ -169,9 +197,34 @@ function Header({
           {prepared.artifact.source.vttTiming === "interpolated" && (
             <span className="text-faint">interpolated</span>
           )}
+          {steps?.shown && (
+            <StepsLegend steps={prepared.artifact.match.steps} />
+          )}
         </>
       )}
     </div>
+  );
+}
+
+/** What each color means, on a line of its own under the header's. */
+function StepsLegend({
+  steps,
+}: {
+  steps: PreparedAlignment["artifact"]["match"]["steps"];
+}) {
+  return (
+    <p className="flex w-full flex-wrap gap-x-3 gap-y-0.5 text-quiet">
+      {steps.map(({ step, phraseLength, gapLimit }) => (
+        <span
+          key={step}
+          title={`Phrases of ${phraseLength} words; runs in ${stepRunsIn({ step, phraseLength, gapLimit })}`}
+        >
+          <span className={stepUnderline(step)}>step {step}</span>{" "}
+          <span className="text-faint">{phraseLength} words</span>
+        </span>
+      ))}
+      <span className="rounded-sm bg-word-unmatched px-0.5">not matched</span>
+    </p>
   );
 }
 
@@ -180,6 +233,7 @@ interface CueListProps {
   /** What the alignment view adds; null: the cues view. */
   alignment: {
     prepared: PreparedAlignment;
+    showSteps: boolean;
     activeTokenSeq: number;
     activeCueIndex: number;
     onWordClick: (tokenSeq: number) => void;
@@ -271,6 +325,7 @@ function CueList({
             row={row}
             cues={cues}
             prepared={prepared}
+            showSteps={alignment?.showSteps ?? false}
             isActive={isActive}
             activeTokenSeq={isActive ? alignment?.activeTokenSeq : undefined}
             onCueClick={clickable ? onCueClick : undefined}
@@ -347,6 +402,7 @@ function Row({
   row,
   cues,
   prepared,
+  showSteps,
   isActive,
   activeTokenSeq,
   onCueClick,
@@ -355,6 +411,7 @@ function Row({
   row: TranscriptRow;
   cues: Array<Cue>;
   prepared: PreparedAlignment | null;
+  showSteps: boolean;
   isActive: boolean;
   activeTokenSeq: number | undefined;
   /** Absent: a click does nothing, so the row or its words are static text. */
@@ -375,7 +432,7 @@ function Row({
         {cue && formatDuration(cue.startSec)}
       </span>
       <span className="break-words">
-        {parts.map(({ key, text, tokenSeq, mark }) => {
+        {parts.map(({ key, text, tokenSeq, mark, step }) => {
           if (mark === "gap") {
             return (
               <Fragment key={key}>
@@ -389,12 +446,17 @@ function Row({
               </Fragment>
             );
           }
-          const colour =
+          const shownStep = showSteps ? step : null;
+          const mainColour =
             tokenSeq !== null && tokenSeq === activeTokenSeq
               ? "rounded-sm bg-word-highlight text-content"
               : mark === "unmatched"
                 ? "rounded-sm bg-word-unmatched"
                 : "";
+          const colour =
+            shownStep === null
+              ? mainColour
+              : `${mainColour} ${stepUnderline(shownStep)}`;
           if (tokenSeq === null || !onWordClick) {
             return (
               <span key={key} className={colour}>
@@ -412,7 +474,7 @@ function Row({
                 event.stopPropagation();
                 onWordClick(tokenSeq);
               }}
-              title={`Play from this word${mark === "unmatched" ? "" : " (shows in book)"}`}
+              title={`Play from this word${mark === "unmatched" ? "" : " (shows in book)"}${shownStep === null ? "" : `, step ${shownStep}`}`}
             >
               {text}
             </span>

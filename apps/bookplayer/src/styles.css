@@ -60,8 +60,8 @@
   --color-cue-active: var(--color-primary-tint);
   --color-word-unmatched: var(--color-error-tint);
   --color-gap-note: var(--color-faint);
-  /* Lab: transcript words by the matching step that found them, and the
-     histograms' bars. */
+  /* Transcript words by the matching step that found them (transcript panel,
+     lab), and the lab histograms' bars. */
   --color-step-1: var(--color-raised);
   --color-step-2: var(--color-faint);
   --color-step-3: var(--color-success);

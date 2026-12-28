@@ -16,7 +16,7 @@ Every color in Bookplayer and the ebook is one of 12 values, written once, in
 | `primary`          | the logo's amber: on, or playing now                  |
 | `error`            | failed                                                |
 | `warning`          | needs attention                                       |
-| `success`          | fine (lab only: the player says it quietly)           |
+| `success`          | fine (lab only: the player says it quietly), step 3   |
 | `paper`            | light ebook background                                |
 | `search-highlight` | search result                                         |
 
@@ -30,12 +30,13 @@ Every color in Bookplayer and the ebook is one of 12 values, written once, in
   the link toggle is `faint` while linked and `primary` when unlinked, as the
   way back to what is playing.
 - **Same color, other role**: point a name at the list (`border`, `focus`,
-  `on-primary`, `gap-note`, the lab's `step-1` to `step-4` and bars, …), so a
-  role can move without a new value.
+  `on-primary`, `gap-note`, `step-1` to `step-4`, the lab's bars, …), so a role
+  can move without a new value.
 - **Tints** are a name at the one shared strength, `--tint` (`primary-tint`,
   `error-tint`, …). Never `bg-primary/40`. An unmatched word in the transcript
-  panel has the `error-tint` background. `word-highlight` (active word, word
-  trail) is `primary` at its own strength.
+  panel has the `error-tint` background; with steps on, a matched one is
+  underlined in its step's color. `word-highlight` (active word, word trail) is
+  `primary` at its own strength.
 - **A new value needs Daniel's yes.** Changing one, or moving a role, doesn't.
 - **Disabled** is `disabled:text-faint`.
 - **Scrollbars** are `faint` on a clear track, set once on `html`.

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import {
+  savedAudioPosition,
+  visitAudioPosition,
+} from "#/lib/audio-position-store";
 import { parseStoredRate, stepRate } from "#/lib/rate";
 
 /**
@@ -7,12 +11,15 @@ import { parseStoredRate, stepRate } from "#/lib/rate";
  * persistence. Manages the hidden <audio> element: play/pause, seek, speed,
  * volume, resume from saved position, and Space for play/pause.
  * Consumed by LocalPlayer.
+ *
+ * `visitTime` makes this a visit (lib/player-visit.ts): the audio starts there
+ * and the saved position is neither read nor written.
  */
-export function useAudioTransport(bookId: string) {
+export function useAudioTransport(bookId: string, visitTime?: number) {
   const ref = useRef<HTMLAudioElement>(null);
   const lastSaveRef = useRef(0);
   const [playing, setPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
+  const [currentTime, setCurrentTime] = useState(visitTime ?? 0);
   const [speed, setSpeed] = useState(1);
   const [volume, setVolumeState] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -21,14 +28,15 @@ export function useAudioTransport(bookId: string) {
     const audio = ref.current;
     if (!audio) return;
 
+    const position =
+      visitTime === undefined
+        ? savedAudioPosition(bookId)
+        : visitAudioPosition(visitTime);
+
     const savePos = () => {
       // Until the audio has loaded, its time is not where the book was left.
       if (audio.readyState < HTMLMediaElement.HAVE_METADATA) return;
-      try {
-        localStorage.setItem(audioPosKey(bookId), String(audio.currentTime));
-      } catch {
-        /* persistence is best-effort */
-      }
+      position.save(audio.currentTime);
     };
 
     const onTimeUpdate = () => {
@@ -40,16 +48,8 @@ export function useAudioTransport(bookId: string) {
       }
     };
     const onLoadedMetadata = () => {
-      try {
-        const saved = Number.parseFloat(
-          localStorage.getItem(audioPosKey(bookId)) ?? "",
-        );
-        if (Number.isFinite(saved) && saved > 0 && saved < audio.duration) {
-          audio.currentTime = saved;
-        }
-      } catch {
-        /* resume is best-effort */
-      }
+      const start = position.startFor(audio.duration);
+      if (start !== null) audio.currentTime = start;
     };
     const onPlay = () => setPlaying(true);
     const onPause = () => {
@@ -87,7 +87,7 @@ export function useAudioTransport(bookId: string) {
       audio.removeEventListener("ended", onPause);
       audio.removeEventListener("error", onError);
     };
-  }, [bookId]);
+  }, [bookId, visitTime]);
 
   const togglePlay = useCallback(() => {
     const audio = ref.current;
@@ -177,8 +177,3 @@ function applySpeed(audio: HTMLAudioElement, speed: number): void {
 /** localStorage key for the playback speed. Global, not per-book: a
  *  listening preference belongs to the listener, not the book. */
 const SPEED_KEY = "bookplayer:speed";
-
-/** localStorage key for storing/resuming audio position by book. */
-function audioPosKey(bookId: string): string {
-  return `bookplayer:${bookId}:audio`;
-}

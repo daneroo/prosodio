@@ -4,6 +4,7 @@ import {
   deriveCueAggregates,
   deriveEpubSeq,
   deriveTokenEndTimes,
+  deriveTokenSteps,
   deriveTokenTimes,
   epubLocatorAt,
   tokenRaw,
@@ -102,6 +103,14 @@ describe("deriveTokenEndTimes", () => {
     // token 0 -> next start 0, but clamped to its own start 2.
     expect(endTimes[0]).toBe(2);
   });
+});
+
+test("deriveTokenSteps: each span's words have its step, the others -1", () => {
+  const spans = [
+    span({ step: 2, vttStart: 1, vttEnd: 3, epubStart: 9, epubEnd: 11 }),
+    span({ step: 1, vttStart: 3, vttEnd: 4, epubStart: 11, epubEnd: 12 }),
+  ];
+  expect(deriveTokenSteps(spans, 6)).toEqual([-1, 2, 2, 1, -1, -1]);
 });
 
 describe("deriveEpubSeq", () => {

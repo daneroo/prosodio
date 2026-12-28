@@ -18,8 +18,15 @@ import { playbackTimes } from "#/lib/playback-times";
 import { formatRate } from "#/lib/rate";
 import type { BookRow } from "#/server/library";
 
-export function LocalPlayer({ book }: { book: BookRow }) {
-  const audio = useAudioTransport(book.id);
+export function LocalPlayer({
+  book,
+  visitTime,
+}: {
+  book: BookRow;
+  /** Present: a visit, opened at this time (lib/player-visit.ts). */
+  visitTime?: number;
+}) {
+  const audio = useAudioTransport(book.id, visitTime);
   const audioChapters = useAudioChapters(book.id);
   const settings = (
     <PlayerSettings
@@ -42,6 +49,7 @@ export function LocalPlayer({ book }: { book: BookRow }) {
   return (
     <PlayerView
       book={book}
+      visitTime={visitTime}
       audioPosition={audio.currentTime}
       onSeek={audio.seek}
       onSkip={audio.skip}

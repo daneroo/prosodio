@@ -18,6 +18,7 @@ import { fetchComputedArtifact } from "#/lib/alignment-client";
 import { fetchBook } from "#/server/library";
 import { formatPercent } from "#/components/lab/format";
 import { LabTable } from "#/components/lab/LabTable";
+import { stepRunsIn } from "#/lib/step-display";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
 import type { LabColumn } from "#/components/lab/LabTable";
 
@@ -201,11 +202,6 @@ const STEP_COLUMNS: Array<LabColumn<StepRow>> = [
     cell: (row) => formatPercent(row.vttCoverage),
   },
 ];
-
-function stepRunsIn({ step, gapLimit }: StepRow): string {
-  if (gapLimit !== undefined) return `gaps to ${gapLimit}`;
-  return step === 1 ? "whole book" : "every gap";
-}
 
 const SPINE_COLUMNS: Array<LabColumn<SpineRow>> = [
   {

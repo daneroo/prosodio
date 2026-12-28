@@ -42,7 +42,7 @@ function syntheticArtifact(): AlignmentArtifact {
     match: {
       spans: [
         {
-          step: 1,
+          step: 3,
           vttStart: 0,
           vttEnd: 4,
           epubStart: 50,
@@ -131,6 +131,10 @@ describe("prepareAlignment", () => {
 
   test("epubSeq: matched span resolves to epubStart + offset, unmatched is -1", () => {
     expect(prepared.epubSeq).toEqual([50, 51, 52, 53, -1, -1]);
+  });
+
+  test("tokenStep: a matched word has its span's step, unmatched is -1", () => {
+    expect(prepared.tokenStep).toEqual([3, 3, 3, 3, -1, -1]);
   });
 
   test("matchedRatio: cue 0 fully matched, zero-token cue is 0, unmatched cue is 0", () => {

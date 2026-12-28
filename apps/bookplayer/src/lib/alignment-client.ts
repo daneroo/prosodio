@@ -8,7 +8,7 @@
  *    real state the viewer must render, not an error; everything else throws.
  *  - prepareAlignment: a single derive pass that COMPOSES the Phase 1
  *    helpers from @prosodio/align/browser (deriveTokenTimes,
- *    deriveTokenEndTimes, deriveEpubSeq, deriveCueAggregates). The derive
+ *    deriveTokenEndTimes, deriveEpubSeq, deriveTokenSteps, deriveCueAggregates). The derive
  *    policy itself (word-timing collapse, gap attribution, span math) lives
  *    and is tested exactly once in packages/align/src/artifact-derive.ts;
  *    this module only assembles those columns plus the one thing that's
@@ -25,6 +25,7 @@ import {
   deriveCueAggregates,
   deriveEpubSeq,
   deriveTokenEndTimes,
+  deriveTokenSteps,
   deriveTokenTimes,
 } from "@prosodio/align/browser";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
@@ -80,6 +81,8 @@ export interface PreparedAlignment {
   tokenEnd: number[];
   /** Flat VTT seq -> flat EPUB seq, -1 unmatched (deriveEpubSeq). */
   epubSeq: number[];
+  /** Flat VTT seq -> the step that matched it, -1 unmatched (deriveTokenSteps). */
+  tokenStep: number[];
   /** Matched-token fraction per cue; 0 for a zero-token cue. */
   matchedRatio: number[];
   /** EPUB tokens skipped by a gap, attributed to the preceding cue. */
@@ -103,6 +106,7 @@ export function prepareAlignment(
   const tokenEnd = deriveTokenEndTimes(tokenStart, artifact.vtt);
   const tokenCount = artifact.vtt.tokens.cueIndex.length;
   const epubSeq = deriveEpubSeq(artifact.match.spans, tokenCount);
+  const tokenStep = deriveTokenSteps(artifact.match.spans, tokenCount);
   const { matchedRatio, gapEpubTokens, leadingGapEpubTokens } =
     deriveCueAggregates(artifact.vtt, epubSeq, artifact.match.gaps);
   const { cueTokenStart, cueTokenCount } = deriveCueTokenRanges(artifact.vtt);
@@ -112,6 +116,7 @@ export function prepareAlignment(
     tokenStart,
     tokenEnd,
     epubSeq,
+    tokenStep,
     matchedRatio,
     gapEpubTokens,
     leadingGapEpubTokens,
