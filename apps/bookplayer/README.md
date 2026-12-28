@@ -85,6 +85,11 @@ and
   the book's row on the list. Each place links to a visit at a matched word
   (`placeVisitTime` in `src/components/lab/places.ts`), because the ebook only
   moves to one: a gap opens on the last matched word before it.
+- Dev-only `/lab/alignment/sample` shows the active root's draws, one match at a
+  time, with all verdicts (`src/server/judged-sample.ts`). It only reads the
+  draws' files, again every few seconds while it is looked at, so new verdicts
+  show up by themselves; a file it can't use is named and left out. The draw,
+  the match and the filters are in the address.
 - EPUB locate (`EpubReader.tsx`) validates whole-section parity
   (`checkSectionParity`, `@prosodio/align/browser`) once per section href before
   trusting any token locate in it; a parity failure warns once per section (not

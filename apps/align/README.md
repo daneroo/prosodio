@@ -85,6 +85,10 @@ writes only their own file:
 }
 ```
 
+The lab's sample page (`/lab/alignment/sample`) shows the matches with their
+verdicts. It calls a match by its number, counted from 1 in `draw.json`:
+`jq -r '.matches[17 - 1].id' draw.json` gives the id of #17.
+
 `--draws` says how many matches each judge has done, and which files don't
 follow this form, but not what the verdicts are. `--draws <judge>` also says
 what is wrong with that judge's file.

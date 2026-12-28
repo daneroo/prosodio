@@ -78,7 +78,8 @@ evidence of how many matches are wrong.\
 _Avoid_: accuracy test
 
 **Draw**: The matches drawn together for judging: one matching step, one seed.
-The same seed, number of matches and books give the same draw.\
+The same seed, number of matches and books give the same draw. A match's number
+counts from 1 in the draw's order.\
 _Avoid_: batch, sample file
 
 **Verdict**: What one judge says of a drawn match: right, or wrong with its

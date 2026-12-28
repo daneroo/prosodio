@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { RunResults } from "@prosodio/align/evaluation";
 import type { AlignmentRun, AlignmentRunStatus } from "./alignment-run.ts";
+import { useAsked } from "./use-asked.ts";
 
 export interface AlignmentRunView {
   /** undefined until the server has answered. */
@@ -30,17 +31,8 @@ const POLL_MS = 1000;
 
 export function useAlignmentRun(): AlignmentRunView {
   const [view, setView] = useState<Omit<AlignmentRunView, "start">>({});
-  // One more to ask the server at once: when "run all" is clicked, and when the
-  // page is looked at again, since another page or the CLI may have run it.
-  const [asked, setAsked] = useState(0);
-
-  useEffect(() => {
-    const askAgain = () => {
-      if (!document.hidden) setAsked((count) => count + 1);
-    };
-    document.addEventListener("visibilitychange", askAgain);
-    return () => document.removeEventListener("visibilitychange", askAgain);
-  }, []);
+  // Another page or the CLI may have run it when the page is looked at again.
+  const [asked, askAgain] = useAsked();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,13 +77,13 @@ export function useAlignmentRun(): AlignmentRunView {
     // Refused when another page has started one: then this page shows that one.
     const settle = (startProblem?: string) => {
       setView((shown) => ({ ...shown, startProblem }));
-      setAsked((count) => count + 1);
+      askAgain();
     };
     fetchStatus("POST").then(
       () => settle(),
       (error: unknown) => settle(messageOf(error)),
     );
-  }, []);
+  }, [askAgain]);
 
   return { ...view, start };
 }

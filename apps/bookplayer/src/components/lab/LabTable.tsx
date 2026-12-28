@@ -54,6 +54,8 @@ export interface LabTableProps<T> {
   /** Header of the column the page opens sorted by, lowest first. */
   sortedBy?: string;
   rowKey: (row: T) => string;
+  /** Key of the row the page is on, which is then marked. */
+  currentKey?: string;
   columns: Array<LabColumn<T>>;
   /** Optional per-row detail content. Presence of this prop is what turns on
    * the chevron-expand column — see header comment. */
@@ -67,6 +69,7 @@ export function LabTable<T>({
   totalRow,
   sortedBy,
   rowKey,
+  currentKey,
   columns,
   renderDetail,
   minWidthClassName,
@@ -135,7 +138,10 @@ export function LabTable<T>({
             const isExpanded = expanded.has(key);
             return (
               <Fragment key={key}>
-                <tr className="border-b border-border">
+                <tr
+                  aria-current={key === currentKey || undefined}
+                  className="border-b border-border aria-current:bg-raised"
+                >
                   {renderDetail && (
                     <td className="py-1 pr-3">
                       <button
