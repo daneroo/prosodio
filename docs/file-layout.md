@@ -29,5 +29,6 @@
   - `data/` — gitignored, volatile. One tree per app: `data/<app>/<category>`
     (e.g. `data/transcribe/{cache,work,output,models}`), anchored by that app's
     `lib/config.ts` so the layout cannot drift. Shared by the align CLI and the
-    lab: `data/align/`, anchored by the runner in `packages/align`
+    lab: `data/align/`, anchored by `packages/align`. Its `draws/` holds
+    verdicts on matches: the one thing there that can't be made again
   - external — private corpora (outside the repo, via config)

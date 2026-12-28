@@ -12,6 +12,18 @@ const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const PLAYER = join(REPO_ROOT, "apps", "bookplayer", "src");
 const EVALUATION = "packages/align/src/evaluation.ts";
 const RUNNER = "packages/align/src/runner.ts";
+const CHANCE = "packages/align/src/chance.ts";
+const SAMPLE = "packages/align/src/sample.ts";
+const DRAW_FILES = "packages/align/src/draw-files.ts";
+const DRAW = "packages/align/src/draw.ts";
+const NOT_FOR_THE_PLAYER = [
+  EVALUATION,
+  RUNNER,
+  CHANCE,
+  SAMPLE,
+  DRAW,
+  DRAW_FILES,
+];
 
 /** Everything these files load: repo files by path, packages by name. */
 function loadedFrom(entries: string[]): Set<string> {
@@ -61,13 +73,26 @@ describe("import boundaries", () => {
     ]);
   });
 
-  test("the matcher doesn't load the evaluation", () => {
-    const loaded = loadedFrom([join(import.meta.dir, "matcher.ts")]);
-    expect(loaded).not.toContain(EVALUATION);
-    expect(loaded).not.toContain(RUNNER);
+  test("so do the chance rate and the drawing of matches", () => {
+    const entries = [CHANCE, SAMPLE].map((file) => join(REPO_ROOT, file));
+    expect([...loadedFrom(entries)].sort()).toEqual([
+      CHANCE,
+      "packages/align/src/cue-times.ts",
+      EVALUATION,
+      "packages/align/src/lis.ts",
+      "packages/align/src/match-region.ts",
+      "packages/align/src/matcher.ts",
+      "packages/align/src/reconcile.ts",
+      SAMPLE,
+    ]);
   });
 
-  test("the player's pages load neither evaluation nor runner", async () => {
+  test("the matcher doesn't load the evaluation", () => {
+    const loaded = loadedFrom([join(import.meta.dir, "matcher.ts")]);
+    for (const file of NOT_FOR_THE_PLAYER) expect(loaded).not.toContain(file);
+  });
+
+  test("the player's pages load none of what measures or draws", async () => {
     const pages = await Array.fromAsync(
       new Glob("routes/player/*.tsx").scan({ cwd: PLAYER, absolute: true }),
     );
@@ -76,7 +101,6 @@ describe("import boundaries", () => {
     // The walk did reach the player and the matcher's browser half.
     expect(loaded).toContain("apps/bookplayer/src/components/PlayerView.tsx");
     expect(loaded).toContain("packages/align/browser.ts");
-    expect(loaded).not.toContain(EVALUATION);
-    expect(loaded).not.toContain(RUNNER);
+    for (const file of NOT_FOR_THE_PLAYER) expect(loaded).not.toContain(file);
   });
 });

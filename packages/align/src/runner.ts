@@ -3,7 +3,14 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AlignOptions } from "./align-book.ts";
+import {
+  wrongBooks,
+  type MeasuredBook,
+  type MeasuredWithWrongBook,
+} from "./chance.ts";
 import { config } from "./config.ts";
+import { alignDataFolder } from "./data-folder.ts";
+import { DRAW_VERSION, type Draw } from "./draw.ts";
 import type { BookChange, BookCounts } from "./evaluation.ts";
 import {
   RUN_RESULTS_VERSION,
@@ -13,17 +20,21 @@ import {
 import type {
   BookJob,
   CompareOptions,
+  JobResults,
   WorkerAnswer,
   WorkerRequest,
 } from "./run-worker.ts";
+import { mergeDraws, type BookDraw, type DrawSettings } from "./sample.ts";
 
 /**
- * Aligns many books in a few worker processes, so that whoever asks (the CLI,
- * the lab's server) stays free. The numbers are the evaluation's
- * (evaluation.ts); this only starts processes and writes the results file.
+ * Works through many books in a few worker processes, so that whoever asks (the
+ * CLI, the lab's server) stays free. The numbers come from the pure modules
+ * (evaluation.ts, chance.ts, sample.ts); this starts the processes, puts their
+ * answers together and writes the results file.
  */
 
 export type { CompareOptions } from "./run-worker.ts";
+export type { DrawSettings } from "./sample.ts";
 
 export interface BookFiles {
   /** The library's book id. */
@@ -55,7 +66,7 @@ const defaultWorkers = 4;
 
 /** Where the last full run of a root is kept; private like the books. */
 export function resultsPath(repoRoot: string, root: string): string {
-  return join(repoRoot, "data", "align", `${root}.results.json`);
+  return join(alignDataFolder(repoRoot), `${root}.results.json`);
 }
 
 /**
@@ -106,14 +117,77 @@ export function compareBooks(
   return runOnBooks(books, { kind: "compare", ...compare }, options);
 }
 
+/**
+ * What each step matches by chance. Reads every book once with its own EPUB,
+ * then once more with another book's, for step 1.
+ */
+export async function measureChance(
+  books: readonly BookFiles[],
+  align: AlignOptions = {},
+  options: RunOptions<MeasuredBook | BookCounts> = {},
+): Promise<MeasuredWithWrongBook[]> {
+  const steps = align.steps ?? config.steps;
+  const measured = await runOnBooks(
+    books,
+    { ...align, kind: "chance", steps },
+    options,
+  );
+  const partners = wrongBooks(measured);
+  const swapped = books.flatMap((book, i) => {
+    const partner = partners[i];
+    if (partner === undefined) return [];
+    const { epubPath } = books[partner]!;
+    return [{ i, files: { ...book, epubPath } }];
+  });
+  const wrong = await countBooks(
+    swapped.map(({ files }) => files),
+    { ...align, steps: steps.slice(0, 1) },
+    options,
+  );
+  const result: MeasuredWithWrongBook[] = [...measured];
+  for (const [at, { i }] of swapped.entries()) {
+    const wrongBookWords = wrong[at]!.steps[0]!.wordsGained;
+    result[i] = { ...result[i]!, wrongBookWords };
+  }
+  return result;
+}
+
+/** Matches of one shipped step, drawn across the English books. */
+export async function drawMatches(
+  root: string,
+  books: readonly BookFiles[],
+  settings: DrawSettings,
+  options: RunOptions<BookDraw> = {},
+): Promise<Draw> {
+  const { steps } = config;
+  const { step, seed } = settings;
+  if (!steps[step - 1]) {
+    throw new Error(
+      `there is no step ${step}; the steps are 1 to ${steps.length}`,
+    );
+  }
+  const parts = await runOnBooks(books, { kind: "draw", ...settings }, options);
+  return {
+    version: DRAW_VERSION,
+    root,
+    date: new Date().toISOString(),
+    steps: [...steps],
+    step,
+    seed,
+    books: parts.filter((part) => part.english).length,
+    spans: parts.reduce((total, part) => total + part.spans, 0),
+    matches: mergeDraws(parts, settings),
+  };
+}
+
 // WORKER PROCESSES
 
-/** `Result` is what the worker answers for this kind of job. */
-async function runOnBooks<Result extends BookCounts | BookChange>(
+async function runOnBooks<Kind extends BookJob["kind"]>(
   books: readonly BookFiles[],
-  job: BookJob,
-  { workers = defaultWorkers, onBook }: RunOptions<Result>,
-): Promise<Result[]> {
+  job: BookJob & { kind: Kind },
+  { workers = defaultWorkers, onBook }: RunOptions<JobResults[Kind]>,
+): Promise<JobResults[Kind][]> {
+  type Result = JobResults[Kind];
   const results = new Array<Result>(books.length);
   const failures: string[] = [];
   const queue = books.entries();
@@ -130,6 +204,7 @@ async function runOnBooks<Result extends BookCounts | BookChange>(
         const answer = await ask(worker, { book, job });
         done += 1;
         if (answer.ok) {
+          // The worker answers what this kind of job asks for.
           const result = answer.result as Result;
           results[index] = result;
           const { seconds } = answer;

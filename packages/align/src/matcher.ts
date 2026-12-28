@@ -70,11 +70,13 @@ export function matchWords(
   return { spans, gaps, steps: records, rejected };
 }
 
+export function withinLimit(gap: ResidualGap, gapLimit = Infinity): boolean {
+  return longerSide(gap) <= gapLimit;
+}
+
 /** A gap is as large as its longer side. */
-function withinLimit(gap: ResidualGap, gapLimit = Infinity): boolean {
-  const vttWords = gap.vttEnd - gap.vttStart;
-  const epubWords = gap.epubEnd - gap.epubStart;
-  return Math.max(vttWords, epubWords) <= gapLimit;
+export function longerSide(gap: ResidualGap): number {
+  return Math.max(gap.vttEnd - gap.vttStart, gap.epubEnd - gap.epubStart);
 }
 
 function countVttWords(spans: readonly MatchedSpan[]): number {

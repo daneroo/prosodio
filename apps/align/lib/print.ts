@@ -1,5 +1,14 @@
 import type { MatchingStep } from "@prosodio/align";
 import {
+  chanceRate,
+  minimumVttCoverage,
+  sumChance,
+  type ChanceCounts,
+  type ChanceTotals,
+  type MeasuredWithWrongBook,
+} from "@prosodio/align/chance";
+import type { JudgedDraw } from "@prosodio/align/draw";
+import {
   gapSizes,
   longGapSeconds,
   matchedWords,
@@ -142,6 +151,92 @@ function totalChangeLine(
     `${words > 0 ? "+" : ""}${integer(words)} words); ` +
     `audio in gaps over ${longGapSeconds} s: ` +
     `${duration(before.secondsInLongGaps)} to ${duration(after.secondsInLongGaps)}`
+  );
+}
+
+// CHANCE RATE
+
+/**
+ * Per step and size of gap for the English books, then per step for all of
+ * them.
+ */
+export function chanceLines(
+  books: readonly MeasuredWithWrongBook[],
+  steps: readonly MatchingStep[],
+): string[] {
+  const english = books.filter((book) => book.counts.english);
+  return [
+    ...(english.length > 0
+      ? chanceTable(sumChance(english), steps)
+      : ["No English books"]),
+    ...(english.length < books.length ? [allChance(sumChance(books))] : []),
+  ];
+}
+
+function chanceTable(
+  { books, leftOut, steps: chances }: ChanceTotals,
+  steps: readonly MatchingStep[],
+): string[] {
+  return [
+    `English books only (${books}; ${leftOut} more left out, under ${minimumVttCoverage * 100}% VTT coverage)`,
+    "Chance rate: words matched with wrong ebook text, per 100 matched with the right text on the same gaps.",
+    "Step 1 gets another book's text; the others another gap's of the same book, with the same two widths.",
+    "Counted: gaps where a phrase fits on both sides. Sizes: words on the gap's longer side.",
+    "",
+    row("", ["gaps", "no partner", "real words", "false words", "chance rate"]),
+    ...chances.flatMap(({ total, bySize }, i) => [
+      chanceRow(`step ${i + 1} (${describeStep(steps[i]!)})`, total),
+      ...(bySize ?? []).flatMap((counts, size) =>
+        counts.gaps > 0
+          ? [chanceRow(`  ${gapSizes[size]!.label}`, counts)]
+          : [],
+      ),
+    ]),
+    "Step 1's gaps are whole books.",
+  ];
+}
+
+function chanceRow(label: string, counts: ChanceCounts): string {
+  const { gaps, withoutPartner, realWords, falseWords } = counts;
+  return row(label, [
+    ...[gaps, withoutPartner, realWords, falseWords].map(integer),
+    rateText(counts),
+  ]);
+}
+
+function row(label: string, cells: readonly string[]): string {
+  return label.padEnd(32) + cells.map((cell) => cell.padStart(15)).join("");
+}
+
+function allChance({ books, leftOut, steps }: ChanceTotals): string {
+  const rates = steps.map(({ total }, i) => `step ${i + 1} ${rateText(total)}`);
+  return `All ${books} books (${leftOut} more left out): ${rates.join(", ")}`;
+}
+
+function rateText(counts: ChanceCounts): string {
+  const rate = chanceRate(counts);
+  return rate === undefined ? "not available" : percent(rate);
+}
+
+// DRAWS
+
+/**
+ * How far the judging of a draw is. Never what the verdicts are: a judge may
+ * read this before giving its own.
+ */
+export function drawLine(name: string, draw: JudgedDraw): string {
+  const judged = draw.judges.map((judge) => {
+    const given = draw.matches.filter((match) => match.verdicts[judge]);
+    return `${judge} judged ${integer(given.length)}`;
+  });
+  const ruled = draw.matches.filter((match) => match.ruling).length;
+  return (
+    `${name}: ${integer(draw.matches.length)} of ${integer(draw.spans)} spans, ` +
+    [
+      ...(judged.length > 0 ? judged : ["not judged"]),
+      `${ruled} ruled`,
+      ...draw.invalid.map(({ file }) => `${file} is invalid`),
+    ].join(", ")
   );
 }
 

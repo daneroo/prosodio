@@ -59,7 +59,10 @@ export function isEnglish(provenance?: { model: string }): boolean {
 
 // GAP MEASURES
 
-/** The bars of the gap size histogram, by transcript words; limits included. */
+/**
+ * Sizes of gaps in words, limits included. The histogram's bars go by the
+ * transcript words, the chance rate's rows by the longer side.
+ */
 export const gapSizes = [
   { label: "1", upTo: 1 },
   { label: "2", upTo: 2 },
@@ -70,9 +73,9 @@ export const gapSizes = [
   { label: "over 60", upTo: Infinity },
 ] as const;
 
-/** Which of `gapSizes` a gap of this many transcript words belongs to. */
-export function gapSizeIndex(vttWords: number): number {
-  return gapSizes.findIndex((size) => vttWords <= size.upTo);
+/** Which of `gapSizes` this many words belong to. */
+export function gapSizeIndex(words: number): number {
+  return gapSizes.findIndex((size) => words <= size.upTo);
 }
 
 /** Transcript words in gaps, one number per entry of `gapSizes`. */
@@ -219,6 +222,6 @@ export function vttCoverageChange({
   return vttCoverage(after) - vttCoverage(before);
 }
 
-function sum(values: readonly number[]): number {
+export function sum(values: readonly number[]): number {
   return values.reduce((total, value) => total + value, 0);
 }

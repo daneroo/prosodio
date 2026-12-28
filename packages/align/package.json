@@ -8,6 +8,9 @@
   "exports": {
     ".": "./index.ts",
     "./browser": "./browser.ts",
+    "./chance": "./src/chance.ts",
+    "./draw": "./src/draw.ts",
+    "./draw-files": "./src/draw-files.ts",
     "./evaluation": "./src/evaluation.ts",
     "./runner": "./src/runner.ts"
   },

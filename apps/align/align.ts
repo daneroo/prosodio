@@ -1,17 +1,29 @@
 // Entry point for sparse VTT–EPUB alignment: align every book of a root and
-// keep the counts, align a few, or compare two lists of matching steps.
+// keep the counts, align a few, compare two lists of matching steps, measure
+// what each step matches by chance, or draw matches to judge.
 import process from "node:process";
 import { styleText } from "node:util";
 import yargs from "yargs";
 import { alignConfig, type AlignOptions } from "@prosodio/align";
+import {
+  drawsFolder,
+  listDraws,
+  readDraw,
+  refuseExisting,
+  unusedSeed,
+  writeDraw,
+} from "@prosodio/align/draw-files";
 import type { BookCounts } from "@prosodio/align/evaluation";
 import {
   compareBooks,
   countBooks,
+  drawMatches,
+  measureChance,
   resultsPath,
   runAllBooks,
   type BookFiles,
   type CompareOptions,
+  type DrawSettings,
   type Progress,
 } from "@prosodio/align/runner";
 import {
@@ -21,7 +33,13 @@ import {
   type RootBooks,
 } from "./lib/books.ts";
 import { config } from "./lib/config.ts";
-import { bookLine, comparisonLines, totalsLines } from "./lib/print.ts";
+import {
+  bookLine,
+  chanceLines,
+  comparisonLines,
+  drawLine,
+  totalsLines,
+} from "./lib/print.ts";
 import { formatSteps, parseSteps } from "./lib/steps.ts";
 
 export const APP_NAME = "align";
@@ -67,6 +85,31 @@ async function main(): Promise<void> {
       describe:
         'Compare two lists of steps, before and after: phrase lengths with optional gap limits, or "shipped"',
     })
+    .option("chance", {
+      type: "string",
+      describe:
+        'Measure how many words each step matches by chance; "shipped" steps unless others are given',
+    })
+    .option("sample", {
+      type: "number",
+      describe:
+        "Draw matches of this step at random across the English books, for judging",
+    })
+    .option("count", {
+      type: "number",
+      default: 100,
+      describe: "With --sample: how many matches",
+    })
+    .option("seed", {
+      type: "number",
+      describe:
+        "With --sample: the same seed, count and books give the same matches (default: the first one unused)",
+    })
+    .option("draws", {
+      type: "string",
+      describe:
+        "List the draws, and how far their judging is; with a judge's name, also what is wrong with that judge's files",
+    })
     .option("exclude-nonlinear", {
       type: "boolean",
       default: false,
@@ -77,10 +120,32 @@ async function main(): Promise<void> {
     .example("$0 -r private", "align every book and keep the results")
     .example('$0 -s "culture banks"', "align a few books, keep nothing")
     .example("$0 --compare 6,4 6,4,3:60", "what a third step adds to two")
+    .example("$0 --chance", "chance rate of each step, by size of gap")
+    .example("$0 -r private --sample 3", "a new draw from step 3")
+    .conflicts("compare", ["chance", "sample"])
+    .conflicts("chance", "sample")
+    .check(({ sample, count, seed, search, excludeNonlinear }) => {
+      if (sample === undefined) return true;
+      if (search || excludeNonlinear) {
+        throw new Error("a draw is across all books, as they are aligned");
+      }
+      if (
+        ![sample, count, seed ?? 1].every((n) => Number.isInteger(n) && n > 0)
+      ) {
+        throw new Error(
+          "--sample, --count and --seed take whole numbers from 1",
+        );
+      }
+      return true;
+    })
     .strict()
     .help()
     .parse();
 
+  if (argv.draws !== undefined) {
+    printDraws(argv.draws);
+    return;
+  }
   const search = argv.search ?? "";
   const lists = config.roots
     .filter((r) => argv.root === "all" || r.name === argv.root)
@@ -102,6 +167,12 @@ async function main(): Promise<void> {
     if (compared) {
       const [before, after] = compared;
       await compareSteps(books, { ...align, before: before!, after: after! });
+    } else if (argv.chance !== undefined) {
+      const steps = parseSteps(argv.chance || "shipped");
+      await showChance(books, { ...align, steps });
+    } else if (argv.sample !== undefined) {
+      const { sample: step, count, seed } = argv;
+      await makeDraw(list.root.name, books, { step, count, seed });
     } else if (search.trim() !== "" || argv.excludeNonlinear) {
       await alignSome(books, align);
     } else {
@@ -148,15 +219,7 @@ async function compareSteps(
   books: BookFiles[],
   steps: CompareOptions,
 ): Promise<void> {
-  const changes = await compareBooks(books, steps, {
-    onBook: ({ done, total }) => {
-      if (process.stderr.isTTY) {
-        process.stderr.write(
-          `\r  ${done}/${total}${done === total ? "\n" : ""}`,
-        );
-      }
-    },
-  });
+  const changes = await compareBooks(books, steps, { onBook: showProgress });
   const named = changes.map((change, i) => ({
     ...change,
     base: books[i]!.base,
@@ -166,6 +229,67 @@ async function compareSteps(
   );
   const red = (text: string) => styleText("red", text);
   console.log(comparisonLines(named, red).join("\n"));
+}
+
+async function showChance(
+  books: BookFiles[],
+  align: AlignOptions & Pick<Required<AlignOptions>, "steps">,
+): Promise<void> {
+  const started = performance.now();
+  const measured = await measureChance(books, align, { onBook: showProgress });
+  console.log(chanceLines(measured, align.steps).join("\n"));
+  const seconds = (performance.now() - started) / 1000;
+  console.log(`Took ${seconds.toFixed(0)} s.`);
+}
+
+async function makeDraw(
+  root: string,
+  books: BookFiles[],
+  { step, count, seed }: Omit<DrawSettings, "seed"> & { seed?: number },
+): Promise<void> {
+  const folder = drawsFolder(config.repoRoot);
+  const settings = {
+    step,
+    count,
+    seed: seed ?? unusedSeed(folder, { root, step }),
+  };
+  refuseExisting(folder, { root, ...settings });
+  const draw = await drawMatches(root, books, settings, {
+    onBook: showProgress,
+  });
+  if (draw.matches.length === 0) {
+    console.log(
+      `  Step ${step} has no match in an English book: nothing drawn`,
+    );
+    return;
+  }
+  console.log(
+    `  ${draw.matches.length} matches of step ${step}, seed ${settings.seed}, ` +
+      `out of ${draw.spans} in ${draw.books} English books: ${writeDraw(folder, draw)}`,
+  );
+}
+
+/**
+ * What is wrong with a file tells what it says, so only for the judge named:
+ * another one may be reading, and still has to judge.
+ */
+function printDraws(judge: string): void {
+  const folder = drawsFolder(config.repoRoot);
+  const names = listDraws(folder);
+  if (names.length === 0)
+    console.log("No draws yet; --sample <step> makes one");
+  for (const name of names) {
+    const draw = readDraw(folder, name);
+    console.log(drawLine(name, draw));
+    for (const { file, problem } of draw.invalid) {
+      if (file === `${judge}.json`) console.log(`  ${problem}`);
+    }
+  }
+}
+
+function showProgress({ done, total }: Progress<unknown>): void {
+  if (!process.stderr.isTTY) return;
+  process.stderr.write(`\r  ${done}/${total}${done === total ? "\n" : ""}`);
 }
 
 /** Says which root and how many books, and returns those to align. */

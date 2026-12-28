@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { alignBook } from "./align-book.ts";
+import { bookChance } from "./chance.ts";
 import { config } from "./config.ts";
 import { compareAlignments, countBook, matchedWords } from "./evaluation.ts";
 import { aliceEpubBytes, fixturePaths } from "./fixture-paths.ts";
@@ -19,6 +20,8 @@ import { runResultsSchema } from "./run-results.ts";
 import {
   compareBooks,
   countBooks,
+  drawMatches,
+  measureChance,
   resultsPath,
   runAllBooks,
   type BookFiles,
@@ -29,6 +32,13 @@ const alice: BookFiles = {
   base: "Alice",
   vttPath: fixturePaths.aliceVtt,
   epubPath: fixturePaths.aliceEpub,
+};
+/** A whole book, but a short one. */
+const rabbit: BookFiles = {
+  id: "rabbit",
+  base: "Rabbit",
+  vttPath: fixturePaths.rabbitVtt,
+  epubPath: fixturePaths.rabbitEpub,
 };
 /** The same EPUB with a transcript of a few lines, so runs stay short. */
 const dir = mkdtempSync(join(tmpdir(), "align-runner-"));
@@ -50,6 +60,10 @@ const missing: BookFiles = {
 };
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
+const rabbitAligned = await alignBook(
+  await Bun.file(rabbit.vttPath).text(),
+  await Bun.file(rabbit.epubPath).arrayBuffer(),
+);
 const vttText = await Bun.file(alice.vttPath).text();
 const epubBytes = await aliceEpubBytes();
 
@@ -114,6 +128,67 @@ describe("compareBooks", () => {
     );
     expect(change!.pairsLost).toBeGreaterThan(0);
   }, 20_000);
+});
+
+describe("measureChance", () => {
+  test("measures the later steps on the book, step 1 with another book's EPUB", async () => {
+    const other = { ...rabbit, id: "other" };
+    const [first, second] = await measureChance([rabbit, other]);
+    const own = rabbitAligned;
+    const words = {
+      vttNorms: own.vtt.words.map((word) => word.norm),
+      epubNorms: own.epub.tokens.map((token) => token.norm),
+    };
+    expect(first!.counts).toEqual(countBook(own));
+    expect(first!.laterSteps).toEqual(
+      bookChance(words, own.spans, config.steps),
+    );
+    // Here the other book is the same one, so its text matches just as well.
+    const { wordsGained } = first!.counts.steps[0]!;
+    expect(wordsGained).toBeGreaterThan(0);
+    expect(first!.wrongBookWords).toBe(wordsGained);
+    expect(second!.wrongBookWords).toBe(wordsGained);
+  }, 20_000);
+
+  test("a book alone has no other book's text to try", async () => {
+    const [only] = await measureChance([rabbit]);
+    expect(only!.wrongBookWords).toBeUndefined();
+  }, 20_000);
+});
+
+describe("drawMatches", () => {
+  const books = ["a", "b", "c", "d"].map((id) => ({ ...rabbit, id }));
+  const settings = { step: 1, seed: 3, count: 10 };
+
+  test("the same seed gives the same draw, with one worker or several", async () => {
+    const [one, several, reversed] = await Promise.all([
+      drawMatches("fixtures", books, settings, { workers: 1 }),
+      drawMatches("fixtures", books, settings, { workers: 3 }),
+      drawMatches("fixtures", books.toReversed(), settings),
+    ]);
+    expect(one.matches).toHaveLength(10);
+    expect(new Set(one.matches.map((m) => m.bookId)).size).toBeGreaterThan(1);
+    expect({ ...several, date: one.date }).toEqual(one);
+    expect(reversed.matches).toEqual(one.matches);
+  }, 20_000);
+
+  test("says what it was drawn from; books that aren't English take no part", async () => {
+    const draw = await drawMatches("fixtures", [rabbit, short], settings);
+    expect(draw).toMatchObject({
+      root: "fixtures",
+      step: 1,
+      seed: 3,
+      books: 1,
+    });
+    expect(draw.spans).toBe(rabbitAligned.steps[0]!.spans);
+  }, 20_000);
+
+  test("refuses a step that doesn't exist", async () => {
+    const step = config.steps.length + 1;
+    await expect(
+      drawMatches("fixtures", books, { ...settings, step }),
+    ).rejects.toThrow(`no step ${step}`);
+  });
 });
 
 describe("runAllBooks", () => {

@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import type { BookCounts } from "@prosodio/align/evaluation";
+import type { MeasuredWithWrongBook } from "@prosodio/align/chance";
+import type { JudgedDraw } from "@prosodio/align/draw";
+import { gapSizes, type BookCounts } from "@prosodio/align/evaluation";
 import {
   bookLine,
+  chanceLines,
   comparisonLines,
+  drawLine,
   totalsLines,
   type NamedChange,
 } from "./print.ts";
@@ -97,4 +101,101 @@ describe("comparisonLines", () => {
     expect(text).not.toContain("Worst");
     expect(text).toContain("Books up: 0, down: 0, same VTT coverage: 1");
   });
+});
+
+describe("chanceLines", () => {
+  const steps = [{ phraseLength: 6 }, { phraseLength: 2, gapLimit: 10 }];
+  const none = { gaps: 0, withoutPartner: 0, realWords: 0, falseWords: 0 };
+  /** Gaps of two sizes: many of 3 to 5 words, and few of 6 to 10. */
+  const book = (english = true): MeasuredWithWrongBook => ({
+    counts: counts(1000, [900, 20], english),
+    laterSteps: [
+      gapSizes.map((size) => {
+        if (size.upTo === 5) {
+          return {
+            gaps: 1200,
+            withoutPartner: 200,
+            realWords: 800,
+            falseWords: 4,
+          };
+        }
+        if (size.upTo !== 10) return none;
+        return { gaps: 60, withoutPartner: 50, realWords: 9, falseWords: 3 };
+      }),
+    ],
+    wrongBookWords: 9,
+  });
+  const cells = (line: string) => line.trim().split(/\s{2,}/);
+
+  test("a row per step and size, and no rate where few gaps had a partner", () => {
+    const lines = chanceLines([book()], steps).map(cells);
+    expect(lines).toContainEqual([
+      "step 2 (2 words, gaps to 10)",
+      ...["1,260", "250", "809", "7", "0.87%"],
+    ]);
+    expect(lines).toContainEqual([
+      "3–5",
+      ...["1,200", "200", "800", "4", "0.50%"],
+    ]);
+    expect(lines).toContainEqual([
+      "6–10",
+      ...["60", "50", "9", "3", "not available"],
+    ]);
+    expect(lines.flat()).not.toContain("11–20");
+  });
+
+  test("step 1 counts books; over a hundred of them give a rate", () => {
+    const lines = chanceLines(Array(150).fill(book()), steps).map(cells);
+    expect(lines).toContainEqual([
+      "step 1 (6 words)",
+      ...["150", "0", "135,000", "1,350", "1.00%"],
+    ]);
+  });
+
+  test("books that aren't English only count in the last line", () => {
+    const text = chanceLines([book(), book(false)], steps);
+    expect(text[0]).toStartWith("English books only (1; 0 more left out");
+    expect(text.at(-1)).toBe(
+      "All 2 books (0 more left out): step 1 not available, step 2 0.87%",
+    );
+  });
+});
+
+test("a draw's line says how many were judged, not what the verdicts are", () => {
+  const match = (id: string): JudgedDraw["matches"][number] => ({
+    id,
+    bookId: "b",
+    base: "Book",
+    timeSec: 0,
+    gap: { vttWords: 2, epubWords: 2 },
+    vtt: { before: "", matched: "", after: "" },
+    epub: { before: "", matched: "", after: "" },
+    verdicts: {},
+  });
+  const draw: JudgedDraw = {
+    version: 1,
+    root: "private",
+    date: "",
+    steps: [],
+    step: 3,
+    seed: 1,
+    books: 2,
+    spans: 5000,
+    judges: ["astra", "opus"],
+    invalid: [{ file: "third.json", problem: "<id>: a wrong match" }],
+    matches: [
+      {
+        ...match("1"),
+        verdicts: {
+          astra: { verdict: "wrong", cause: "names" },
+          opus: { verdict: "right" },
+        },
+        ruling: { verdict: "right" },
+      },
+      { ...match("2"), verdicts: { opus: { verdict: "right" } } },
+    ],
+  };
+  expect(drawLine("private-step-3-seed-1", draw)).toBe(
+    "private-step-3-seed-1: 2 of 5,000 spans, astra judged 1, opus judged 2, 1 ruled, third.json is invalid",
+  );
 });
