@@ -165,5 +165,13 @@ identical words in each gap after step 2 would reach only 93.29% VTT coverage
    are the same but written differently need grouping (study).
 4. **Footnotes read out of place.** Detect first, then handle separately to keep
    strict order. Estimated gain at most 0.3 points (study).
-5. **A language model as judge** could handle more matches than people can read.
-   It must first pass a test mixing judged matches with known errors.
+5. **Judging that can be repeated.** The judging of steps 3 and 4 can't be: Opus
+   and Astra each read all 400 matches in one chat and listed only the
+   exceptions, so "right" was the default. Nothing tested how many wrong matches
+   they would miss. Make it a program that asks a language model, possibly a
+   local one, about one match at a time and gets an explicit verdict for each.
+   - Test the judge first, on judged matches mixed with known errors.
+   - Running it again, or with another good judge, should lead to the same
+     conclusion, not to the same verdict on every match.
+   - It could then judge more matches than people can read, and steps 3 and 4
+     again.
