@@ -193,13 +193,16 @@ describe("drawMatches", () => {
   });
 });
 
+/** A scan that could read every folder. */
+const allOf = (...books: BookFiles[]) => ({ books, unreadableFolders: 0 });
+
 describe("runAllBooks", () => {
   const path = resultsPath(dir, "fixtures");
   beforeEach(() => rmSync(dirname(path), { recursive: true, force: true }));
 
   test("writes the results file, stamped with root, date and steps", async () => {
     const started = Date.now();
-    const results = await runAllBooks("fixtures", [short], path);
+    const results = await runAllBooks("fixtures", allOf(short), path);
     const written = runResultsSchema.parse(
       JSON.parse(readFileSync(path, "utf8")),
     );
@@ -216,7 +219,7 @@ describe("runAllBooks", () => {
 
   test("the last results can be read back; there are none before a run", async () => {
     expect(readResults(path)).toBeUndefined();
-    const results = await runAllBooks("fixtures", [short], path);
+    const results = await runAllBooks("fixtures", allOf(short), path);
     expect(readResults(path)).toEqual(results);
     writeFileSync(path, JSON.stringify({ ...results, version: 0 }));
     expect(() => readResults(path)).toThrow();
@@ -225,35 +228,50 @@ describe("runAllBooks", () => {
   test("runs the worker file it is given, wherever this module is", async () => {
     const repoRoot = join(import.meta.dir, "..", "..", "..");
     const run = (file: string) =>
-      runAllBooks("fixtures", [short], path, { workerFile: file });
+      runAllBooks("fixtures", allOf(short), path, { workerFile: file });
     await expect(run(join(dir, "no-worker.ts"))).rejects.toThrow("Short");
     expect(existsSync(path)).toBe(false);
     expect((await run(workerFile(repoRoot))).books).toHaveLength(1);
   }, 20_000);
 
   test("a failed run leaves the last results as they were", async () => {
-    await runAllBooks("fixtures", [short], path);
+    await runAllBooks("fixtures", allOf(short), path);
     const last = readFileSync(path, "utf8");
     await expect(
-      runAllBooks("fixtures", [short, missing], path),
+      runAllBooks("fixtures", allOf(short, missing), path),
     ).rejects.toThrow("Missing");
     expect(readFileSync(path, "utf8")).toBe(last);
     expect(readdirSync(dirname(path))).toEqual(["fixtures.results.json"]);
   }, 20_000);
 
+  test("a scan that missed a folder starts no run, and says why", async () => {
+    await runAllBooks("fixtures", allOf(short), path);
+    const last = readFileSync(path, "utf8");
+    const aligned: string[] = [];
+    await expect(
+      runAllBooks("fixtures", { books: [short], unreadableFolders: 1 }, path, {
+        onBook: ({ book }) => aligned.push(book.base),
+      }),
+    ).rejects.toThrow("couldn't read 1 folder,");
+    expect(aligned).toEqual([]);
+    expect(readFileSync(path, "utf8")).toBe(last);
+  }, 20_000);
+
   test("without books it fails instead of writing an empty file", async () => {
-    await expect(runAllBooks("fixtures", [], path)).rejects.toThrow("no books");
+    await expect(runAllBooks("fixtures", allOf(), path)).rejects.toThrow(
+      "no books",
+    );
     expect(existsSync(path)).toBe(false);
   });
 
   test("a run stopped halfway leaves the last results as they were", async () => {
-    await runAllBooks("fixtures", [short], path);
+    await runAllBooks("fixtures", allOf(short), path);
     const last = readFileSync(path, "utf8");
     // A process of its own, killed when its first book is done.
     const script = `
       import { runAllBooks } from ${JSON.stringify(join(import.meta.dir, "runner.ts"))};
       const [short, path] = JSON.parse(process.argv[1]);
-      await runAllBooks("fixtures", Array(50).fill(short), path, {
+      await runAllBooks("fixtures", { books: Array(50).fill(short), unreadableFolders: 0 }, path, {
         workers: 2,
         onBook: ({ done }) => { if (done === 1) console.log("one done"); },
       });

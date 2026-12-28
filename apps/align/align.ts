@@ -26,12 +26,7 @@ import {
   type DrawSettings,
   type Progress,
 } from "@prosodio/align/runner";
-import {
-  filterBySearch,
-  listBooks,
-  type Exclusion,
-  type RootBooks,
-} from "./lib/books.ts";
+import { listBooks, type Exclusion, type RootBooks } from "./lib/books.ts";
 import { config } from "./lib/config.ts";
 import {
   bookLine,
@@ -64,7 +59,7 @@ async function main(): Promise<void> {
       alias: "s",
       type: "string",
       describe:
-        'Filter the books (every word must match, case-insensitive), e.g. -s "culture banks"',
+        'Filter the books (every word must match, case-insensitive), e.g. -s "harbor example"',
     })
     .option("root", {
       alias: "r",
@@ -116,9 +111,9 @@ async function main(): Promise<void> {
       describe:
         'Exclude linear="no" spine items (baseline comparison; default includes them)',
     })
-    .example('$0 --list -s "culture banks"', "show matching books")
+    .example('$0 --list -s "harbor example"', "show matching books")
     .example("$0 -r private", "align every book and keep the results")
-    .example('$0 -s "culture banks"', "align a few books, keep nothing")
+    .example('$0 -s "harbor example"', "align a few books, keep nothing")
     .example("$0 --compare 6,4 6,4,3:60", "what a third step adds to two")
     .example("$0 --chance", "chance rate of each step, by size of gap")
     .example("$0 -r private --sample 3", "a new draw from step 3")
@@ -149,7 +144,7 @@ async function main(): Promise<void> {
   const search = argv.search ?? "";
   const lists = config.roots
     .filter((r) => argv.root === "all" || r.name === argv.root)
-    .map((root) => listBooks(root));
+    .map((root) => listBooks(root, search));
   const align: AlignOptions = {
     includeNonLinearSpineItems: !argv.excludeNonlinear,
   };
@@ -159,11 +154,13 @@ async function main(): Promise<void> {
 
   for (const list of lists) {
     if (argv.list) {
-      printList(list, search);
+      printList(list);
       continue;
     }
-    const books = printRoot(list, search);
-    if (books.length === 0) continue;
+    printRoot(list);
+    const { books } = list;
+    // With folders missed, a full run still has to say no.
+    if (books.length === 0 && list.unreadableFolders === 0) continue;
     if (compared) {
       const [before, after] = compared;
       await compareSteps(books, { ...align, before: before!, after: after! });
@@ -176,15 +173,16 @@ async function main(): Promise<void> {
     } else if (search.trim() !== "" || argv.excludeNonlinear) {
       await alignSome(books, align);
     } else {
-      await alignAll(list.root.name, books);
+      await alignAll(list);
     }
   }
 }
 
-async function alignAll(root: string, books: BookFiles[]): Promise<void> {
-  const path = resultsPath(config.repoRoot, root);
+async function alignAll(list: RootBooks): Promise<void> {
+  const { name } = list.root;
+  const path = resultsPath(config.repoRoot, name);
   const started = performance.now();
-  const results = await runAllBooks(root, books, path, { onBook: printBook });
+  const results = await runAllBooks(name, list, path, { onBook: printBook });
   printTotals(results.books);
   const seconds = (performance.now() - started) / 1000;
   console.log(`Took ${seconds.toFixed(0)} s. Results: ${path}`);
@@ -292,28 +290,26 @@ function showProgress({ done, total }: Progress<unknown>): void {
   process.stderr.write(`\r  ${done}/${total}${done === total ? "\n" : ""}`);
 }
 
-/** Says which root and how many books, and returns those to align. */
-function printRoot(list: RootBooks, search: string): BookFiles[] {
+/** Says which root, how many books, and whether some may be missing. */
+function printRoot(list: RootBooks): void {
   console.log(`\n=== ${list.root.name} ===`);
   if (!list.available) {
     console.log("  ! root not found (skipping)");
-    return [];
+    return;
   }
-  const books = filterBySearch(list.alignable, search);
   console.log(
-    `  ${books.length} of ${list.alignable.length} books; ` +
+    `  ${list.books.length} of ${list.total} books; ` +
       `${list.exclusions.length} can't be aligned (--list says why)`,
   );
-  return books.map(({ id, base, vtt, epub }) => ({
-    id,
-    base,
-    vttPath: vtt,
-    epubPath: epub,
-  }));
+  if (list.unreadableFolders > 0) {
+    console.log(
+      `  ! folders that can't be read: ${list.unreadableFolders}; books may be missing (--list says which)`,
+    );
+  }
 }
 
-function printList(list: RootBooks, search: string): void {
-  const { root } = list;
+function printList(list: RootBooks): void {
+  const { root, books } = list;
   console.log(`\n=== ${root.name} ===`);
   console.log(`  corpora:        ${root.corporaDir}`);
   console.log(`  transcriptions: ${root.transcriptionsDir}`);
@@ -321,8 +317,7 @@ function printList(list: RootBooks, search: string): void {
     console.log("  ! root not found (skipping)");
     return;
   }
-  const books = filterBySearch(list.alignable, search);
-  const filtered = list.alignable.length - books.length;
+  const filtered = list.total - books.length;
   console.log("");
   for (const book of books) {
     console.log(`  + ${book.base}`);

@@ -34,7 +34,6 @@ export type {
   MatchingStep,
   ResidualGap,
   SpanEvidence,
-  StepRecord,
 } from "./src/contracts.ts";
 export { rangeFromDomPath } from "./src/epub-dom-path.ts";
 export type { DomTokenLocator, SegPath } from "./src/epub-dom-path.ts";

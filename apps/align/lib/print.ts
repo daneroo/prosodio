@@ -38,11 +38,15 @@ export function bookLine(
     const points = counts.words > 0 ? wordsGained / counts.words : 0;
     return i === 0 ? percent(points) : signedPoints(points);
   });
-  const language = counts.english ? "" : " (not English)";
   return (
     `${percent(vttCoverage(counts))} = ${gains.join(" ")}  ` +
-    `${seconds.toFixed(1)}s  ${base}${language}`
+    `${seconds.toFixed(1)}s  ${bookName(base, counts)}`
   );
+}
+
+/** Non-English books are marked wherever a book is named. */
+function bookName(base: string, { english }: BookCounts): string {
+  return english ? base : `${base} (not English)`;
 }
 
 /**
@@ -74,9 +78,10 @@ function headline(
       `${integer(matchedWords(totals))} of ${integer(totals.words)} words`,
     ...totals.steps.map(({ wordsGained }, i) => {
       matched += wordsGained;
+      const share = totals.words > 0 ? matched / totals.words : 0;
       return (
         `  step ${i + 1} (${describeStep(steps[i]!)}): ` +
-        `+${integer(wordsGained)} words, ${percent(matched / totals.words)}`
+        `+${integer(wordsGained)} words, ${percent(share)}`
       );
     }),
     `  not matched: ${integer(totals.words - matched)} words; by size of gap in words: ` +
@@ -121,7 +126,7 @@ export function comparisonLines(
     `Books up: ${all.up}, down: ${all.down}, same VTT coverage: ${same}`,
     ...(all.worst && same < books.length
       ? [
-          `Worst book: ${signedPoints(vttCoverageChange(all.worst))} points, ${all.worst.base}`,
+          `Worst book: ${signedPoints(vttCoverageChange(all.worst))} points, ${bookName(all.worst.base, all.worst.before)}`,
         ]
       : []),
     `Earlier word pairs changed: ${integer(pairsChanged(all))} ` +
@@ -133,7 +138,7 @@ function changeLine(book: NamedChange): string {
   return (
     `${signedPoints(vttCoverageChange(book))} points, ` +
     `${percent(vttCoverage(book.before))} to ${percent(vttCoverage(book.after))}  ` +
-    book.base +
+    bookName(book.base, book.before) +
     (pairsChanged(book) > 0
       ? `  (${integer(pairsChanged(book))} earlier word pairs changed)`
       : "")

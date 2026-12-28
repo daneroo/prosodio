@@ -28,7 +28,7 @@ From this folder:
 ```bash
 bun run align                         # full run of every root
 bun run align -r private              # one root (fixtures | private | all)
-bun run align -s "culture banks"      # some books (AND, case-insensitive)
+bun run align -s "harbor example"     # some books (AND, case-insensitive)
 bun run align --list                  # books, and why others can't be aligned
 bun run align --compare shipped 6     # two lists of steps, before and after
 bun run align --compare 6,4 shipped   # a list of your own against the shipped

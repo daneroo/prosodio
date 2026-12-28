@@ -109,7 +109,7 @@ export function deriveEpubSeq(
   return epubSeq;
 }
 
-/** The step that matched each VTT word (`MatchSpan.step`), by flat VTT seq; -1
+/** The step that matched each VTT word (`MatchedSpan.step`), by flat VTT seq; -1
  * where unmatched. */
 export function deriveTokenSteps(
   spans: AlignmentArtifact["match"]["spans"],

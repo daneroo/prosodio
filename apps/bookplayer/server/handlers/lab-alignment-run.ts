@@ -7,13 +7,10 @@ import { defineHandler } from "nitro/h3";
 // Not from the package's root, which loads jsdom: bundled, that fails to load.
 import { config as alignConfig } from "@prosodio/align/config";
 import { resultsPath, runAllBooks, workerFile } from "@prosodio/align/runner";
-import type { BookFiles } from "@prosodio/align/runner";
+import { alignableBooks } from "@prosodio/corpus";
+import type { AlignableBooks } from "@prosodio/corpus";
 
-import {
-  alignableBooks,
-  getAlignmentRuns,
-  withoutFolders,
-} from "#/lib/alignment-run";
+import { getAlignmentRuns, withoutFolders } from "#/lib/alignment-run";
 import { getConfig } from "#/lib/config";
 import { getLibrary } from "#/lib/library";
 import { jsonError } from "#/lib/media";
@@ -30,13 +27,15 @@ export default defineHandler((event) => {
     );
   }
   const config = getConfig();
-  const books = alignableBooks(
+  // The library's own list, so what is measured is what the player plays. A
+  // file gone since the last scan makes its book fail, by name.
+  const library = alignableBooks(
     config.activeRoot,
-    getLibrary(config).getIndex().books,
+    getLibrary(config).getIndex(),
   );
-  const started = method === "GET" || startRun(config, books);
+  const started = method === "GET" || startRun(config, library);
   const status: AlignmentRunStatus = {
-    books: books.length,
+    books: library.books.length,
     shippedSteps: alignConfig.steps,
     run: getAlignmentRuns().latest(),
   };
@@ -46,12 +45,12 @@ export default defineHandler((event) => {
   });
 });
 
-function startRun(config: BookplayerConfig, books: Array<BookFiles>): boolean {
+function startRun(config: BookplayerConfig, library: AlignableBooks): boolean {
   const { repoRoot, activeRoot } = config;
   const { name, corporaDir, transcriptionsDir } = activeRoot;
-  return getAlignmentRuns().start(books.length, async (onDone) => {
+  return getAlignmentRuns().start(library.books.length, async (onDone) => {
     try {
-      await runAllBooks(name, books, resultsPath(repoRoot, name), {
+      await runAllBooks(name, library, resultsPath(repoRoot, name), {
         workerFile: workerFile(repoRoot),
         onBook: ({ done }) => onDone(done),
       });

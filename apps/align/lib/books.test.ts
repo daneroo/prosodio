@@ -1,10 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { RootSet } from "@prosodio/config";
 import { makeBookId } from "@prosodio/corpus";
-import { filterBySearch, listBooks, type AlignableBook } from "./books.ts";
+import { listBooks } from "./books.ts";
 
 const tempDirs: string[] = [];
 
@@ -40,7 +46,7 @@ function makeRoot(
 }
 
 describe("listBooks", () => {
-  test("lists a book with its three files", () => {
+  test("lists a book with its transcript and EPUB", () => {
     const folder = join("Author - Series", "Author - Book 01");
     const root = makeRoot(
       {
@@ -55,17 +61,16 @@ describe("listBooks", () => {
     expect(listBooks(root)).toEqual({
       root,
       available: true,
-      alignable: [
+      books: [
         {
           id: makeBookId("Author - Book 01"),
-          root: "private",
           base: "Author - Book 01",
-          vtt: join(root.transcriptionsDir, "Author - Book 01.vtt"),
-          m4b: join(root.corporaDir, folder, "Author - Book 01.m4b"),
-          epub: join(root.corporaDir, folder, "Author - Book 01.epub"),
-          relPath: join(folder, "Author - Book 01.m4b"),
+          vttPath: join(root.transcriptionsDir, "Author - Book 01.vtt"),
+          epubPath: join(root.corporaDir, folder, "Author - Book 01.epub"),
         },
       ],
+      unreadableFolders: 0,
+      total: 1,
       exclusions: [],
     });
   });
@@ -78,19 +83,17 @@ describe("listBooks", () => {
       },
       ["Audio Only", "No Cover", "Lost Book"],
     );
-    const { alignable, exclusions } = listBooks(root);
-    expect(alignable).toEqual([]);
+    const { books, exclusions } = listBooks(root);
+    expect(books).toEqual([]);
     expect(exclusions).toEqual([
       {
         kind: "no-epub",
-        root: "private",
         base: "Audio Only",
         m4b: join(root.corporaDir, "Audio Only", "Audio Only.m4b"),
       },
-      { kind: "no-m4b", root: "private", base: "Lost Book" },
+      { kind: "no-m4b", base: "Lost Book" },
       {
         kind: "no-cover",
-        root: "private",
         base: "No Cover",
         detail: expect.stringContaining("no cover") as string,
       },
@@ -102,37 +105,62 @@ describe("listBooks", () => {
       { Book: ["Book.m4b", "Book.epub", "cover.jpg", "notes.txt"] },
       [],
     );
-    expect(listBooks(root)).toMatchObject({ alignable: [], exclusions: [] });
+    expect(listBooks(root)).toMatchObject({ books: [], exclusions: [] });
   });
 
   test("a root that isn't there is reported, not scanned", () => {
     const root = makeRoot({}, []);
     rmSync(root.corporaDir, { recursive: true });
-    expect(listBooks(root)).toMatchObject({ available: false, alignable: [] });
+    expect(listBooks(root)).toMatchObject({ available: false, books: [] });
+  });
+
+  test("a folder that can't be read is counted, and listed with the reason", () => {
+    const root = makeRoot(
+      {
+        Open: ["Open.m4b", "Open.epub", "cover.jpg"],
+        Closed: ["Closed.m4b", "Closed.epub", "cover.jpg"],
+      },
+      ["Open", "Closed"],
+    );
+    const closed = join(root.corporaDir, "Closed");
+    chmodSync(closed, 0o000);
+    try {
+      // Searching doesn't hide it.
+      const list = listBooks(root, "open");
+      expect(list).toMatchObject({ total: 1, unreadableFolders: 1 });
+      expect(list.exclusions).toContainEqual({
+        kind: "unreadable-dir",
+        base: "Closed",
+        detail: expect.stringContaining("unreadable") as string,
+      });
+    } finally {
+      chmodSync(closed, 0o755);
+    }
   });
 });
 
-describe("filterBySearch", () => {
-  const book = (relPath: string): AlignableBook => ({
-    id: relPath,
-    root: "private",
-    base: relPath,
-    vtt: "",
-    m4b: "",
-    epub: "",
-    relPath,
-  });
-  const excession = book(
-    "Iain M. Banks - Culture/Iain M. Banks - Culture 05 - Excession.m4b",
-  );
-  const books = [excession, book("Other/Other.m4b")];
+describe("searching", () => {
+  const book = (name: string) => [`${name}.m4b`, `${name}.epub`, "cover.jpg"];
+  const lantern = "Ada Example - Harbor 05 - Paper Lantern";
+  const search = (text: string) => {
+    const root = makeRoot(
+      {
+        [join("Ada Example - Harbor", lantern)]: book(lantern),
+        Other: book("Other"),
+      },
+      [lantern, "Other"],
+    );
+    const { books, total } = listBooks(root, text);
+    expect(total).toBe(2);
+    return books.map(({ base }) => base);
+  };
 
-  test("every term must match, case-insensitively, over the relative path", () => {
-    expect(filterBySearch(books, "culture excession")).toEqual([excession]);
-    expect(filterBySearch(books, "culture zzz")).toEqual([]);
+  test("every word must match, whatever the case, folders included", () => {
+    expect(search("harbor lantern")).toEqual([lantern]);
+    expect(search("harbor zzz")).toEqual([]);
   });
 
   test("an empty search keeps every book", () => {
-    expect(filterBySearch(books, "  ")).toEqual(books);
+    expect(search("  ")).toEqual([lantern, "Other"]);
   });
 });

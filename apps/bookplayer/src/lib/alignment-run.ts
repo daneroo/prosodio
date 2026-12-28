@@ -4,12 +4,7 @@
  * so the server keeps serving. The state is in memory: a restart stops the run
  * and forgets it.
  */
-import { join } from "node:path";
-
 import type { MatchingStep } from "@prosodio/align";
-import type { BookFiles } from "@prosodio/align/runner";
-import type { BookRecord } from "@prosodio/corpus";
-import type { RootSet } from "./config.ts";
 
 /** `startedAt` tells runs apart. */
 export type AlignmentRun = { startedAt: string } & (
@@ -25,26 +20,6 @@ export interface AlignmentRunStatus {
   shippedSteps: ReadonlyArray<MatchingStep>;
   /** The latest run since the server started. */
   run: AlignmentRun | null;
-}
-
-/** The library's own list, so what is measured is what the player plays. A
- * file gone since the last scan makes its book fail, by name. */
-export function alignableBooks(
-  { corporaDir, transcriptionsDir }: RootSet,
-  books: ReadonlyArray<BookRecord>,
-): Array<BookFiles> {
-  return books.flatMap(({ id, basename, hasVtt, epubRelPath }) =>
-    hasVtt && epubRelPath !== null
-      ? [
-          {
-            id,
-            base: basename,
-            vttPath: join(transcriptionsDir, `${basename}.vtt`),
-            epubPath: join(corporaDir, epubRelPath),
-          },
-        ]
-      : [],
-  );
 }
 
 /** An error's text without these folders: no path leaves the server. */

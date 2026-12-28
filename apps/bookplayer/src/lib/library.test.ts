@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   existsSync,
   mkdtempSync,
   mkdirSync,
@@ -12,9 +13,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { toRow } from "../server/library.ts";
+import { alignableBooks } from "@prosodio/corpus";
 import { createLibrary } from "./library.ts";
 import type { ProbeFn, ProbeResult } from "@prosodio/corpus";
 import type { BookplayerConfig } from "./config.ts";
+import type { Library } from "./library.ts";
 import { BOOK_CACHE_VERSION } from "./types.ts";
 import type { BookCache } from "./types.ts";
 
@@ -234,6 +237,27 @@ describe("library lifecycle", () => {
     const second = createLibrary(config, stubProbe({}, []));
     const restored = second.getIndex();
     expect(restored.findings).toEqual(firstIndex.findings);
+  });
+
+  test("a saved index still tells which folders couldn't be read", () => {
+    const config = makeConfig();
+    addBook(config, "one", "Book One");
+    addBook(config, "two", "Book Two");
+    const closed = join(config.activeRoot.corporaDir, "two");
+    const unreadable = (library: Library) =>
+      alignableBooks(config.activeRoot, library.getIndex()).unreadableFolders;
+    chmodSync(closed, 0o000);
+    try {
+      expect(unreadable(createLibrary(config, stubProbe({}, [])))).toBe(1);
+    } finally {
+      chmodSync(closed, 0o755);
+    }
+    // Restored from the file, before the scan that follows it.
+    const restored = createLibrary(config, stubProbe({}, []));
+    expect(unreadable(restored)).toBe(1);
+    // Readable again: a new scan is enough.
+    restored.refresh();
+    expect(unreadable(restored)).toBe(0);
   });
 
   test("refresh rescans and picks up new books; getBook resolves ids", () => {

@@ -27,11 +27,16 @@ function counts(words: number, gained: number[], english = true): BookCounts {
 
 const red = (text: string) => `<red>${text}</red>`;
 
-function change(base: string, before: number, after: number): NamedChange {
+function change(
+  base: string,
+  before: number,
+  after: number,
+  english = true,
+): NamedChange {
   return {
     base,
-    before: counts(1000, [before]),
-    after: counts(1000, [after]),
+    before: counts(1000, [before], english),
+    after: counts(1000, [after], english),
     pairsLost: Math.max(0, before - after),
     pairsMoved: 0,
   };
@@ -64,6 +69,12 @@ describe("totalsLines", () => {
     ]);
   });
 
+  test("English books without words have no matched share, not NaN", () => {
+    const text = totalsLines([counts(0, [0, 0])], steps).join("\n");
+    expect(text).toContain("  step 1 (6 words): +0 words, 0.00%");
+    expect(text).not.toContain("NaN");
+  });
+
   test("without English books there is no headline number", () => {
     const [headline] = totalsLines([counts(1000, [400], false)], steps);
     expect(headline).toBe("No English books, so no headline VTT coverage");
@@ -93,6 +104,18 @@ describe("comparisonLines", () => {
     expect(comparisonLines([moved], red)[0]).toBe(
       "0.00 points, 50.00% to 50.00%  Moved  (3 earlier word pairs changed)",
     );
+  });
+
+  test("books that aren't English are marked, the worst one too", () => {
+    const lines = comparisonLines(
+      [change("Livre", 500, 490, false), change("Book", 500, 510)],
+      red,
+    );
+    expect(lines[0]).toBe("+1.00 points, 50.00% to 51.00%  Book");
+    expect(lines[1]).toBe(
+      "<red>-1.00 points, 50.00% to 49.00%  Livre (not English)  (10 earlier word pairs changed)</red>",
+    );
+    expect(lines).toContain("Worst book: -1.00 points, Livre (not English)");
   });
 
   test("no change: no book listed, no worst book", () => {

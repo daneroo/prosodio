@@ -50,6 +50,13 @@ export interface BookFiles {
   epubPath: string;
 }
 
+/** The books of a root, as one scan found them. */
+export interface ScannedBooks {
+  books: readonly BookFiles[];
+  /** Folders the scan couldn't read: above 0, books may be missing. */
+  unreadableFolders: number;
+}
+
 /** One book's result, in the order the books finish. */
 export interface Progress<Result> {
   book: BookFiles;
@@ -93,15 +100,22 @@ export function readResults(path: string): RunResults | undefined {
 
 /**
  * Aligns every book of a root with the shipped steps, then replaces the
- * results file in one move. If a book fails or the run is stopped, the file
- * stays as it was.
+ * results file in one move. If a book fails, the run is stopped or the scan
+ * missed a folder, the file stays as it was.
  */
 export async function runAllBooks(
   root: string,
-  books: readonly BookFiles[],
+  { books, unreadableFolders }: ScannedBooks,
   path: string,
   options: RunOptions<BookCounts> = {},
 ): Promise<RunResults> {
+  if (unreadableFolders > 0) {
+    const folders = unreadableFolders === 1 ? "folder" : "folders";
+    throw new Error(
+      `the library scan couldn't read ${unreadableFolders} ${folders}, so books may be missing: ` +
+        "no full run until a new scan reads them all; the last results stay as they were",
+    );
+  }
   if (books.length === 0) throw new Error(`no books to align in "${root}"`);
   const { steps } = config;
   const counts = await countBooks(books, { steps }, options);

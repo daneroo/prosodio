@@ -120,7 +120,7 @@ function withPartners(
  * The one half the group further on, so far away in the book rather than next
  * door. Everyone gets another one, and is the partner of one.
  */
-export function partnerOf<T>(group: readonly T[], i: number): T | undefined {
+function partnerOf<T>(group: readonly T[], i: number): T | undefined {
   if (group.length < 2) return undefined;
   return group[(i + Math.floor(group.length / 2)) % group.length];
 }

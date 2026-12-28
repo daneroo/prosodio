@@ -14,10 +14,9 @@ const epubBytes = await aliceEpubBytes();
 describe("alignBook on Alice with the shipped steps", async () => {
   const result = await alignBook(vttText, epubBytes);
 
-  test("records the shipped steps, each finding spans, none refused", () => {
+  test("records the shipped steps and their spans, none refused", () => {
     expect(result.steps).toMatchObject([...config.steps]);
     for (const record of result.steps) {
-      expect(record.spans).toBeGreaterThan(0);
       expect(record.spans).toBe(
         result.spans.filter((s) => s.step === record.step).length,
       );

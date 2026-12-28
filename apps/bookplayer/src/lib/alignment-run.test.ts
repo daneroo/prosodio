@@ -1,12 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { wasInterrupted } from "./alignment-run-client.ts";
-import {
-  alignableBooks,
-  createAlignmentRuns,
-  withoutFolders,
-} from "./alignment-run.ts";
-import type { BookRecord } from "@prosodio/corpus";
+import { createAlignmentRuns, withoutFolders } from "./alignment-run.ts";
 
 const noon = "2026-12-27T12:00:00.000Z";
 const runsAtNoon = () => createAlignmentRuns(() => new Date(noon));
@@ -83,32 +78,6 @@ describe("a run seen under way, once it isn't any more", () => {
   test("no longer matters once there are later results", () => {
     expect(wasInterrupted(noon, null, after)).toBe(false);
   });
-});
-
-test("a run takes the books that have both a transcript and an EPUB", () => {
-  const root = {
-    name: "fixtures",
-    corporaDir: "/books",
-    transcriptionsDir: "/vtt",
-  } as const;
-  const book = (
-    basename: string,
-    hasVtt: boolean,
-    epubRelPath: string | null,
-  ) => ({ id: `id-${basename}`, basename, hasVtt, epubRelPath }) as BookRecord;
-  const books = [
-    book("A", true, "A/other.epub"),
-    book("B", false, "B/B.epub"),
-    book("C", true, null),
-  ];
-  expect(alignableBooks(root, books)).toEqual([
-    {
-      id: "id-A",
-      base: "A",
-      vttPath: "/vtt/A.vtt",
-      epubPath: "/books/A/other.epub",
-    },
-  ]);
 });
 
 test("an error for the page names the file, not its folder", () => {

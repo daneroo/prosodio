@@ -95,11 +95,18 @@ export function secondsInLongGaps(
   gaps: readonly WordRanges[],
   transcript: TimedTranscript,
 ): number {
-  return sum(
-    gaps
-      .map((gap) => gapSeconds(gap, transcript))
-      .filter((seconds) => seconds > longGapSeconds),
-  );
+  return sum(gaps.map((gap) => gapSeconds(gap, transcript)).filter(isLong));
+}
+
+/**
+ * Times are sums of fractions, so exactly five seconds can come out a hair
+ * over, and not the same in a full run as from the browser's rounded cues.
+ * Far above that noise, far below any real difference between word times.
+ */
+const timeNoiseSeconds = 1e-9;
+
+function isLong(seconds: number): boolean {
+  return seconds - longGapSeconds > timeNoiseSeconds;
 }
 
 /** Which bar of audio this moment belongs to, from 0. */
