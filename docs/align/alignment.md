@@ -31,9 +31,19 @@ match can move the ebook to the wrong place.
 
 ## Why these steps
 
-**VTT coverage** is the share of transcript words matched. **Chance rate**
-counts words matched with deliberately wrong ebook text per 100 with the right
-text. It isn't an error rate.
+**VTT coverage** is the share of transcript words matched. Wrong matches raise
+it too, so two separate checks go with it:
+
+- **Chance rate**: how often a step would match words by coincidence. A program
+  measures it, no LLM. Each gap gets the ebook words of another gap in the same
+  book, with as many words on both sides. Step 1 has no gaps, so each book gets
+  another book's words. The rate is the words that still match, per 100 matched
+  with the right text. It covers all English books but 4 likely wrong pairs, and
+  shows where a gap limit should lie. It isn't the share of wrong matches.
+- **Judged wrong**: how many of a step's real matches are wrong. For steps 3 and
+  4, 200 each were drawn at random. Two LLMs, Opus and Astra, separately read
+  each one in both texts. Daniel ruled on the three they doubted or disagreed
+  on.
 
 | Step | Words added | VTT coverage after | Chance rate | [Judged wrong](https://github.com/daneroo/prosodio/issues/124) | Share wrong (95% interval) |
 | ---- | ----------- | ------------------ | ----------- | -------------------------------------------------------------- | -------------------------- |
@@ -42,14 +52,27 @@ text. It isn't an error rate.
 | 3    | 292,930     | 92.47%             | 0.05%       | 1 of 200                                                       | 0.01% to 2.8%              |
 | 4    | 203,709     | 92.91%             | 0.24%       | 2 of 200                                                       | 0.1% to 3.6%               |
 
+The commands run in `apps/align`. There are four kinds of run:
+
+| Run                        | What it is for                                                                                 | What it writes                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `bun run align -r private` | Full run: align every private book with the shipped steps, for words and VTT coverage per step | The results file, which the lab shows at `/lab/alignment` |
+| `… --compare 6,4 shipped`  | Run two lists of steps on the same books, to see what the second gains or loses                | Nothing                                                   |
+| `… --chance`               | Measure the chance rate per step and gap size, for the shipped steps or a list you give        | Nothing                                                   |
+| `… --sample 3`             | Draw matches of step 3 at random, to judge them                                                | A folder, which then also holds the verdicts              |
+
+A list of steps gives the phrase lengths in order, each with an optional gap
+limit after a colon. So `6,4,3:60,2:10` means 6 words, then 4, then 3 in gaps up
+to 60 words, then 2 in gaps up to 10. `shipped` stands for the list in
+`config.ts`, the one the player uses. For all options, see
+`bun run align --help` and the [README](../../apps/align/README.md#operations).
+Below, a flag alone goes after `bun run align -r private`.
+
 Steps 3 and 4 cut audio in gaps over five seconds from 100.4 to 80.1 hours. No
 book lost VTT coverage. No earlier word pair changed (`--compare 6,4 shipped`).
 
-Run `bun run align -r private` in `apps/align` for words and VTT coverage, and
-append `--chance` for chance rates. Append the other flags the same way. Of 347
-private books on 2026-12-27 we count the 343 English ones. `--chance` skips 4
-likely wrong pairs among them. Study figures come from 330 to 339 books on
-2026-12-26
+Of 347 private books on 2026-12-27 we count the 343 English ones. Study figures
+come from 330 to 339 books on 2026-12-26
 ([Opus](https://github.com/daneroo/prosodio/blob/a93b109843429ee38408b7c1b9cde76bc19117b0/thoughts/design/alignment-improvement-opus-5.6.html),
 [Astra](https://github.com/daneroo/prosodio/blob/a93b109843429ee38408b7c1b9cde76bc19117b0/thoughts/design/alignment-improvement-astra-6.3.html)).
 
@@ -61,9 +84,8 @@ at 21–60 (few gaps). Step 4's rate is 0.34% at 6–10 and would be 1.51% at 11
 ### What the [judging](https://github.com/daneroo/prosodio/issues/124) found on 2026-12-27
 
 Wrong matches are rare. The intervals can't distinguish 1 in 100 from 1 in
-1,000. Two judges independently read each randomly drawn match. Was the narrator
-reading that ebook word then? Daniel ruled on three doubtful or disputed
-matches. Neither judge listened, so errors that look right go unseen.
+1,000. The question for each match was whether the narrator was reading that
+ebook word then. Neither judge listened, so errors that look right go unseen.
 
 Only 4 of step 3's 200 came from gaps over 20 words. One judge found none wrong
 in 100 more from those gaps. Searching all books found 12 there and 32 in total
@@ -102,8 +124,8 @@ did. Full runs and comparisons flag them and give both totals.
 
 ### How to judge the next step
 
-Wrong matches raise VTT coverage too. Use the same transcripts since
-[a larger Whisper model](../transcribe/word-align.md) also raises it.
+Use the same transcripts: [a larger Whisper model](../transcribe/word-align.md)
+raises VTT coverage too.
 
 ```bash
 cd apps/align

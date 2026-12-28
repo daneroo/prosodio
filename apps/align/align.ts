@@ -78,7 +78,7 @@ async function main(): Promise<void> {
       type: "string",
       nargs: 2,
       describe:
-        'Compare two lists of steps, before and after: phrase lengths with optional gap limits, or "shipped"',
+        'Compare two lists of steps, before and after: phrase lengths with optional gap limits (6,4,3:60), or "shipped" for the steps the player uses',
     })
     .option("chance", {
       type: "string",
