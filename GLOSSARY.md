@@ -49,6 +49,10 @@ words.
 both the VTT and the ebook side. It can be empty on either side.\
 _Avoid_: hole, miss
 
+**Place**: One span or one gap of a book, as the lab lists it: its time, its
+words with some around them, and a link that opens a visit there.\
+_Avoid_: location, spot, occurrence
+
 **VTT coverage**: The share of the VTT's words that fall inside spans. It is
 measured from the transcript side: how much of what is heard is found in the
 ebook.\

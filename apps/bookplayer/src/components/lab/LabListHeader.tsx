@@ -25,6 +25,29 @@ export function LabListHeader({
   );
 }
 
+export function FilterButton({
+  on,
+  onClick,
+  children,
+}: {
+  on: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`rounded border border-border px-2 py-0.5 transition-colors ${
+        on ? "bg-raised text-primary" : "text-quiet hover:text-content"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
 export interface FilterChoice<TValue extends string> {
   value: TValue;
   label: string;
@@ -45,19 +68,13 @@ export function LabFilter<TValue extends string>({
   return (
     <div className="flex gap-1 tabular-nums">
       {choices.map((choice) => (
-        <button
+        <FilterButton
           key={choice.value}
-          type="button"
-          aria-pressed={choice.value === value}
+          on={choice.value === value}
           onClick={() => onChange(choice.value)}
-          className={`rounded border border-border px-2 py-0.5 transition-colors ${
-            choice.value === value
-              ? "bg-raised text-primary"
-              : "text-quiet hover:text-content"
-          }`}
         >
           {choice.label} {choice.count}
-        </button>
+        </FilterButton>
       ))}
     </div>
   );

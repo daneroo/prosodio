@@ -79,6 +79,7 @@ describe("import boundaries", () => {
       CHANCE,
       "packages/align/src/cue-times.ts",
       EVALUATION,
+      "packages/align/src/excerpt.ts",
       "packages/align/src/lis.ts",
       "packages/align/src/match-region.ts",
       "packages/align/src/matcher.ts",

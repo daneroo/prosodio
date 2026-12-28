@@ -13,7 +13,7 @@ import { z } from "zod";
 import type { BookAlignment } from "./align-book.ts";
 import { config } from "./config.ts";
 
-export const ALIGNMENT_ARTIFACT_SCHEMA_VERSION = 4;
+export const ALIGNMENT_ARTIFACT_SCHEMA_VERSION = 5;
 
 export const spanEvidenceSchema = z.strictObject({
   phrases: z.number().int().positive(),
@@ -40,14 +40,6 @@ export const stepRecordSchema = matchingStepSchema.extend({
   vttCoverage: z.number(),
 });
 
-export const distributionSchema = z.strictObject({
-  count: z.number().int().nonnegative(),
-  min: z.number(),
-  max: z.number(),
-  mean: z.number(),
-  median: z.number(),
-});
-
 export const spineStatsSchema = z.strictObject({
   spineIndex: z.number().int().nonnegative(),
   spineHref: z.string(),
@@ -60,19 +52,6 @@ export const spineStatsSchema = z.strictObject({
   lowMatch: z.boolean(),
 });
 
-export const anomalySchema = z.strictObject({
-  gap: gapSchema,
-  seconds: z.number(),
-  impliedWpm: z.number().nullable(),
-  wordRatio: z.number().nullable(),
-  reasons: z.array(z.string()),
-});
-
-export const densityBucketSchema = z.strictObject({
-  startSec: z.number(),
-  anchorSpans: z.number().int().nonnegative(),
-});
-
 export const metricsSchema = z.strictObject({
   vttTokens: z.number().int().nonnegative(),
   epubTokens: z.number().int().nonnegative(),
@@ -82,13 +61,7 @@ export const metricsSchema = z.strictObject({
   epubCoverage: z.number(),
   spanCount: z.number().int().nonnegative(),
   gapCount: z.number().int().nonnegative(),
-  gapVttTokens: distributionSchema,
-  gapEpubTokens: distributionSchema,
-  gapSeconds: distributionSchema,
   spines: z.array(spineStatsSchema),
-  anchorDensity: z.array(densityBucketSchema),
-  anomalies: z.array(anomalySchema),
-  warnings: z.array(z.string()),
 });
 
 const spanSchema = z.strictObject({

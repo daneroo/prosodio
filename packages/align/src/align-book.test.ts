@@ -76,7 +76,6 @@ describe("alignBook on Alice with the shipped steps", async () => {
     expect(m.epubCoverage).toBeLessThanOrEqual(1);
     // Every spine doc is reported, including the one-token image wrappers.
     expect(m.spines.length).toBe(result.epub.spineDocs.length);
-    expect(m.anchorDensity.length).toBeGreaterThan(0);
   });
 
   test("repeated runs are deterministic", async () => {

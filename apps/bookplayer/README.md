@@ -80,6 +80,11 @@ and
   `GET` tells how far it is). It runs in worker processes of the server, so it
   goes on when the page is closed and stops when the server does. Only a run
   that completes replaces the results.
+- Dev-only `/lab/alignment/:bookId` counts one book with the full run's own code
+  (`@prosodio/align/evaluation`), so on the same files and steps its numbers are
+  the book's row on the list. Each place links to a visit at a matched word
+  (`placeVisitTime` in `src/components/lab/places.ts`), because the ebook only
+  moves to one: a gap opens on the last matched word before it.
 - EPUB locate (`EpubReader.tsx`) validates whole-section parity
   (`checkSectionParity`, `@prosodio/align/browser`) once per section href before
   trusting any token locate in it; a parity failure warns once per section (not

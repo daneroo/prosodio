@@ -102,6 +102,59 @@ export function secondsInLongGaps(
   );
 }
 
+/** Which bar of audio this moment belongs to, from 0. */
+export function audioBarAt(timeSec: number, secondsPerBar: number): number {
+  return Math.floor(timeSec / secondsPerBar);
+}
+
+/** The transcript words heard during one stretch of audio. */
+export interface AudioBar {
+  words: number;
+  /** One number per step. */
+  foundByStep: number[];
+  /** Still not matched after the last step. */
+  unmatched: number;
+}
+
+/**
+ * The audio in stretches of equal length, up to the end of the transcript. Each
+ * word counts at its own time, so a span or a gap can be in several.
+ */
+export function wordsOverTime(
+  { vtt, spans, steps }: Pick<EvaluatedAlignment, "vtt" | "spans" | "steps">,
+  secondsPerBar: number,
+): AudioBar[] {
+  // The latest of all, not the last: cues can overlap.
+  let length = 0;
+  for (const { endSec } of vtt.cues) {
+    length = Math.max(length, Math.ceil(endSec / secondsPerBar));
+  }
+  for (const { timeSec } of vtt.words) {
+    length = Math.max(length, audioBarAt(timeSec, secondsPerBar) + 1);
+  }
+  const bars = Array.from({ length }, (): AudioBar => ({
+    words: 0,
+    foundByStep: steps.map(() => 0),
+    unmatched: 0,
+  }));
+  const stepOf = new Array<number>(vtt.words.length).fill(-1);
+  for (const { step, vttStart, vttEnd } of spans) {
+    stepOf.fill(
+      steps.findIndex((record) => record.step === step),
+      vttStart,
+      vttEnd,
+    );
+  }
+  vtt.words.forEach(({ timeSec }, word) => {
+    const bar = bars[audioBarAt(timeSec, secondsPerBar)]!;
+    const step = stepOf[word]!;
+    bar.words += 1;
+    if (step < 0) bar.unmatched += 1;
+    else bar.foundByStep[step]! += 1;
+  });
+  return bars;
+}
+
 // TOTALS
 
 /** The same counts for several books together. */

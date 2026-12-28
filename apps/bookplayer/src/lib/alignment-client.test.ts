@@ -22,7 +22,7 @@ import type { AlignmentArtifact } from "@prosodio/align/browser";
  */
 function syntheticArtifact(): AlignmentArtifact {
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     features: [],
     source: {
       root: "fixtures",
@@ -68,13 +68,7 @@ function syntheticArtifact(): AlignmentArtifact {
         epubCoverage: 4 / 60,
         spanCount: 1,
         gapCount: 2,
-        gapVttTokens: { count: 2, min: 0, max: 0, mean: 0, median: 0 },
-        gapEpubTokens: { count: 2, min: 6, max: 50, mean: 28, median: 28 },
-        gapSeconds: { count: 2, min: 0, max: 0, mean: 0, median: 0 },
         spines: [],
-        anchorDensity: [],
-        anomalies: [],
-        warnings: [],
       },
     },
     vtt: {

@@ -10,7 +10,7 @@ import { normalizeText } from "./normalize.ts";
 
 /**
  * Flatten a parsed VTT into one word sequence for matching. Textual positions
- * decide matches; time is for ordering, navigation, and anomaly metrics only.
+ * decide matches; time is for ordering, navigation, and the evaluation only.
  * Word-level timestamps are not required: with `wordTimestamps: true` the cue
  * timing is used directly, otherwise word starts are interpolated within each
  * cue — preserving the parser-checked non-decreasing cue order, not claiming

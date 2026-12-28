@@ -41,6 +41,12 @@ export interface LabColumn<T> {
   cell: (row: T) => ReactNode;
 }
 
+/** For a column of plain numbers. */
+export const numberColumn = {
+  alignRight: true,
+  className: "tabular-nums text-quiet",
+};
+
 export interface LabTableProps<T> {
   rows: Array<T>;
   /** Shown above the rows, wherever sorting puts those. */

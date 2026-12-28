@@ -25,6 +25,11 @@ export function formatCount(count: number): string {
   return count.toLocaleString("en-US");
 }
 
+/** Whole minutes: 1034 seconds as 17 min. */
+export function formatMinutes(seconds: number): string {
+  return `${formatCount(Math.round(seconds / 60))} min`;
+}
+
 /** Large counts in thousands, for a histogram's bars: 928812 as 929k. Smaller
  * ones in full, so that round numbers on an axis stay exact. */
 export function formatThousands(count: number): string {

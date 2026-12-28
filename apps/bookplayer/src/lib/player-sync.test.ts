@@ -41,7 +41,7 @@ function fixtureArtifact(): AlignmentArtifact {
   const segTextLen = segRanges.map((range) => range.end - range.start);
 
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     features: [],
     source: {
       root: "fixtures",
@@ -87,13 +87,7 @@ function fixtureArtifact(): AlignmentArtifact {
         epubCoverage: 0.5,
         spanCount: 1,
         gapCount: 0,
-        gapVttTokens: { count: 0, min: 0, max: 0, mean: 0, median: 0 },
-        gapEpubTokens: { count: 0, min: 0, max: 0, mean: 0, median: 0 },
-        gapSeconds: { count: 0, min: 0, max: 0, mean: 0, median: 0 },
         spines: [],
-        anchorDensity: [],
-        anomalies: [],
-        warnings: [],
       },
     },
     vtt: {

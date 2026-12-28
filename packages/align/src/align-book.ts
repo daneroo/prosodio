@@ -78,7 +78,6 @@ export function alignTexts(
     ...rejected.map(rejectionWarning),
   ];
   const metrics = computeMetrics(vtt, epub, spans, gaps, config.metrics);
-  metrics.warnings.push(...warnings);
 
   return { vtt, epub, spans, gaps, steps, metrics, warnings };
 }

@@ -11,16 +11,20 @@
  * once the audio is on a matched word.
  */
 
-/** Link or navigate props that open `bookId` at `sec`. A hair into that
- *  moment, in whole hundredths: the audio element can read back a time just
- *  below the one it was given, which would make the word before the active
- *  one. */
+/** Link or navigate props that open `bookId` at `sec`. */
 export function playerVisit(bookId: string, sec: number) {
   return {
     to: "/player/$bookId",
     params: { bookId },
-    search: { at: Math.ceil((sec + 0.01) * 100) / 100 },
+    search: { at: visitTimeFor(sec) },
   } as const;
+}
+
+/** A hair into that moment, in whole hundredths: the audio element can read
+ *  back a time just below the one it was given, which would make the word
+ *  before the active one. */
+export function visitTimeFor(sec: number): number {
+  return Math.ceil((sec + 0.01) * 100) / 100;
 }
 
 /** The address's `at`, which the router has already parsed as JSON; undefined

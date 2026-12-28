@@ -16,6 +16,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import { LabBookHeader } from "#/components/lab/LabBookHeader";
 import { fetchArtifact } from "#/lib/alignment-client";
 import { sweepBook } from "#/lib/locate-sweep";
 import type {
@@ -131,17 +132,7 @@ function LocateSweepPage() {
 
   return (
     <div className="p-4" data-testid="locate-sweep">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h1 className="text-sm font-medium text-quiet">
-          Locate sweep — {bookId}
-        </h1>
-        <a
-          href="/lab/locate"
-          className="text-xs text-quiet underline hover:text-content"
-        >
-          all books
-        </a>
-      </div>
+      <LabBookHeader bookId={bookId} />
 
       <SourceToggle source={source} onSelect={setSource} disabled={running} />
 

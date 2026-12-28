@@ -9,7 +9,6 @@ import { useState } from "react";
 
 import {
   booksByVttCoverage,
-  gapSizes,
   longGapSeconds,
   matchedWords,
   sumBooks,
@@ -17,15 +16,17 @@ import {
   vttCoverageBars,
 } from "@prosodio/align/evaluation";
 import {
-  formatCount,
+  formatMinutes,
   formatPercent,
   formatSteps,
   formatThousands,
   formatTimestamp,
 } from "#/components/lab/format";
+import { GapSizeHistogram } from "#/components/lab/GapSizeHistogram";
 import { Histogram } from "#/components/lab/Histogram";
 import { LabFilter, LabListHeader } from "#/components/lab/LabListHeader";
-import { LabTable } from "#/components/lab/LabTable";
+import { LabTable, numberColumn } from "#/components/lab/LabTable";
+import { momentsToCompare } from "#/components/lab/step-moments";
 import { stepBackground } from "#/lib/step-display";
 import { useAlignmentRun } from "#/lib/alignment-run-client";
 import type { BookCounts, RunResults } from "@prosodio/align/evaluation";
@@ -152,44 +153,23 @@ function RunNotes({ view }: { view: AlignmentRunView }) {
 
 // HISTOGRAMS
 
-/** The matcher ran only these before the later steps were added. */
-const EARLIER_STEPS = 2;
-
 function Histograms({ books }: { books: Array<BookCounts> }) {
-  const { words, steps } = sumBooks(books);
-  const moments = [
-    ...(steps.length > EARLIER_STEPS
-      ? [{ done: EARLIER_STEPS, books: "bg-bar-before", gaps: "bg-bar-before" }]
-      : []),
-    { done: steps.length, books: "bg-bar-books", gaps: "bg-unmatched" },
-  ].map((moment) => ({
-    ...moment,
-    label: `after step ${moment.done}`,
-    counts: { words, steps: steps.slice(0, moment.done) },
-  }));
+  const totals = sumBooks(books);
   return (
     <div className="mb-5 grid grid-cols-1 gap-x-8 gap-y-5 xl:grid-cols-2">
       <Histogram
         title="Number of books at each VTT coverage"
         labels={vttCoverageBars}
-        series={moments.map(({ done, label, counts, books: color }) => ({
-          label,
-          total: formatPercent(vttCoverage(counts), 2),
-          color,
-          values: booksByVttCoverage(books, done),
-        }))}
+        series={momentsToCompare(totals).map(
+          ({ done, last, label, counts }) => ({
+            label,
+            total: formatPercent(vttCoverage(counts), 2),
+            color: last ? "bg-bar-books" : "bg-bar-before",
+            values: booksByVttCoverage(books, done),
+          }),
+        )}
       />
-      <Histogram
-        title="Words not matched, by size of gap in words"
-        labels={gapSizes.map((size) => size.label)}
-        format={formatThousands}
-        series={moments.map(({ label, counts, gaps: color }) => ({
-          label,
-          total: formatCount(words - matchedWords(counts)),
-          color,
-          values: counts.steps.at(-1)?.unmatchedByGapSize ?? [],
-        }))}
-      />
+      <GapSizeHistogram counts={totals} format={formatThousands} />
     </div>
   );
 }
@@ -234,7 +214,6 @@ function BookTable({
 }
 
 function columnsFor(stepCount: number): Array<LabColumn<Row>> {
-  const number = { alignRight: true, className: "tabular-nums text-quiet" };
   return [
     {
       header: "book",
@@ -243,7 +222,7 @@ function columnsFor(stepCount: number): Array<LabColumn<Row>> {
       cell: (row) => <BookName row={row} />,
     },
     ...Array.from({ length: stepCount }, (_, i) => ({
-      ...number,
+      ...numberColumn,
       header: `step ${i + 1}`,
       sortValue: (row: Row) => share(row, row.steps[i]!.wordsGained),
       cell: (row: Row) => {
@@ -266,7 +245,7 @@ function columnsFor(stepCount: number): Array<LabColumn<Row>> {
       cell: (row) => row.words > 0 && <StepsBar row={row} />,
     },
     {
-      ...number,
+      ...numberColumn,
       header: `gaps over ${longGapSeconds} s`,
       sortValue: (row) => (row.words > 0 ? row.secondsInLongGaps : null),
       cell: (row) => (row.words > 0 ? duration(row) : "—"),
@@ -322,5 +301,5 @@ function duration({ id, secondsInLongGaps }: Row): string {
   const hours = secondsInLongGaps / 3600;
   return id === undefined && hours >= 10
     ? `${hours.toFixed(1)} h`
-    : `${formatCount(Math.round(hours * 60))} min`;
+    : formatMinutes(secondsInLongGaps);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { MatchedSpan } from "./contracts.ts";
 import {
+  audioBarAt,
   booksByVttCoverage,
   compareAlignments,
   countBook,
@@ -13,6 +14,7 @@ import {
   sumChanges,
   vttCoverage,
   vttCoverageBars,
+  wordsOverTime,
   type BookChange,
   type BookCounts,
   type EvaluatedAlignment,
@@ -170,6 +172,80 @@ describe("secondsInLongGaps", () => {
   test("only ebook words left at the end take no time", () => {
     const atEnd = alignment({ vtt: 10, epub: 90, tail: 28 }, [[1, 0, 0, 10]]);
     expect(seconds(atEnd)).toBe(0);
+  });
+});
+
+describe("words over time", () => {
+  // One word per second, bars of 10 seconds.
+  const bars = (a: EvaluatedAlignment) =>
+    wordsOverTime(a, 10).map(({ words, foundByStep, unmatched }) => [
+      words,
+      ...foundByStep,
+      unmatched,
+    ]);
+
+  test("a gap across two bars counts in both, each word at its own time", () => {
+    const across = alignment({ vtt: 30, epub: 30 }, [
+      [1, 0, 0, 7],
+      [2, 14, 14, 6],
+      [1, 20, 20, 10],
+    ]);
+    // Words 7 to 13 aren't matched: three before 0:10, four after.
+    expect(bars(across)).toEqual([
+      [10, 7, 0, 3],
+      [10, 0, 6, 4],
+      [10, 10, 0, 0],
+    ]);
+  });
+
+  test("a gap at the end of the book is in the last bars", () => {
+    // 25 words; the last cue goes on until 0:58.
+    const atEnd = alignment({ vtt: 25, epub: 25, tail: 34 }, [[1, 0, 0, 18]]);
+    expect(bars(atEnd)).toEqual([
+      [10, 10, 0],
+      [10, 8, 2],
+      [5, 0, 5],
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0],
+    ]);
+  });
+
+  test("adds up to the counts of the book, whatever the bars' length", () => {
+    const book = alignment({ vtt: 97, epub: 120, tail: 3 }, [
+      [1, 4, 6, 20],
+      [2, 27, 30, 5],
+      [1, 40, 60, 31],
+    ]);
+    const counts = countBook(book);
+    for (const secondsPerBar of [1, 7, 10, 60, 1000]) {
+      const over = wordsOverTime(book, secondsPerBar);
+      expect(sum(over.map((bar) => bar.words))).toBe(counts.words);
+      expect(
+        counts.steps.map((_, i) => sum(over.map((bar) => bar.foundByStep[i]!))),
+      ).toEqual(counts.steps.map((step) => step.wordsGained));
+      expect(sum(over.map((bar) => bar.unmatched))).toBe(
+        sum(counts.steps.at(-1)!.unmatchedByGapSize),
+      );
+    }
+  });
+
+  test("a cue can go on past the start and the end of the last one", () => {
+    const overlapping = {
+      ...alignment({ vtt: 3, epub: 3 }, [[1, 0, 0, 1]]),
+      vtt: {
+        words: [{ timeSec: 8 }, { timeSec: 14 }, { timeSec: 9 }],
+        cues: [{ endSec: 20 }, { endSec: 9.5 }],
+      },
+    };
+    expect(bars(overlapping)).toEqual([
+      [2, 1, 1],
+      [1, 0, 1],
+    ]);
+  });
+
+  test("a moment on the line belongs to the bar it starts", () => {
+    expect([0, 9.99, 10].map((sec) => audioBarAt(sec, 10))).toEqual([0, 0, 1]);
   });
 });
 

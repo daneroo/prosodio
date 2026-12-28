@@ -13,6 +13,7 @@
     "./draw": "./src/draw.ts",
     "./draw-files": "./src/draw-files.ts",
     "./evaluation": "./src/evaluation.ts",
+    "./excerpt": "./src/excerpt.ts",
     "./runner": "./src/runner.ts"
   },
   "dependencies": {

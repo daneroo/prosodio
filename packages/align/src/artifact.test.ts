@@ -213,13 +213,7 @@ describe("alignmentArtifactSchema invariant violations", () => {
         epubCoverage: 1,
         spanCount: 2,
         gapCount: 1,
-        gapVttTokens: { count: 1, min: 1, max: 1, mean: 1, median: 1 },
-        gapEpubTokens: { count: 1, min: 0, max: 0, mean: 0, median: 0 },
-        gapSeconds: { count: 1, min: 0, max: 0, mean: 0, median: 0 },
         spines: [],
-        anchorDensity: [],
-        anomalies: [],
-        warnings: [],
       },
     },
   };
@@ -227,7 +221,7 @@ describe("alignmentArtifactSchema invariant violations", () => {
   function validArtifact(): AlignmentArtifact {
     return {
       ...baseSource,
-      schemaVersion: ALIGNMENT_ARTIFACT_SCHEMA_VERSION as 4,
+      schemaVersion: ALIGNMENT_ARTIFACT_SCHEMA_VERSION as 5,
       vtt: {
         cues: { startSec: [0, 1], endSec: [1, 2], text: ["one two", "three"] },
         tokens: {
@@ -260,9 +254,9 @@ describe("alignmentArtifactSchema invariant violations", () => {
     expect(() => alignmentArtifactSchema.parse(validArtifact())).not.toThrow();
   });
 
-  test("schemaVersion 4 round-trips through JSON", () => {
+  test("schemaVersion 5 round-trips through JSON", () => {
     const artifact = validArtifact();
-    expect(artifact.schemaVersion).toBe(4);
+    expect(artifact.schemaVersion).toBe(5);
     const reparsed = alignmentArtifactSchema.parse(
       JSON.parse(JSON.stringify(artifact)),
     );

@@ -7,11 +7,11 @@
  *
  * Dev-gated like the other lab pages.
  */
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { candidateHolds } from "#/lib/ebook-chapters";
-import { fetchBook } from "#/server/library";
+import { LabBookHeader } from "#/components/lab/LabBookHeader";
 import { LabTable } from "#/components/lab/LabTable";
 import { analyseBook, outcomes, summarise } from "#/components/lab/epubtoc";
 import type {
@@ -49,7 +49,6 @@ type PageState =
 
 function EpubTocBookPage() {
   const { bookId } = Route.useParams();
-  const [title, setTitle] = useState<string | null>(null);
   const [state, setState] = useState<PageState>({ status: "loading" });
   const [source, setSource] = useState<TocSource | null>(null);
 
@@ -58,13 +57,6 @@ function EpubTocBookPage() {
     const isCancelled = () => cancelled;
     setState({ status: "loading" });
     setSource(null);
-    fetchBook({ data: bookId })
-      .then((book) => {
-        if (!isCancelled()) setTitle(book.title);
-      })
-      .catch(() => {
-        /* the title is a nicety */
-      });
     analyseBook(bookId)
       .then((analysis) => {
         if (isCancelled()) return;
@@ -86,17 +78,7 @@ function EpubTocBookPage() {
 
   return (
     <div className="p-4" data-testid="epubtoc-book">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-sm font-medium text-quiet">
-          EPUB TOC — {title ?? bookId}
-        </h2>
-        <Link
-          to="/lab/epubtoc"
-          className="text-xs text-quiet underline hover:text-content"
-        >
-          all books
-        </Link>
-      </div>
+      <LabBookHeader bookId={bookId} />
       {state.status === "loading" && (
         <p className="text-xs text-faint">Checking ebook chapters…</p>
       )}

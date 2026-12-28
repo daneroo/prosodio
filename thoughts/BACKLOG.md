@@ -47,7 +47,7 @@ into a spec. Once its spec is published, delete the line. Rules:
 - [ ] lab-by-book — reorganize the lab into one list of books and one page per
       book, instead of one list per kind of file. Pattern: the alignment pages
       (`/lab/alignment` and its book page), built from shared pieces: list
-      header, histogram, sortable table.
+      header, book header, histogram, sortable table, list of places.
 
 ## corpus validation
 
