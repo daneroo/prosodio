@@ -6,7 +6,7 @@
 import { listDraws, readDraw } from "@prosodio/align/draw-files";
 import type { JudgedDraw } from "@prosodio/align/draw";
 
-import { withoutFolders } from "./alignment-run.ts";
+import { withoutFolders } from "./without-folders.ts";
 
 export interface DrawSummary extends Pick<JudgedDraw, "step" | "seed"> {
   name: string;
@@ -14,12 +14,15 @@ export interface DrawSummary extends Pick<JudgedDraw, "step" | "seed"> {
   count: number;
 }
 
+/** Its invalid files are among the `problems`, without their folders. */
+type ShownDraw = Omit<JudgedDraw, "invalid"> & { name: string };
+
 export interface JudgedSample {
   root: string;
   /** This root's draws, by step, then seed. */
   draws: Array<DrawSummary>;
   /** The one asked for; the newest if none was. null if there isn't one. */
-  draw: (JudgedDraw & { name: string }) | null;
+  draw: ShownDraw | null;
   /** By book id, the audio's length; null while the library doesn't know it. A
    * book that isn't in the library is missing. */
   audioSec: Record<string, number | null>;
@@ -47,14 +50,19 @@ export function readJudgedSample(
     })
     .sort((a, b) => a.step - b.step || a.seed - b.seed);
   const newest = [...draws].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
-  const draw =
+  const found =
     (wanted === undefined
       ? newest
       : draws.find(({ name }) => name === wanted)) ?? null;
-  if (wanted !== undefined && !draw) {
+  if (wanted !== undefined && !found) {
     problems.push(`There is no draw ${wanted} to show.`);
   }
-  problems.push(...(draw?.invalid ?? []).map(({ problem }) => problem));
+  let draw: ShownDraw | null = null;
+  if (found) {
+    const { invalid, ...shown } = found;
+    draw = shown;
+    problems.push(...invalid.map(({ problem }) => problem));
+  }
 
   const audioSec: JudgedSample["audioSec"] = {};
   for (const { bookId } of draw?.matches ?? []) {

@@ -22,14 +22,6 @@ export interface AlignmentRunStatus {
   run: AlignmentRun | null;
 }
 
-/** An error's text without these folders: no path leaves the server. */
-export function withoutFolders(
-  text: string,
-  folders: ReadonlyArray<string>,
-): string {
-  return folders.reduce((rest, dir) => rest.replaceAll(`${dir}/`, ""), text);
-}
-
 export interface AlignmentRuns {
   latest: () => AlignmentRun | null;
   /** Starts `work` unless a run is under way; false when one is. */

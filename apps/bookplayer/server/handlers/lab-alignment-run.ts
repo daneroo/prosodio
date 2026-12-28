@@ -10,10 +10,11 @@ import { resultsPath, runAllBooks, workerFile } from "@prosodio/align/runner";
 import { alignableBooks } from "@prosodio/corpus";
 import type { AlignableBooks } from "@prosodio/corpus";
 
-import { getAlignmentRuns, withoutFolders } from "#/lib/alignment-run";
+import { getAlignmentRuns } from "#/lib/alignment-run";
 import { getConfig } from "#/lib/config";
 import { getLibrary } from "#/lib/library";
 import { jsonError } from "#/lib/media";
+import { withoutFolders } from "#/lib/without-folders";
 import type { AlignmentRunStatus } from "#/lib/alignment-run";
 import type { BookplayerConfig } from "#/lib/config";
 

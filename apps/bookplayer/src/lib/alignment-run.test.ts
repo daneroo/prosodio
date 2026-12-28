@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { wasInterrupted } from "./alignment-run-client.ts";
-import { createAlignmentRuns, withoutFolders } from "./alignment-run.ts";
+import { createAlignmentRuns } from "./alignment-run.ts";
 
 const noon = "2026-12-27T12:00:00.000Z";
 const runsAtNoon = () => createAlignmentRuns(() => new Date(noon));
@@ -78,11 +78,4 @@ describe("a run seen under way, once it isn't any more", () => {
   test("no longer matters once there are later results", () => {
     expect(wasInterrupted(noon, null, after)).toBe(false);
   });
-});
-
-test("an error for the page names the file, not its folder", () => {
-  const error = "A: no such file, open '/vol/vtt/A.vtt'";
-  expect(withoutFolders(error, ["/books", "/vol/vtt"])).toBe(
-    "A: no such file, open 'A.vtt'",
-  );
 });

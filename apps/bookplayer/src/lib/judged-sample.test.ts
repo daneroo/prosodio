@@ -140,6 +140,11 @@ describe("verdict files", () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toStartWith("private-step-3-seed-1/opus.json: ");
   });
+
+  test("a problem doesn't tell the browser where the draws are", () => {
+    handIn("opus.json", "{");
+    expect(JSON.stringify(read())).not.toContain(folder);
+  });
 });
 
 test("tells a book with an unknown length from one that is gone", () => {
