@@ -15,6 +15,7 @@ import {
   LabListHeader,
 } from "#/components/lab/LabListHeader";
 import { LabTable, numberColumn } from "#/components/lab/LabTable";
+import { OpenInPlayer } from "#/components/lab/OpenInPlayer";
 import {
   causesIn,
   causesOf,
@@ -27,7 +28,6 @@ import {
 } from "#/components/lab/sample-filter";
 import { formatDuration } from "#/lib/browse";
 import { useJudgedSample } from "#/lib/judged-sample-client";
-import { playerVisit, visitTimeFor, visitTimeWithin } from "#/lib/player-visit";
 import { stepBackground, stepUnderline } from "#/lib/step-display";
 import type { ReactNode } from "react";
 import type { Excerpt, Verdict } from "@prosodio/align/draw";
@@ -355,7 +355,15 @@ function CurrentMatch({
             ? "not in this filter"
             : `${position} of ${filtered.length}`}
         </span>
-        <OpenInPlayer match={match} audioSec={audioSec} />
+        {audioSec === undefined ? (
+          <span className="text-warning">not in the library any more</span>
+        ) : (
+          <OpenInPlayer
+            bookId={bookId}
+            sec={match.timeSec}
+            audioSec={audioSec}
+          />
+        )}
         <span className="ml-auto select-all font-mono">{match.id}</span>
       </div>
       <Texts match={match} step={draw.step} />
@@ -421,28 +429,6 @@ function useArrowKeys(onLeft: () => void, onRight: () => void) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
-}
-
-/** At the first matched word. The player would open a time past the end of the
- * audio at the saved audio position instead, so there is no link to one. */
-function OpenInPlayer({
-  match: { bookId, timeSec },
-  audioSec,
-}: {
-  match: NumberedMatch;
-  audioSec: number | null | undefined;
-}) {
-  if (audioSec === undefined) {
-    return <span className="text-warning">not in the library any more</span>;
-  }
-  if (visitTimeWithin(visitTimeFor(timeSec), audioSec) === undefined) {
-    return <span className="text-warning">after the end of the audio</span>;
-  }
-  return (
-    <Link {...playerVisit(bookId, timeSec)} className="text-content underline">
-      open in player →
-    </Link>
-  );
 }
 
 /** Side by side, with the matched words on one line and the words around them

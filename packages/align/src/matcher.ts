@@ -44,13 +44,7 @@ export function matchWords(
       .flatMap((gap) =>
         matchRegion(vttNorms, epubNorms, settings.phraseLength, gap),
       )
-      .map(
-        ({ phrases, extendedLeft, extendedRight, ...range }): MatchedSpan => ({
-          step,
-          ...range,
-          evidence: { phrases, extendedLeft, extendedRight },
-        }),
-      );
+      .map((range): MatchedSpan => ({ step, ...range }));
     const result = reconcile(spans, found, bounds);
     const matchedNow = countVttWords(result.accepted);
     records.push({

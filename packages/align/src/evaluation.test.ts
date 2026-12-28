@@ -42,7 +42,6 @@ function alignment(
       vttEnd: vttStart + width,
       epubStart,
       epubEnd: epubStart + width,
-      evidence: { phrases: 1, extendedLeft: 0, extendedRight: 0 },
     }),
   );
   const steps = [...new Set([1, ...spans.map((s) => s.step)])].sort();

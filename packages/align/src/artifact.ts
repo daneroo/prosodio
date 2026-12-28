@@ -13,13 +13,7 @@ import { z } from "zod";
 import type { BookAlignment } from "./align-book.ts";
 import { config } from "./config.ts";
 
-export const ALIGNMENT_ARTIFACT_SCHEMA_VERSION = 5;
-
-export const spanEvidenceSchema = z.strictObject({
-  phrases: z.number().int().positive(),
-  extendedLeft: z.number().int().nonnegative(),
-  extendedRight: z.number().int().nonnegative(),
-});
+export const ALIGNMENT_ARTIFACT_SCHEMA_VERSION = 6;
 
 export const gapSchema = z.strictObject({
   vttStart: z.number().int().nonnegative(),
@@ -53,10 +47,7 @@ export const spineStatsSchema = z.strictObject({
 });
 
 export const metricsSchema = z.strictObject({
-  vttTokens: z.number().int().nonnegative(),
   epubTokens: z.number().int().nonnegative(),
-  vttMatchedTokens: z.number().int().nonnegative(),
-  epubMatchedTokens: z.number().int().nonnegative(),
   vttCoverage: z.number(),
   epubCoverage: z.number(),
   spanCount: z.number().int().nonnegative(),
@@ -71,7 +62,6 @@ const spanSchema = z.strictObject({
   vttEnd: z.number().int().nonnegative(),
   epubStart: z.number().int().nonnegative(),
   epubEnd: z.number().int().nonnegative(),
-  evidence: spanEvidenceSchema,
 });
 
 const spineSchema = z.strictObject({
@@ -394,7 +384,6 @@ export function buildAlignmentArtifact(
         vttEnd: span.vttEnd,
         epubStart: span.epubStart,
         epubEnd: span.epubEnd,
-        evidence: span.evidence,
       })),
       gaps: alignment.gaps.map((gap) => ({ ...gap })),
       steps: alignment.steps.map((record) => ({ ...record })),

@@ -1,17 +1,16 @@
 /**
- * Places in books, each with its words and a link into the player at that
- * moment. A book can have tens of thousands, so only the rows on screen exist,
- * and a row's content is asked for when it shows.
+ * Places in books, each with its words and, where the audio has that moment, a
+ * link into the player. A book can have tens of thousands, so only the rows on
+ * screen exist, and a row's content is asked for when it shows.
  */
 import type { Excerpt } from "@prosodio/align/draw";
-import { Link } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
 
 import { formatDuration } from "#/lib/browse";
-import { playerVisit } from "#/lib/player-visit";
 import { stepBackground } from "#/lib/step-display";
 import { formatCount } from "./format.ts";
+import { OpenInPlayer } from "./OpenInPlayer.tsx";
 
 export interface PlaceRow {
   bookId: string;
@@ -35,9 +34,12 @@ const COLUMNS =
  * again. */
 export function PlaceList({
   count,
+  audioSec,
   rowAt,
 }: {
   count: number;
+  /** The audio's length; null while the library doesn't know it. */
+  audioSec: number | null;
   rowAt: (index: number) => PlaceRow;
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -67,7 +69,7 @@ export function PlaceList({
               className="absolute inset-x-0 top-0"
               style={{ transform: `translateY(${start}px)` }}
             >
-              <Row place={rowAt(index)} />
+              <Row place={rowAt(index)} audioSec={audioSec} />
             </div>
           ))}
         </div>
@@ -76,7 +78,13 @@ export function PlaceList({
   );
 }
 
-function Row({ place }: { place: PlaceRow }) {
+function Row({
+  place,
+  audioSec,
+}: {
+  place: PlaceRow;
+  audioSec: number | null;
+}) {
   const { step, ebookWords, text } = place;
   return (
     <div className={`${COLUMNS} border-b border-border py-1`}>
@@ -105,13 +113,14 @@ function Row({ place }: { place: PlaceRow }) {
       </span>
       {/* In a tab of its own: coming back would compute the book again and
           lose the place in the list. */}
-      <Link
-        {...playerVisit(place.bookId, place.visitSec)}
-        target="_blank"
-        className="pr-2 text-content underline max-sm:col-start-5"
-      >
-        open in player →
-      </Link>
+      <span className="pr-2 max-sm:col-start-5">
+        <OpenInPlayer
+          bookId={place.bookId}
+          sec={place.visitSec}
+          audioSec={audioSec}
+          newTab
+        />
+      </span>
     </div>
   );
 }

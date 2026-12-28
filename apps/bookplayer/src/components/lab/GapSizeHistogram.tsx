@@ -3,11 +3,11 @@
  * together, after the matcher's first steps and after its last.
  */
 import { gapSizes, matchedWords } from "@prosodio/align/evaluation";
+import type { Counts } from "@prosodio/align/evaluation";
 
 import { formatCount } from "./format.ts";
 import { Histogram } from "./Histogram.tsx";
 import { momentsToCompare } from "./step-moments.ts";
-import type { Counts } from "./step-moments.ts";
 
 export function GapSizeHistogram({
   counts,

@@ -20,7 +20,6 @@ describe("one step", () => {
     const { spans, gaps } = matchWords(text, [...text], [SIX]);
     expect(ranges(spans)).toEqual([[0, 10, 0, 10]]);
     expect(spans[0]!.step).toBe(1);
-    expect(spans[0]!.evidence.phrases).toBe(5);
     expect(gaps).toEqual([]);
   });
 
@@ -55,11 +54,6 @@ describe("one step", () => {
       [0, 8, 0, 8],
       [9, 12, 9, 12],
     ]);
-    expect(spans[0]!.evidence).toEqual({
-      phrases: 4,
-      extendedLeft: 1,
-      extendedRight: 1,
-    });
   });
 
   test("matches keep the order of both texts when a block moved", () => {

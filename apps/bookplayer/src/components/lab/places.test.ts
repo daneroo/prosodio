@@ -13,6 +13,7 @@ import {
 } from "./places.ts";
 import { evaluatedArtifact } from "./evaluated-artifact.ts";
 import { prepareAlignment } from "#/lib/alignment-client";
+import { playerVisit } from "#/lib/player-visit";
 import type { PreparedAlignment } from "#/lib/alignment-client";
 
 /** `[step, vttStart, epubStart, width]` */
@@ -34,7 +35,6 @@ function book(
     vttEnd: vttStart + width,
     epubStart,
     epubEnd: epubStart + width,
-    evidence: { phrases: 1, extendedLeft: 0, extendedRight: 0 },
   }));
   const gaps: AlignmentArtifact["match"]["gaps"] = [];
   let at = { vttEnd: 0, epubEnd: 0 };
@@ -184,6 +184,20 @@ describe("the player opens a place on a matched word", () => {
   test("nothing matched: at the place itself", () => {
     const none = book(10, 10, []);
     expect(placeVisitTime(placesOf(none.artifact.match)[0]!, none, 10)).toBe(0);
+  });
+
+  test("nothing that can be heard: no link", () => {
+    // One cue of ten unmatched words, from 9.995 to the end at 10.
+    const none = book(10, 10, [], 0.005);
+    const last = {
+      ...none,
+      tokenStart: none.tokenStart.map((sec) => 9.995 + sec),
+      tokenEnd: none.tokenEnd.map((sec) => 9.995 + sec),
+    };
+    const place = placesOf(last.artifact.match)[0]!;
+    const sec = placeVisitTime(place, last, 10);
+    expect(sec).toBe(9.995);
+    expect(playerVisit("abc", sec, 10)).toBeNull();
   });
 });
 

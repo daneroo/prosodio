@@ -26,7 +26,9 @@ describe("alignBook on Alice with the shipped steps", async () => {
 
   test("words gained add up; the last step's VTT coverage is the book's", () => {
     const gained = result.steps.reduce((n, r) => n + r.wordsGained, 0);
-    expect(gained).toBe(result.metrics.vttMatchedTokens);
+    expect(gained).toBe(
+      result.spans.reduce((n, s) => n + (s.vttEnd - s.vttStart), 0),
+    );
     expect(result.steps.at(-1)!.vttCoverage).toBe(result.metrics.vttCoverage);
   });
 
@@ -66,7 +68,6 @@ describe("alignBook on Alice with the shipped steps", async () => {
 
   test("metrics report the raw vector without silent exclusions", () => {
     const m = result.metrics;
-    expect(m.vttTokens).toBe(result.vtt.words.length);
     expect(m.epubTokens).toBe(result.epub.tokens.length);
     expect(m.spanCount).toBe(result.spans.length);
     expect(m.vttCoverage).toBeGreaterThan(0);

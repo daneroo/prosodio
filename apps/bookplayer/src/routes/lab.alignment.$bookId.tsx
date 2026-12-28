@@ -1,7 +1,7 @@
 /**
  * /lab/alignment/$bookId — one book's alignment, computed by the server on
  * every visit: where in the audio words aren't matched, how big the gaps are,
- * what each step added, and the places themselves, each a link into the player.
+ * what each step added, and the places themselves, with links into the player.
  * Clicking a bar of what is still not matched lists its gaps. Its counts are
  * the evaluation's, as in a full run, so on the same files and steps they equal
  * the book's row on the list page.
@@ -46,6 +46,7 @@ import {
 } from "#/lib/alignment-client";
 import { formatDuration } from "#/lib/browse";
 import { stepBackground, stepRunsIn } from "#/lib/step-display";
+import { useAsked } from "#/lib/use-asked";
 import { fetchBook } from "#/server/library";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
 import type { AudioBar, BookCounts } from "@prosodio/align/evaluation";
@@ -74,6 +75,7 @@ function AlignmentBookRoute() {
 
 function AlignmentBook({ bookId }: { bookId: string }) {
   const state = useComputedAlignment(bookId);
+  const audioSec = useAudioSec(bookId);
   switch (state.status) {
     case "loading":
       return <p className="text-xs text-faint">Computing alignment…</p>;
@@ -90,7 +92,7 @@ function AlignmentBook({ bookId }: { bookId: string }) {
         <BookReport
           bookId={bookId}
           prepared={state.prepared}
-          audioSec={state.audioSec}
+          audioSec={audioSec}
         />
       );
   }
@@ -100,12 +102,7 @@ type AlignmentState =
   | { status: "loading" }
   | { status: "unavailable" }
   | { status: "error"; message: string }
-  | {
-      status: "ready";
-      prepared: PreparedAlignment;
-      /** The audio's length; Infinity while the library doesn't know it. */
-      audioSec: number;
-    };
+  | { status: "ready"; prepared: PreparedAlignment };
 
 function useComputedAlignment(bookId: string): AlignmentState {
   const [state, setState] = useState<AlignmentState>({ status: "loading" });
@@ -113,19 +110,12 @@ function useComputedAlignment(bookId: string): AlignmentState {
     const controller = new AbortController();
     const { signal } = controller;
     setState({ status: "loading" });
-    Promise.all([
-      fetchComputedArtifact(bookId, signal),
-      fetchBook({ data: bookId }),
-    ])
-      .then(([result, book]) => {
+    fetchComputedArtifact(bookId, signal)
+      .then((result) => {
         if (signal.aborted) return;
         setState(
           result.status === "ready"
-            ? {
-                status: "ready",
-                prepared: prepareAlignment(result.artifact),
-                audioSec: book.durationSec ?? Infinity,
-              }
+            ? { status: "ready", prepared: prepareAlignment(result.artifact) }
             : result,
         );
       })
@@ -139,6 +129,33 @@ function useComputedAlignment(bookId: string): AlignmentState {
     return () => controller.abort();
   }, [bookId]);
   return state;
+}
+
+const ASK_AGAIN_MS = 5000;
+
+/** The audio's length, asked for until the library has read it; null until
+ * then. Only while the page is looked at: some audio can't be read. */
+function useAudioSec(bookId: string): number | null {
+  const [audioSec, setAudioSec] = useState<number | null>(null);
+  const [asked] = useAsked();
+  useEffect(() => {
+    let ended = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = async () => {
+      if (document.hidden) return;
+      const book = await fetchBook({ data: bookId }).catch(() => null);
+      if (ended) return;
+      const length = book?.durationSec ?? null;
+      setAudioSec(length);
+      if (length === null) timer = setTimeout(() => void ask(), ASK_AGAIN_MS);
+    };
+    void ask();
+    return () => {
+      ended = true;
+      clearTimeout(timer);
+    };
+  }, [bookId, asked]);
+  return audioSec;
 }
 
 // THE REPORT
@@ -161,7 +178,7 @@ function BookReport({
 }: {
   bookId: string;
   prepared: PreparedAlignment;
-  audioSec: number;
+  audioSec: number | null;
 }) {
   const { metrics, steps } = prepared.artifact.match;
   const book = useMemo(() => measure(prepared), [prepared]);
@@ -361,7 +378,7 @@ function Places({
 }: {
   bookId: string;
   prepared: PreparedAlignment;
-  audioSec: number;
+  audioSec: number | null;
   book: MeasuredBook;
   filter: PlaceFilter;
   onFilter: (filter: PlaceFilter) => void;
@@ -433,7 +450,12 @@ function Places({
           </FilterButton>
         )}
       </div>
-      <PlaceList key={shown} count={listed.length} rowAt={rowAt} />
+      <PlaceList
+        key={shown}
+        count={listed.length}
+        audioSec={audioSec}
+        rowAt={rowAt}
+      />
     </>
   );
 }

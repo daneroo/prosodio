@@ -38,15 +38,29 @@ describe("the address's time", () => {
 });
 
 test("the link opens the book a hair into the moment", () => {
-  expect(playerVisit("abc", 0)).toEqual({
+  expect(playerVisit("abc", 0, 10)).toEqual({
     to: "/player/$bookId",
     params: { bookId: "abc" },
     search: { at: 0.01 },
   });
   for (const sec of [1 / 3, 68.4, 1234.5678, 98765.4321]) {
-    const { at } = playerVisit("abc", sec).search;
+    const { at } = playerVisit("abc", sec, 100_000)!.search;
     expect(at - sec).toBeGreaterThan(0.009);
     expect(at - sec).toBeLessThan(0.021);
     expect(String(at)).toMatch(/^\d+(\.\d\d?)?$/);
   }
+});
+
+describe("no link where the player would open at the saved audio position", () => {
+  test("the end counts for the time in the address, not for the word's", () => {
+    expect(playerVisit("abc", 9.98, 10)?.search.at).toBe(9.99);
+    // 9.985 is before the end, and its address would say 10.
+    expect(playerVisit("abc", 9.985, 10)).toBeNull();
+    expect(playerVisit("abc", 9.995, 10)).toBeNull();
+    expect(playerVisit("abc", 12, 10)).toBeNull();
+  });
+
+  test("nor while the length isn't known: any time could be past the end", () => {
+    expect(playerVisit("abc", 0, null)).toBeNull();
+  });
 });

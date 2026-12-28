@@ -44,11 +44,6 @@ function span(overrides: Partial<Span>): Span {
     vttEnd: 1,
     epubStart: 0,
     epubEnd: 1,
-    evidence: {
-      phrases: 1,
-      extendedLeft: 0,
-      extendedRight: 0,
-    },
     ...overrides,
   };
 }
@@ -129,46 +124,22 @@ describe("deriveEpubSeq", () => {
 });
 
 describe("deriveCueAggregates", () => {
-  test("every token matched: ratio 1 per cue, no gap tokens", () => {
-    const vtt = vttFixture();
-    const spans: Span[] = [
-      span({ vttStart: 0, vttEnd: 6, epubStart: 100, epubEnd: 106 }),
-    ];
-    const epubSeq = deriveEpubSeq(spans, 6);
-    const { matchedRatio, gapEpubTokens, leadingGapEpubTokens } =
-      deriveCueAggregates(vtt, epubSeq, []);
-    expect(matchedRatio).toEqual([1, 1]);
-    expect(gapEpubTokens).toEqual([0, 0]);
-    expect(leadingGapEpubTokens).toBe(0);
-  });
-
-  test("word-level: partial match within a cue gives a fractional ratio", () => {
-    // Matches "down the" (seq 0,1) and "hole" (seq 3) but not "rabbit" (seq 2).
-    const vtt = vttFixture();
-    const spans: Span[] = [
-      span({ vttStart: 0, vttEnd: 2, epubStart: 100, epubEnd: 102 }),
-      span({ vttStart: 3, vttEnd: 4, epubStart: 300, epubEnd: 301 }),
-    ];
-    const epubSeq = deriveEpubSeq(spans, 6);
-    const { matchedRatio } = deriveCueAggregates(vtt, epubSeq, []);
-    expect(matchedRatio[0]).toBe(3 / 4);
-    expect(matchedRatio[1]).toBe(0);
+  test("no gaps: nothing skipped", () => {
+    expect(deriveCueAggregates(vttFixture(), [])).toEqual({
+      gapEpubTokens: [0, 0],
+      leadingGapEpubTokens: 0,
+    });
   });
 
   test("gap epub tokens attach to the cue before the gap", () => {
     // Gap over vtt [4,6) (the whole second cue) skipping 120 epub tokens:
     // attributed to cue 0, which holds word seq 3 (cueIndex[3] === 0).
     const vtt = vttFixture();
-    const spans: Span[] = [
-      span({ vttStart: 0, vttEnd: 4, epubStart: 0, epubEnd: 4 }),
-    ];
-    const epubSeq = deriveEpubSeq(spans, 6);
     const gaps: Gap[] = [
       gap({ vttStart: 4, vttEnd: 6, epubStart: 500, epubEnd: 620 }),
     ];
     const { gapEpubTokens, leadingGapEpubTokens } = deriveCueAggregates(
       vtt,
-      epubSeq,
       gaps,
     );
     expect(gapEpubTokens).toEqual([120, 0]);
@@ -177,53 +148,24 @@ describe("deriveCueAggregates", () => {
 
   test("a gap at the stream start becomes the leading marker", () => {
     const vtt = vttFixture();
-    const spans: Span[] = [
-      span({ vttStart: 0, vttEnd: 6, epubStart: 0, epubEnd: 6 }),
-    ];
-    const epubSeq = deriveEpubSeq(spans, 6);
     const gaps: Gap[] = [
       gap({ vttStart: 0, vttEnd: 0, epubStart: 0, epubEnd: 300 }),
     ];
     const { gapEpubTokens, leadingGapEpubTokens } = deriveCueAggregates(
       vtt,
-      epubSeq,
       gaps,
     );
     expect(leadingGapEpubTokens).toBe(300);
     expect(gapEpubTokens.every((n) => n === 0)).toBe(true);
   });
 
-  test("zero-token cue gets matchedRatio 0, not NaN", () => {
-    const vtt: Vtt = {
-      cues: {
-        startSec: [0, 5, 10],
-        endSec: [5, 10, 12],
-        text: ["one two", "♪ ♪", "three"],
-      },
-      tokens: {
-        // cue 1 ("♪ ♪") contributes no tokens at all.
-        cueIndex: [0, 0, 2],
-        charStart: [0, 4, 0],
-        charEnd: [3, 7, 5],
-      },
-    };
-    const spans: Span[] = [
-      span({ vttStart: 0, vttEnd: 3, epubStart: 0, epubEnd: 3 }),
-    ];
-    const epubSeq = deriveEpubSeq(spans, 3);
-    const { matchedRatio } = deriveCueAggregates(vtt, epubSeq, []);
-    expect(matchedRatio).toEqual([1, 0, 1]);
-  });
-
   test("a skipped (epubTokens <= 0) gap contributes nothing", () => {
     const vtt = vttFixture();
-    const epubSeq = deriveEpubSeq([], 6);
     const gaps: Gap[] = [
       gap({ vttStart: 4, vttEnd: 6, epubStart: 5, epubEnd: 5 }),
     ];
     const { gapEpubTokens, leadingGapEpubTokens } = deriveCueAggregates(
       vtt,
-      epubSeq,
       gaps,
     );
     expect(gapEpubTokens).toEqual([0, 0]);

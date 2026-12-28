@@ -20,8 +20,7 @@ import type { DomTokenLocator } from "./epub-dom-path.ts";
  * Run the callback once per contiguous run of tokens sharing a cue. Relies on
  * the artifact invariant that vtt.tokens.cueIndex is non-decreasing, so each
  * cue's tokens are a single contiguous slice — one linear pass suffices for
- * every per-cue derive below (deriveTokenTimes, deriveTokenEndTimes,
- * deriveCueAggregates).
+ * the per-cue derives below (deriveTokenTimes, deriveTokenEndTimes).
  */
 function forEachCueRun(
   cueIndex: ReadonlyArray<number>,
@@ -121,8 +120,6 @@ export function deriveTokenSteps(
 }
 
 export interface CueAggregates {
-  /** Matched-token fraction per cue; 0 for a cue with zero tokens. */
-  matchedRatio: number[];
   /** EPUB tokens skipped by a gap, attributed to the preceding cue. */
   gapEpubTokens: number[];
   /** Gap EPUB tokens with no preceding word (gap at the stream start). */
@@ -130,33 +127,21 @@ export interface CueAggregates {
 }
 
 /**
- * Per-cue matched ratio and gap-token attribution, ported verbatim from the
- * deleted alignment.ts's joinAlignedCues: each gap's epub token count is
- * charged to the cue holding the last VTT word before the gap
- * (`cueIndex[gap.vttStart - 1]`); a gap at
- * the very start of the stream (vttStart 0, so `vttStart - 1` indexes
- * nothing) has no preceding cue and becomes the leading marker instead.
+ * Per-cue gap-token attribution, ported verbatim from the deleted alignment.ts's
+ * joinAlignedCues: each gap's epub token count is charged to the cue holding the
+ * last VTT word before the gap (`cueIndex[gap.vttStart - 1]`); a gap at the very
+ * start of the stream (vttStart 0, so `vttStart - 1` indexes nothing) has no
+ * preceding cue and becomes the leading marker instead.
  */
 export function deriveCueAggregates(
   vtt: AlignmentArtifact["vtt"],
-  epubSeq: number[],
   gaps: AlignmentArtifact["match"]["gaps"],
 ): CueAggregates {
   const cueCount = vtt.cues.startSec.length;
-  const matchedRatio = new Array<number>(cueCount).fill(0);
   const gapEpubTokens = new Array<number>(cueCount).fill(0);
   let leadingGapEpubTokens = 0;
 
   const { cueIndex } = vtt.tokens;
-  forEachCueRun(cueIndex, (cue, start, end) => {
-    let matched = 0;
-    for (let j = start; j < end; j++) {
-      if (epubSeq[j] !== -1) matched++;
-    }
-    const count = end - start;
-    matchedRatio[cue] = count > 0 ? matched / count : 0;
-  });
-
   for (const gap of gaps) {
     const epubTokens = gap.epubEnd - gap.epubStart;
     if (epubTokens <= 0) continue;
@@ -168,7 +153,7 @@ export function deriveCueAggregates(
     gapEpubTokens[beforeCue] = (gapEpubTokens[beforeCue] ?? 0) + epubTokens;
   }
 
-  return { matchedRatio, gapEpubTokens, leadingGapEpubTokens };
+  return { gapEpubTokens, leadingGapEpubTokens };
 }
 
 /**

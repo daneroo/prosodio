@@ -22,7 +22,7 @@ import type { AlignmentArtifact } from "@prosodio/align/browser";
  */
 function syntheticArtifact(): AlignmentArtifact {
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     features: [],
     source: {
       root: "fixtures",
@@ -47,11 +47,6 @@ function syntheticArtifact(): AlignmentArtifact {
           vttEnd: 4,
           epubStart: 50,
           epubEnd: 54,
-          evidence: {
-            phrases: 1,
-            extendedLeft: 0,
-            extendedRight: 0,
-          },
         },
       ],
       gaps: [
@@ -60,10 +55,7 @@ function syntheticArtifact(): AlignmentArtifact {
       ],
       steps: [],
       metrics: {
-        vttTokens: 6,
         epubTokens: 60,
-        vttMatchedTokens: 4,
-        epubMatchedTokens: 4,
         vttCoverage: 4 / 6,
         epubCoverage: 4 / 60,
         spanCount: 1,
@@ -129,10 +121,6 @@ describe("prepareAlignment", () => {
 
   test("tokenStep: a matched word has its span's step, unmatched is -1", () => {
     expect(prepared.tokenStep).toEqual([3, 3, 3, 3, -1, -1]);
-  });
-
-  test("matchedRatio: cue 0 fully matched, zero-token cue is 0, unmatched cue is 0", () => {
-    expect(prepared.matchedRatio).toEqual([1, 0, 0]);
   });
 
   test("gapEpubTokens: the post-cue-0 gap attaches to cue 0", () => {

@@ -8,7 +8,7 @@ import { activeTokenAt } from "@prosodio/align/browser";
 import type { WordsInText } from "@prosodio/align/excerpt";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
 
-import { visitTimeFor } from "#/lib/player-visit";
+import { visitTimeFor, visitTimeWithin } from "#/lib/player-visit";
 import type { PreparedAlignment } from "#/lib/alignment-client";
 
 type Match = AlignmentArtifact["match"];
@@ -79,17 +79,18 @@ export function placeTime(
  * the time a link opens; then it is the next one that counts.
  *
  * A transcript can run past the end of the audio. The player takes no visit
- * there, so such a place opens on the last matched word that can be heard.
+ * there, so such a place opens on the last matched word that can be heard. With
+ * no such word, the time is the place's own, where a link may not be possible.
  */
 export function placeVisitTime(
   place: Place,
   prepared: PreparedAlignment,
-  audioSec: number,
+  audioSec: number | null,
 ): number {
   const { tokenStart, tokenEnd, epubSeq } = prepared;
   const showsInEbook = (word: number) => {
     const at = visitTimeFor(tokenStart[word]!);
-    if (at >= audioSec) return false;
+    if (visitTimeWithin(at, audioSec) === undefined) return false;
     return (epubSeq[activeTokenAt(tokenStart, tokenEnd, at)] ?? -1) >= 0;
   };
   for (const word of wordsToOpenOn(place, tokenStart.length)) {

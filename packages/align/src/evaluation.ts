@@ -183,14 +183,15 @@ export function sumBooks(books: readonly BookCounts[]): BookTotals {
   };
 }
 
-type Matched = Pick<BookCounts, "words" | "steps">;
+/** What VTT coverage is computed from. */
+export type Counts = Pick<BookCounts, "words" | "steps">;
 
-export function matchedWords({ steps }: Pick<Matched, "steps">): number {
+export function matchedWords({ steps }: Pick<Counts, "steps">): number {
   return sum(steps.map((step) => step.wordsGained));
 }
 
 /** Total matched words over total words. */
-export function vttCoverage(counts: Matched): number {
+export function vttCoverage(counts: Counts): number {
   return counts.words > 0 ? matchedWords(counts) / counts.words : 0;
 }
 
@@ -208,7 +209,7 @@ export const vttCoverageBars: readonly string[] = [
 
 /** Books per entry of `vttCoverageBars`, once this many steps are done. */
 export function booksByVttCoverage(
-  books: readonly Matched[],
+  books: readonly Counts[],
   stepsDone: number,
 ): number[] {
   const bars = vttCoverageBars.map(() => 0);

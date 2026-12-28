@@ -15,7 +15,6 @@ const span = (
   vttEnd,
   epubStart,
   epubEnd,
-  evidence: { phrases: 1, extendedLeft: 0, extendedRight: 0 },
 });
 
 const bounds = { vttLength: 100, epubLength: 100 };

@@ -25,10 +25,7 @@ export interface SpineStats {
 }
 
 export interface AlignmentMetrics {
-  vttTokens: number;
   epubTokens: number;
-  vttMatchedTokens: number;
-  epubMatchedTokens: number;
   /** Gross coverage — every extracted spine document included. */
   vttCoverage: number;
   epubCoverage: number;
@@ -54,10 +51,7 @@ export function computeMetrics(
   );
 
   return {
-    vttTokens: vtt.words.length,
     epubTokens: epub.tokens.length,
-    vttMatchedTokens,
-    epubMatchedTokens,
     vttCoverage: ratio(vttMatchedTokens, vtt.words.length),
     epubCoverage: ratio(epubMatchedTokens, epub.tokens.length),
     spanCount: spans.length,

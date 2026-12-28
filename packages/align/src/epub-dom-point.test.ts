@@ -157,11 +157,6 @@ describe("vttSeqForEpubSeq", () => {
       vttEnd: 1,
       epubStart: 0,
       epubEnd: 1,
-      evidence: {
-        phrases: 1,
-        extendedLeft: 0,
-        extendedRight: 0,
-      },
       ...overrides,
     };
   }

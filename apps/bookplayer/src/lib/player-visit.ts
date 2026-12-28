@@ -11,13 +11,19 @@
  * once the audio is on a matched word.
  */
 
-/** Link or navigate props that open `bookId` at `sec`. */
-export function playerVisit(bookId: string, sec: number) {
-  return {
-    to: "/player/$bookId",
-    params: { bookId },
-    search: { at: visitTimeFor(sec) },
-  } as const;
+/** Link or navigate props that open `bookId` at `sec`. null where the player
+ *  could open normally instead, at the saved audio position: the link's own time
+ *  isn't before the end, or the audio's length isn't known yet. */
+export function playerVisit(
+  bookId: string,
+  sec: number,
+  audioSec: number | null,
+) {
+  const at = visitTimeFor(sec);
+  if (audioSec === null || visitTimeWithin(at, audioSec) === undefined) {
+    return null;
+  }
+  return { to: "/player/$bookId", params: { bookId }, search: { at } } as const;
 }
 
 /** A hair into that moment, in whole hundredths: the audio element can read

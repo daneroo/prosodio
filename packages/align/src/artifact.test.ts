@@ -90,7 +90,6 @@ describe("buildAlignmentArtifact", async () => {
       expect(span.vttEnd).toBe(source.vttEnd);
       expect(span.epubStart).toBe(source.epubStart);
       expect(span.epubEnd).toBe(source.epubEnd);
-      expect(span.evidence).toEqual(source.evidence);
       expect(span).not.toHaveProperty("addresses");
       expect(span).not.toHaveProperty("vttStartSec");
       expect(span).not.toHaveProperty("vttEndSec");
@@ -159,11 +158,6 @@ describe("alignmentArtifactSchema invariant violations", () => {
       vttEnd: 1,
       epubStart: 0,
       epubEnd: 1,
-      evidence: {
-        phrases: 1,
-        extendedLeft: 0,
-        extendedRight: 0,
-      },
       ...overrides,
     };
   }
@@ -205,10 +199,7 @@ describe("alignmentArtifactSchema invariant violations", () => {
         },
       ],
       metrics: {
-        vttTokens: 3,
         epubTokens: 2,
-        vttMatchedTokens: 2,
-        epubMatchedTokens: 2,
         vttCoverage: 0.67,
         epubCoverage: 1,
         spanCount: 2,
@@ -221,7 +212,7 @@ describe("alignmentArtifactSchema invariant violations", () => {
   function validArtifact(): AlignmentArtifact {
     return {
       ...baseSource,
-      schemaVersion: ALIGNMENT_ARTIFACT_SCHEMA_VERSION as 5,
+      schemaVersion: ALIGNMENT_ARTIFACT_SCHEMA_VERSION as 6,
       vtt: {
         cues: { startSec: [0, 1], endSec: [1, 2], text: ["one two", "three"] },
         tokens: {
@@ -254,9 +245,9 @@ describe("alignmentArtifactSchema invariant violations", () => {
     expect(() => alignmentArtifactSchema.parse(validArtifact())).not.toThrow();
   });
 
-  test("schemaVersion 5 round-trips through JSON", () => {
+  test("schemaVersion 6 round-trips through JSON", () => {
     const artifact = validArtifact();
-    expect(artifact.schemaVersion).toBe(5);
+    expect(artifact.schemaVersion).toBe(6);
     const reparsed = alignmentArtifactSchema.parse(
       JSON.parse(JSON.stringify(artifact)),
     );

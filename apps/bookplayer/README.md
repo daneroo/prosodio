@@ -64,8 +64,9 @@ and
   position; `?follow=audiobookshelf` is follow mode; `?at=<seconds>` is a visit
   (what it shows and leaves alone: `src/lib/player-visit.ts`). A missing,
   malformed, negative or too late time opens the book normally, and follow mode
-  ignores it. Link to a visit with `playerVisit(bookId, sec)`, which gives the
-  props of a `Link` or `navigate`.
+  ignores it. Link to a visit with `playerVisit(bookId, sec, audioSec)`, which
+  gives the props of a `Link` or `navigate`, or null where the player would open
+  the book normally instead.
 - `GET /api/alignment/:bookId` (`server/handlers/alignment.ts`) serves the
   versioned `AlignmentArtifact` (`@prosodio/align`) to the player and Locate:
   `If-None-Match` -> 304, gzipped when `Accept-Encoding` allows,
@@ -84,7 +85,9 @@ and
   (`@prosodio/align/evaluation`), so on the same files and steps its numbers are
   the book's row on the list. Each place links to a visit at a matched word
   (`placeVisitTime` in `src/components/lab/places.ts`), because the ebook only
-  moves to one: a gap opens on the last matched word before it.
+  moves to one: a gap opens on the last matched word before it. Without a time
+  before the end of the audio, or while its length isn't known, there is a note
+  instead of the link.
 - Dev-only `/lab/alignment/sample` shows the active root's draws, one match at a
   time, with all verdicts (`src/server/judged-sample.ts`). It only reads the
   draws' files, again every few seconds while it is looked at, so new verdicts

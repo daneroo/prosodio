@@ -85,7 +85,6 @@ function fixture({
     tokenEnd: new Array<number>(tokenCount).fill(0),
     epubSeq,
     tokenStep,
-    matchedRatio: cues.map(() => 0),
     gapEpubTokens,
     leadingGapEpubTokens,
     cueTokenStart,

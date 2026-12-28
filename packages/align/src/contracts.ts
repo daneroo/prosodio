@@ -25,15 +25,6 @@ export interface StepRecord extends MatchingStep {
   vttCoverage: number;
 }
 
-/** Why a span is there; its step says what kind of phrase it started from. */
-export interface SpanEvidence {
-  /** Unique phrases this span joins. */
-  phrases: number;
-  /** Words gained by exact extension beyond those phrases. */
-  extendedLeft: number;
-  extendedRight: number;
-}
-
 /** A half-open range of words in each text. */
 export interface WordRanges {
   vttStart: number;
@@ -46,7 +37,6 @@ export interface WordRanges {
 export interface MatchedSpan extends WordRanges {
   /** The step that found it: `StepRecord.step`. */
   step: number;
-  evidence: SpanEvidence;
 }
 
 /** An unresolved region between neighboring accepted spans (or stream ends). */

@@ -1,4 +1,4 @@
-import type { SpanEvidence, WordRanges } from "./contracts.ts";
+import type { WordRanges } from "./contracts.ts";
 import { longestIncreasingSubsequence } from "./lis.ts";
 
 /**
@@ -7,9 +7,6 @@ import { longestIncreasingSubsequence } from "./lis.ts";
  * both texts, joined where they continue each other, then extended word by
  * word while both sides agree. Only words inside the region are read.
  */
-
-/** A span before the matcher puts its step on it. */
-export type RegionSpan = WordRanges & SpanEvidence;
 
 interface Candidate {
   vttOffset: number;
@@ -21,7 +18,7 @@ export function matchRegion(
   epubNorms: readonly string[],
   phraseLength: number,
   region: WordRanges,
-): RegionSpan[] {
+): WordRanges[] {
   const candidates = sharedUniquePhrases(
     vttNorms,
     epubNorms,
@@ -99,8 +96,8 @@ function selectMonotonic(candidates: Candidate[]): Candidate[] {
 function coalesceDiagonalRuns(
   candidates: Candidate[],
   phraseLength: number,
-): RegionSpan[] {
-  const spans: RegionSpan[] = [];
+): WordRanges[] {
+  const spans: WordRanges[] = [];
   for (const candidate of candidates) {
     const last = spans.at(-1);
     const sameDiagonal =
@@ -113,16 +110,12 @@ function coalesceDiagonalRuns(
         last.epubEnd,
         candidate.epubOffset + phraseLength,
       );
-      last.phrases += 1;
     } else {
       spans.push({
         vttStart: candidate.vttOffset,
         vttEnd: candidate.vttOffset + phraseLength,
         epubStart: candidate.epubOffset,
         epubEnd: candidate.epubOffset + phraseLength,
-        phrases: 1,
-        extendedLeft: 0,
-        extendedRight: 0,
       });
     }
   }
@@ -137,8 +130,8 @@ function coalesceDiagonalRuns(
  * drop spans a trim fully absorbs, so the result is ordered and
  * non-overlapping.
  */
-function trimOverlaps(spans: RegionSpan[]): RegionSpan[] {
-  const result: RegionSpan[] = [];
+function trimOverlaps(spans: WordRanges[]): WordRanges[] {
+  const result: WordRanges[] = [];
   for (const span of spans) {
     const prev = result.at(-1);
     if (prev) {
@@ -166,7 +159,7 @@ function trimOverlaps(spans: RegionSpan[]): RegionSpan[] {
  * extensions meet with no mismatch (same diagonal, touching on both axes).
  */
 function extendSpans(
-  spans: RegionSpan[],
+  spans: WordRanges[],
   vttNorms: readonly string[],
   epubNorms: readonly string[],
   region: WordRanges,
@@ -186,7 +179,6 @@ function extendSpans(
     ) {
       span.vttStart--;
       span.epubStart--;
-      span.extendedLeft++;
     }
     while (
       span.vttEnd < vttHigh &&
@@ -195,7 +187,6 @@ function extendSpans(
     ) {
       span.vttEnd++;
       span.epubEnd++;
-      span.extendedRight++;
     }
     // Merge with the previous span when the gap closed on both axes with no
     // mismatch — only possible on the same diagonal.
@@ -206,8 +197,6 @@ function extendSpans(
     ) {
       prev.vttEnd = span.vttEnd;
       prev.epubEnd = span.epubEnd;
-      prev.phrases += span.phrases;
-      prev.extendedRight += span.extendedLeft + span.extendedRight;
       spans.splice(i, 1);
       i--;
     }
