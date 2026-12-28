@@ -36,9 +36,9 @@ and
 - `bun run build` then `bun run start` — production build + serve
 - `bun run scripts/burn-in --help` — private-corpus browser and RSS probe
 - Quality gates are root-level: `bun run ci` from the repo root
-- Volatile state: `data/bookplayer/{cache,evidence}` (gitignored); `cache/`
-  holds the metadata index (`index.json`) and the locate sweep reports. No
-  alignment is written to disk.
+- `data/bookplayer/cache/` (gitignored, can be deleted any time) holds the
+  metadata index (`index.json`) and the locate sweep reports. No alignment is
+  written to disk.
 
 ## Setup
 
@@ -88,11 +88,6 @@ and
   moves to one: a gap opens on the last matched word before it. Without a time
   before the end of the audio, or while its length isn't known, there is a note
   instead of the link.
-- Dev-only `/lab/alignment/sample` shows the active root's draws, one match at a
-  time, with all verdicts (`src/server/judged-sample.ts`). It only reads the
-  draws' files, again every few seconds while it is looked at, so new verdicts
-  show up by themselves; a file it can't use is named and left out. The draw,
-  the match and the filters are in the address.
 - EPUB locate (`EpubReader.tsx`) validates whole-section parity
   (`checkSectionParity`, `@prosodio/align/browser`) once per section href before
   trusting any token locate in it; a parity failure warns once per section (not

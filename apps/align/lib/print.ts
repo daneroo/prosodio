@@ -7,7 +7,6 @@ import {
   type ChanceTotals,
   type MeasuredWithWrongBook,
 } from "@prosodio/align/chance";
-import type { JudgedDraw } from "@prosodio/align/draw";
 import {
   gapSizes,
   longGapSeconds,
@@ -221,28 +220,6 @@ function allChance({ books, leftOut, steps }: ChanceTotals): string {
 function rateText(counts: ChanceCounts): string {
   const rate = chanceRate(counts);
   return rate === undefined ? "not available" : percent(rate);
-}
-
-// DRAWS
-
-/**
- * How far the judging of a draw is. Never what the verdicts are: a judge may
- * read this before giving its own.
- */
-export function drawLine(name: string, draw: JudgedDraw): string {
-  const judged = draw.judges.map((judge) => {
-    const given = draw.matches.filter((match) => match.verdicts[judge]);
-    return `${judge} judged ${integer(given.length)}`;
-  });
-  const ruled = draw.matches.filter((match) => match.ruling).length;
-  return (
-    `${name}: ${integer(draw.matches.length)} of ${integer(draw.spans)} spans, ` +
-    [
-      ...(judged.length > 0 ? judged : ["not judged"]),
-      `${ruled} ruled`,
-      ...draw.invalid.map(({ file }) => `${file} is invalid`),
-    ].join(", ")
-  );
 }
 
 // NUMBERS

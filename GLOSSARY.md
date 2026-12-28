@@ -72,20 +72,6 @@ matches with deliberately wrong ebook text, per 100 with the right text. It
 shows where a step becomes risky; it is not the share of wrong matches.\
 _Avoid_: error rate, luck
 
-**Judged sample**: Randomly drawn matches of one matching step, each judged on
-whether the narrator was reading that ebook word at that moment. The only
-evidence of how many matches are wrong.\
-_Avoid_: accuracy test
-
-**Draw**: The matches drawn together for judging: one matching step, one seed.
-The same seed, number of matches and books give the same draw. A match's number
-counts from 1 in the draw's order.\
-_Avoid_: batch, sample file
-
-**Verdict**: What one judge says of a drawn match: right, or wrong with its
-cause, and any doubt. Where Daniel decides, that is the **ruling**.\
-_Avoid_: score, label
-
 ## Transcription
 
 Terms of the transcribe app. Inside its TUI they may appear without the

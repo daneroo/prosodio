@@ -1,14 +1,19 @@
-import type { Excerpt } from "./draw.ts";
-
 /**
  * A run of words with some around it, read from the texts they were cut from,
  * so that the punctuation stays.
  */
 
-/** The words of one side, and the texts they were cut from. */
+/** Put together, the parts read on. */
+export interface Excerpt {
+  before: string;
+  matched: string;
+  after: string;
+}
+
+/** The words, and the texts they were cut from. */
 export interface WordsInText {
   length: number;
-  /** Where a word stands: which text (cue or section), and offsets into it. */
+  /** Where a word stands: which text it is in, and offsets into it. */
   at(word: number): {
     source: number;
     text: string;

@@ -15,8 +15,6 @@ import {
   type MeasuredWithWrongBook,
 } from "./chance.ts";
 import { config } from "./config.ts";
-import { alignDataFolder } from "./data-folder.ts";
-import { DRAW_VERSION, type Draw } from "./draw.ts";
 import type { BookChange, BookCounts } from "./evaluation.ts";
 import {
   RUN_RESULTS_VERSION,
@@ -30,17 +28,15 @@ import type {
   WorkerAnswer,
   WorkerRequest,
 } from "./run-worker.ts";
-import { mergeDraws, type BookDraw, type DrawSettings } from "./sample.ts";
 
 /**
  * Works through many books in a few worker processes, so that whoever asks (the
  * CLI, the lab's server) stays free. The numbers come from the pure modules
- * (evaluation.ts, chance.ts, sample.ts); this starts the processes, puts their
+ * (evaluation.ts, chance.ts); this starts the processes, puts their
  * answers together and writes the results file.
  */
 
 export type { CompareOptions } from "./run-worker.ts";
-export type { DrawSettings } from "./sample.ts";
 
 export interface BookFiles {
   /** The library's book id. */
@@ -87,9 +83,12 @@ export function workerFile(repoRoot: string): string {
 
 // FULL RUN
 
-/** Where the last full run of a root is kept; private like the books. */
+/**
+ * Where the last full run of a root is kept: a cache, so it can be deleted any
+ * time. It names the books, so it is private like them.
+ */
 export function resultsPath(repoRoot: string, root: string): string {
-  return join(alignDataFolder(repoRoot), `${root}.results.json`);
+  return join(repoRoot, "data", "align", "cache", `${root}.results.json`);
 }
 
 /** The last full run; undefined before the first. Throws on any other file. */
@@ -186,34 +185,6 @@ export async function measureChance(
     result[i] = { ...result[i]!, wrongBookWords };
   }
   return result;
-}
-
-/** Matches of one shipped step, drawn across the English books. */
-export async function drawMatches(
-  root: string,
-  books: readonly BookFiles[],
-  settings: DrawSettings,
-  options: RunOptions<BookDraw> = {},
-): Promise<Draw> {
-  const { steps } = config;
-  const { step, seed } = settings;
-  if (!steps[step - 1]) {
-    throw new Error(
-      `there is no step ${step}; the steps are 1 to ${steps.length}`,
-    );
-  }
-  const parts = await runOnBooks(books, { kind: "draw", ...settings }, options);
-  return {
-    version: DRAW_VERSION,
-    root,
-    date: new Date().toISOString(),
-    steps: [...steps],
-    step,
-    seed,
-    books: parts.filter((part) => part.english).length,
-    spans: parts.reduce((total, part) => total + part.spans, 0),
-    matches: mergeDraws(parts, settings),
-  };
 }
 
 // WORKER PROCESSES

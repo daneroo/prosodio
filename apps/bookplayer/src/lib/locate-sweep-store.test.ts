@@ -38,7 +38,6 @@ function fakeConfig(): BookplayerConfig {
     },
     dataDir,
     cacheFile: join(dataDir, "cache", "index.json"),
-    evidenceDir: join(dataDir, "evidence"),
     ffprobeConcurrency: 4,
     rememberedAlignments: 0,
     audiobookshelf: null,

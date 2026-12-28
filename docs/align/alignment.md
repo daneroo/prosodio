@@ -52,14 +52,13 @@ it too, so two separate checks go with it:
 | 3    | 292,930     | 92.47%             | 0.05%       | 1 of 200                                                       | 0.01% to 2.8%              |
 | 4    | 203,709     | 92.91%             | 0.24%       | 2 of 200                                                       | 0.1% to 3.6%               |
 
-The commands run in `apps/align`. There are four kinds of run:
+The commands run in `apps/align`. There are three kinds of run:
 
 | Run                        | What it is for                                                                                 | What it writes                                            |
 | -------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | `bun run align -r private` | Full run: align every private book with the shipped steps, for words and VTT coverage per step | The results file, which the lab shows at `/lab/alignment` |
 | `… --compare 6,4 shipped`  | Run two lists of steps on the same books, to see what the second gains or loses                | Nothing                                                   |
 | `… --chance`               | Measure the chance rate per step and gap size, for the shipped steps or a list you give        | Nothing                                                   |
-| `… --sample 3`             | Draw matches of step 3 at random, to judge them                                                | A folder, which then also holds the verdicts              |
 
 A list of steps gives the phrase lengths in order, each with an optional gap
 limit after a colon. So `6,4,3:60,2:10` means 6 words, then 4, then 3 in gaps up
@@ -127,19 +126,20 @@ did. Full runs and comparisons flag them and give both totals.
 Use the same transcripts: [a larger Whisper model](../transcribe/word-align.md)
 raises VTT coverage too.
 
+1. **Gain.** No book may lose VTT coverage or change earlier word pairs.
+2. **Chance rate**, by gap size. It shows where the gap limit should lie.
+3. **Judge** a random sample of its matches. Find each error's cause and search
+   all books for it. There is no tool for this today
+   ([what may come next](#what-may-come-next), 5).
+
 ```bash
 cd apps/align
-# Try step 4 up to 20 words. No book may lose VTT coverage or change earlier pairs.
+# Try step 4 up to 20 words.
 bun run align -r private --compare shipped 6,4,3:60,2:20
-bun run align -r private --chance 6,4,3:60,2:20  # risk by gap size
-# Only now set the limit in config.ts: draws use the shipped steps.
-bun run align -r private --sample 4 --count 200
-bun run align --draws     # judging progress
-bun run align -r private  # refresh totals for the lab and this page
+bun run align -r private --chance 6,4,3:60,2:20
+# After changing config.ts: refresh totals for the lab and this page.
+bun run align -r private
 ```
-
-[Judge as above](../../apps/align/README.md#judging-a-draw). Read and listen at
-`/lab/alignment/sample`. Find each error's cause and search all books for it.
 
 ## What may come next
 
@@ -175,3 +175,6 @@ identical words in each gap after step 2 would reach only 93.29% VTT coverage
      conclusion, not to the same verdict on every match.
    - It could then judge more matches than people can read, and steps 3 and 4
      again.
+   - The first version drew matches at random and had a page to go through them.
+     It was removed after the judging; it can be
+     [found in Git](https://github.com/daneroo/prosodio/blob/d978a15838e6a40b19ffeb4d9a833434adf24c91/packages/align/src/sample.ts).

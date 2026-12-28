@@ -8,26 +8,22 @@ import {
   type BookCounts,
 } from "./evaluation.ts";
 import type { BookFiles } from "./runner.ts";
-import { drawFromBook, type BookDraw, type DrawSettings } from "./sample.ts";
 
 /**
  * One of the runner's worker processes: gets a book and a job, answers with
- * the result, and waits for the next one. Only a draw's few matches bring any
- * of the book's text with them.
+ * the result, and waits for the next one. No text leaves the process.
  */
 
 export type BookJob =
   | ({ kind: "count" } & AlignOptions)
   | ({ kind: "compare" } & CompareOptions)
-  | ({ kind: "chance" } & AlignOptions & Pick<Required<AlignOptions>, "steps">)
-  | ({ kind: "draw" } & DrawSettings);
+  | ({ kind: "chance" } & AlignOptions & Pick<Required<AlignOptions>, "steps">);
 
 /** What each kind of job answers. */
 export interface JobResults {
   count: BookCounts;
   compare: BookChange;
   chance: MeasuredBook;
-  draw: BookDraw;
 }
 
 /** What to compare: two lists of matching steps, run on the same words. */
@@ -71,7 +67,7 @@ async function runJob(
   const texts = await readTexts(
     await Bun.file(book.vttPath).text(),
     await Bun.file(book.epubPath).arrayBuffer(),
-    job.kind === "draw" ? {} : job,
+    job,
   );
   switch (job.kind) {
     case "count":
@@ -92,7 +88,5 @@ async function runJob(
         laterSteps: bookChance(words, alignment.spans, job.steps),
       };
     }
-    case "draw":
-      return drawFromBook(book, alignTexts(texts), job);
   }
 }

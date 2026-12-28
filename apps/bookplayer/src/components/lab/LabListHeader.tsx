@@ -66,7 +66,7 @@ export function LabFilter<TValue extends string>({
   onChange: (value: TValue) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1 tabular-nums">
+    <div className="flex gap-1 tabular-nums">
       {choices.map((choice) => (
         <FilterButton
           key={choice.value}

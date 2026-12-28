@@ -13,17 +13,7 @@ const PLAYER = join(REPO_ROOT, "apps", "bookplayer", "src");
 const EVALUATION = "packages/align/src/evaluation.ts";
 const RUNNER = "packages/align/src/runner.ts";
 const CHANCE = "packages/align/src/chance.ts";
-const SAMPLE = "packages/align/src/sample.ts";
-const DRAW_FILES = "packages/align/src/draw-files.ts";
-const DRAW = "packages/align/src/draw.ts";
-const NOT_FOR_THE_PLAYER = [
-  EVALUATION,
-  RUNNER,
-  CHANCE,
-  SAMPLE,
-  DRAW,
-  DRAW_FILES,
-];
+const NOT_FOR_THE_PLAYER = [EVALUATION, RUNNER, CHANCE];
 
 /** Everything these files load: repo files by path, packages by name. */
 function loadedFrom(entries: string[]): Set<string> {
@@ -73,18 +63,15 @@ describe("import boundaries", () => {
     ]);
   });
 
-  test("so do the chance rate and the drawing of matches", () => {
-    const entries = [CHANCE, SAMPLE].map((file) => join(REPO_ROOT, file));
-    expect([...loadedFrom(entries)].sort()).toEqual([
+  test("so does the chance rate", () => {
+    expect([...loadedFrom([join(REPO_ROOT, CHANCE)])].sort()).toEqual([
       CHANCE,
       "packages/align/src/cue-times.ts",
       EVALUATION,
-      "packages/align/src/excerpt.ts",
       "packages/align/src/lis.ts",
       "packages/align/src/match-region.ts",
       "packages/align/src/matcher.ts",
       "packages/align/src/reconcile.ts",
-      SAMPLE,
     ]);
   });
 
@@ -100,7 +87,7 @@ describe("import boundaries", () => {
     for (const file of NOT_FOR_THE_PLAYER) expect(loaded).not.toContain(file);
   });
 
-  test("the player's pages load none of what measures or draws", async () => {
+  test("the player's pages load none of what measures", async () => {
     const pages = await Array.fromAsync(
       new Glob("routes/player/*.tsx").scan({ cwd: PLAYER, absolute: true }),
     );

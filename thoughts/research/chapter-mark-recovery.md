@@ -90,8 +90,8 @@ beginning, middle, and end.
   positive, contiguous intervals. Compare the remaining metadata fields with the
   source before installing the copy in Audiobookshelf.
 
-Keep book-specific inputs and generated copies in gitignored `data/`. Temporary
-copies can be removed after the installed chapter arrays have been verified.
+Keep book-specific inputs and generated copies in a temporary folder outside the
+repo. They can be removed after the installed chapter arrays have been verified.
 
 ## Consolidation candidate
 

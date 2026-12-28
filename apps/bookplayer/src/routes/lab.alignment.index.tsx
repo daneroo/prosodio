@@ -67,12 +67,6 @@ function AlignmentPage() {
             ]}
           />
         )}
-        <Link
-          to="/lab/alignment/sample"
-          className="underline hover:text-content"
-        >
-          Judged sample
-        </Link>
       </LabListHeader>
       <RunNotes view={view} />
       {results && books.length === 0 && (

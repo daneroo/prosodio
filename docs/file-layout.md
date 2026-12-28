@@ -26,9 +26,26 @@
       `.m4b` (gitignored, refetched)
     - `transcriptions/<Author - Title>.vtt` — committed public VTT fixtures
       paired with books under `audiobooks/`
-  - `data/` — gitignored, volatile. One tree per app: `data/<app>/<category>`
-    (e.g. `data/transcribe/{cache,work,output,models}`), anchored by that app's
-    `lib/config.ts` so the layout cannot drift. Shared by the align CLI and the
-    lab: `data/align/`, anchored by `packages/align`. Its `draws/` holds
-    verdicts on matches: the one thing there that can't be made again
+  - `data/` — gitignored and private; [what is in it](#what-is-in-data)
   - external — private corpora (outside the repo, via config)
+
+## What is in `data/`
+
+One folder per app: `data/<app>/<category>`. It isn't a temp folder: only what
+this table lists belongs in it.
+
+- A new folder there gets a row in this table in the same commit.
+- What can be rebuilt goes in `data/<app>/cache/`, which can be deleted any
+  time.
+- Scratch, probes and debug logs go to a temporary folder outside the repo, and
+  are removed together with the code that wrote them.
+
+| Folder in `data/`   | Holds                                                                                                                                              | Written by                         | Can it be deleted?                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------- |
+| `align/cache`       | Results of the last full run, one file per root                                                                                                    | Align CLI, and the lab's "Run all" | Yes. A full run makes them again                                                   |
+| `bookplayer/cache`  | The library index, and the locate sweep reports                                                                                                    | Bookplayer                         | Yes. The index is rebuilt at the next start, reports when the sweep runs again     |
+| `transcribe/cache`  | Audio converted to WAV, transcribed segments                                                                                                       | Transcribe                         | Yes. A repeated transcription takes longer                                         |
+| `transcribe/work`   | Files and logs of each transcription run                                                                                                           | Transcribe                         | Yes, while nothing is being transcribed                                            |
+| `transcribe/models` | Whisper models                                                                                                                                     | Downloaded by hand                 | Yes, but [download them](transcribe/model-provenance.md) again before transcribing |
+| `transcribe/output` | **The private transcripts** the player, lab and align CLI use. Beside them, `demo/` (made by the demo script) and `benchmarks/` (old measurements) | Transcribe                         | **No.** Every book would have to be transcribed again                              |
+| `validate`          | **Saved "date added" hints**, in a Git repo of its own that is never pushed                                                                        | Validate CLI                       | **No.** Once an audiobook loses its date, only they still have it                  |

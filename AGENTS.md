@@ -28,7 +28,8 @@ implementing a spec or its tickets.
     (plans, designs, research, reviews)
 - Data
   - `fixtures/` — public test data (committed)
-  - `data/` — gitignored, volatile (outputs, scratch)
+  - `data/` — gitignored, private. Not a temp folder: only what
+    [docs/file-layout.md](docs/file-layout.md#what-is-in-data) lists goes in it
   - external — private corpora (outside the repo, via config)
 
 ## Agent skills

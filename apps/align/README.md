@@ -6,12 +6,11 @@ what each matching step is worth, and how to judge another one:
 [`docs/align/alignment.md`](../../docs/align/alignment.md).
 
 This app is the CLI (`@prosodio/align-cli`): listing books, aligning them,
-comparing lists of steps, measuring what a step matches by chance, and drawing
-matches to judge. The engine lives in [`packages/align`](../../packages/align)
-(`@prosodio/align`), shared with `apps/bookplayer` (the app-dir rename is
-deferred debt, BACKLOG `align-cli-rename`). The numbers it prints
-([`evaluation.ts`][evaluation]) and the worker processes that make them
-([`runner.ts`][runner]) live there too.
+comparing lists of steps, and measuring what a step matches by chance. The
+engine lives in [`packages/align`](../../packages/align) (`@prosodio/align`),
+shared with `apps/bookplayer` (the app-dir rename is deferred debt, BACKLOG
+`align-cli-rename`). The numbers it prints ([`evaluation.ts`][evaluation]) and
+the worker processes that make them ([`runner.ts`][runner]) live there too.
 
 [evaluation]: ../../packages/align/src/evaluation.ts
 [runner]: ../../packages/align/src/runner.ts
@@ -35,17 +34,15 @@ bun run align --compare 6,4 shipped   # a list of your own against the shipped
 bun run align --compare 6,4 6,4,3:60  # a third step: 3 words, gaps up to 60
 bun run align --chance                # each step's chance rate, by gap size
 bun run align --chance 6,4,2:20       # the same for a list of your own
-bun run align -r private --sample 3   # a new draw of matches from step 3
-bun run align --draws                 # the draws, and how far their judging is
 bun run align --exclude-nonlinear     # linear="no" comparison baseline
 ```
 
 - **Full run**: every book of a root with the shipped steps, like "Run all" on
   the lab's alignment page. It writes one results file per root,
-  `data/align/<root>.results.json`, replaced in one move once every book is
-  done. It holds counts per book and no text from the books, but it names them,
-  so it is private (root `docs/privacy.md`). Delete it freely; the next full run
-  makes it again.
+  `data/align/cache/<root>.results.json`, replaced in one move once every book
+  is done. It holds counts per book and no text from the books, but it names
+  them, so it is private (root `docs/privacy.md`). Delete it freely; the next
+  full run makes it again.
 - **Some books** (`-s`, `--exclude-nonlinear`): the same numbers on screen, and
   the results file stays as it was.
 - **Compare**: runs both lists on the same words and shows each book that
@@ -57,37 +54,6 @@ bun run align --exclude-nonlinear     # linear="no" comparison baseline
   partner, it says "not available". Books with a low VTT coverage are left out,
   as probably paired with the wrong EPUB. The limits are in
   [`chance.ts`][chance]. It writes nothing.
-- **Draw** (`--sample <step>`, `--count`, `--seed`): matches of one step, drawn
-  at random across the English books. The same seed, count and books give the
-  same matches. A draw is never overwritten: drawing again takes a new seed.
-
-### Judging a draw
-
-A draw is a folder, `data/align/draws/<root>-step-<n>-seed-<s>/`. It holds text
-from the books, so it is private. Verdicts can't be computed again, so everyone
-writes only their own file:
-
-- `draw.json`: the matches, never changed. Each has an `id`, the book, the time,
-  the size of the gap it was found in, and both texts with some words around.
-- `<judge>.json`: one judge's verdicts. A judge reads `draw.json` and no other
-  file, then writes this one. A wrong match needs a `cause`, in a few words that
-  are the same for the same cause; `doubt` says why the judge isn't sure.
-- `ruling.json`: Daniel's, in the same form, for the matches that need one.
-
-```json
-{
-  "<id>": { "verdict": "right" },
-  "<other id>": { "verdict": "wrong", "cause": "<cause>", "doubt": "<why>" }
-}
-```
-
-The lab's sample page (`/lab/alignment/sample`) shows the matches with their
-verdicts. It calls a match by its number, counted from 1 in `draw.json`:
-`jq -r '.matches[17 - 1].id' draw.json` gives the id of #17.
-
-`--draws` says how many matches each judge has done, and which files don't
-follow this form, but not what the verdicts are. `--draws <judge>` also says
-what is wrong with that judge's file.
 
 The headline VTT coverage counts English books only
 ([which, and why](../../docs/align/alignment.md#why-the-headline-is-english-only)).

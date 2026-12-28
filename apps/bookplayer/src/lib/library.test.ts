@@ -36,7 +36,6 @@ function makeConfig(): BookplayerConfig {
     activeRoot: { name: "fixtures", corporaDir, transcriptionsDir },
     dataDir,
     cacheFile: join(dataDir, "cache", "index.json"),
-    evidenceDir: join(dataDir, "evidence"),
     ffprobeConcurrency: 2,
     rememberedAlignments: 0,
     audiobookshelf: null,

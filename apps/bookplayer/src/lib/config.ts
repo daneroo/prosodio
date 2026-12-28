@@ -26,10 +26,9 @@ export type { RootName, RootSet };
 export interface BookplayerConfig {
   repoRoot: string;
   activeRoot: RootSet;
-  /** Gitignored volatile state: data/bookplayer/… (docs/file-layout.md). */
+  /** data/bookplayer, gitignored (docs/file-layout.md). */
   dataDir: string;
   cacheFile: string;
-  evidenceDir: string;
   /** Bounded background ffprobe workers (plan: documented default 4). */
   ffprobeConcurrency: number;
   /** How many alignments the player's endpoint remembers; 0 turns it off. */
@@ -57,7 +56,6 @@ export function resolveConfig(
     activeRoot,
     dataDir,
     cacheFile: join(dataDir, "cache", "index.json"),
-    evidenceDir: join(dataDir, "evidence"),
     ffprobeConcurrency: 4,
     rememberedAlignments: 5,
     audiobookshelf: resolveAudiobookshelf(env),

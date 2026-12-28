@@ -16,7 +16,6 @@ import { Route as PlayerBookIdRouteImport } from './routes/player/$bookId'
 import { Route as PlayerFollowRouteImport } from './routes/player/follow'
 import { Route as LabAlignmentIndexRouteImport } from './routes/lab.alignment.index'
 import { Route as LabAlignmentBookIdRouteImport } from './routes/lab.alignment.$bookId'
-import { Route as LabAlignmentSampleRouteImport } from './routes/lab.alignment.sample'
 import { Route as LabAudiobooksIndexRouteImport } from './routes/lab.audiobooks.index'
 import { Route as LabCorporaIndexRouteImport } from './routes/lab.corpora.index'
 import { Route as LabEpubIndexRouteImport } from './routes/lab.epub.index'
@@ -60,11 +59,6 @@ const LabAlignmentIndexRoute = LabAlignmentIndexRouteImport.update({
 const LabAlignmentBookIdRoute = LabAlignmentBookIdRouteImport.update({
   id: '/alignment/$bookId',
   path: '/alignment/$bookId',
-  getParentRoute: () => LabRoute,
-} as any)
-const LabAlignmentSampleRoute = LabAlignmentSampleRouteImport.update({
-  id: '/alignment/sample',
-  path: '/alignment/sample',
   getParentRoute: () => LabRoute,
 } as any)
 const LabAudiobooksIndexRoute = LabAudiobooksIndexRouteImport.update({
@@ -120,7 +114,6 @@ export interface FileRoutesByFullPath {
   '/player/follow': typeof PlayerFollowRoute
   '/lab/': typeof LabIndexRoute
   '/lab/alignment/$bookId': typeof LabAlignmentBookIdRoute
-  '/lab/alignment/sample': typeof LabAlignmentSampleRoute
   '/lab/epubtoc/$bookId': typeof LabEpubtocBookIdRoute
   '/lab/locate/$bookId': typeof LabLocateBookIdRoute
   '/lab/alignment/': typeof LabAlignmentIndexRoute
@@ -138,7 +131,6 @@ export interface FileRoutesByTo {
   '/player/follow': typeof PlayerFollowRoute
   '/lab': typeof LabIndexRoute
   '/lab/alignment/$bookId': typeof LabAlignmentBookIdRoute
-  '/lab/alignment/sample': typeof LabAlignmentSampleRoute
   '/lab/epubtoc/$bookId': typeof LabEpubtocBookIdRoute
   '/lab/locate/$bookId': typeof LabLocateBookIdRoute
   '/lab/alignment': typeof LabAlignmentIndexRoute
@@ -158,7 +150,6 @@ export interface FileRoutesById {
   '/player/follow': typeof PlayerFollowRoute
   '/lab/': typeof LabIndexRoute
   '/lab/alignment/$bookId': typeof LabAlignmentBookIdRoute
-  '/lab/alignment/sample': typeof LabAlignmentSampleRoute
   '/lab/epubtoc/$bookId': typeof LabEpubtocBookIdRoute
   '/lab/locate/$bookId': typeof LabLocateBookIdRoute
   '/lab/alignment/': typeof LabAlignmentIndexRoute
@@ -179,7 +170,6 @@ export interface FileRouteTypes {
     | '/player/follow'
     | '/lab/'
     | '/lab/alignment/$bookId'
-    | '/lab/alignment/sample'
     | '/lab/epubtoc/$bookId'
     | '/lab/locate/$bookId'
     | '/lab/alignment/'
@@ -197,7 +187,6 @@ export interface FileRouteTypes {
     | '/player/follow'
     | '/lab'
     | '/lab/alignment/$bookId'
-    | '/lab/alignment/sample'
     | '/lab/epubtoc/$bookId'
     | '/lab/locate/$bookId'
     | '/lab/alignment'
@@ -216,7 +205,6 @@ export interface FileRouteTypes {
     | '/player/follow'
     | '/lab/'
     | '/lab/alignment/$bookId'
-    | '/lab/alignment/sample'
     | '/lab/epubtoc/$bookId'
     | '/lab/locate/$bookId'
     | '/lab/alignment/'
@@ -285,13 +273,6 @@ declare module '@tanstack/react-router' {
       path: '/alignment/$bookId'
       fullPath: '/lab/alignment/$bookId'
       preLoaderRoute: typeof LabAlignmentBookIdRouteImport
-      parentRoute: typeof LabRoute
-    }
-    '/lab/alignment/sample': {
-      id: '/lab/alignment/sample'
-      path: '/alignment/sample'
-      fullPath: '/lab/alignment/sample'
-      preLoaderRoute: typeof LabAlignmentSampleRouteImport
       parentRoute: typeof LabRoute
     }
     '/lab/audiobooks/': {
@@ -363,7 +344,6 @@ declare module '@tanstack/react-router' {
 interface LabRouteChildren {
   LabIndexRoute: typeof LabIndexRoute
   LabAlignmentBookIdRoute: typeof LabAlignmentBookIdRoute
-  LabAlignmentSampleRoute: typeof LabAlignmentSampleRoute
   LabEpubtocBookIdRoute: typeof LabEpubtocBookIdRoute
   LabLocateBookIdRoute: typeof LabLocateBookIdRoute
   LabAlignmentIndexRoute: typeof LabAlignmentIndexRoute
@@ -379,7 +359,6 @@ interface LabRouteChildren {
 const LabRouteChildren: LabRouteChildren = {
   LabIndexRoute: LabIndexRoute,
   LabAlignmentBookIdRoute: LabAlignmentBookIdRoute,
-  LabAlignmentSampleRoute: LabAlignmentSampleRoute,
   LabEpubtocBookIdRoute: LabEpubtocBookIdRoute,
   LabLocateBookIdRoute: LabLocateBookIdRoute,
   LabAlignmentIndexRoute: LabAlignmentIndexRoute,

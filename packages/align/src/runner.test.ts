@@ -20,7 +20,6 @@ import { runResultsSchema } from "./run-results.ts";
 import {
   compareBooks,
   countBooks,
-  drawMatches,
   measureChance,
   readResults,
   resultsPath,
@@ -156,41 +155,6 @@ describe("measureChance", () => {
     const [only] = await measureChance([rabbit]);
     expect(only!.wrongBookWords).toBeUndefined();
   }, 20_000);
-});
-
-describe("drawMatches", () => {
-  const books = ["a", "b", "c", "d"].map((id) => ({ ...rabbit, id }));
-  const settings = { step: 1, seed: 3, count: 10 };
-
-  test("the same seed gives the same draw, with one worker or several", async () => {
-    const [one, several, reversed] = await Promise.all([
-      drawMatches("fixtures", books, settings, { workers: 1 }),
-      drawMatches("fixtures", books, settings, { workers: 3 }),
-      drawMatches("fixtures", books.toReversed(), settings),
-    ]);
-    expect(one.matches).toHaveLength(10);
-    expect(new Set(one.matches.map((m) => m.bookId)).size).toBeGreaterThan(1);
-    expect({ ...several, date: one.date }).toEqual(one);
-    expect(reversed.matches).toEqual(one.matches);
-  }, 20_000);
-
-  test("says what it was drawn from; books that aren't English take no part", async () => {
-    const draw = await drawMatches("fixtures", [rabbit, short], settings);
-    expect(draw).toMatchObject({
-      root: "fixtures",
-      step: 1,
-      seed: 3,
-      books: 1,
-    });
-    expect(draw.spans).toBe(rabbitAligned.steps[0]!.spans);
-  }, 20_000);
-
-  test("refuses a step that doesn't exist", async () => {
-    const step = config.steps.length + 1;
-    await expect(
-      drawMatches("fixtures", books, { ...settings, step }),
-    ).rejects.toThrow(`no step ${step}`);
-  });
 });
 
 /** A scan that could read every folder. */

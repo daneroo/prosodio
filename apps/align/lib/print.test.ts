@@ -1,12 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { MeasuredWithWrongBook } from "@prosodio/align/chance";
-import type { JudgedDraw } from "@prosodio/align/draw";
 import { gapSizes, type BookCounts } from "@prosodio/align/evaluation";
 import {
   bookLine,
   chanceLines,
   comparisonLines,
-  drawLine,
   totalsLines,
   type NamedChange,
 } from "./print.ts";
@@ -182,43 +180,4 @@ describe("chanceLines", () => {
       "All 2 books (0 more left out): step 1 not available, step 2 0.87%",
     );
   });
-});
-
-test("a draw's line says how many were judged, not what the verdicts are", () => {
-  const match = (id: string): JudgedDraw["matches"][number] => ({
-    id,
-    bookId: "b",
-    base: "Book",
-    timeSec: 0,
-    gap: { vttWords: 2, epubWords: 2 },
-    vtt: { before: "", matched: "", after: "" },
-    epub: { before: "", matched: "", after: "" },
-    verdicts: {},
-  });
-  const draw: JudgedDraw = {
-    version: 1,
-    root: "private",
-    date: "",
-    steps: [],
-    step: 3,
-    seed: 1,
-    books: 2,
-    spans: 5000,
-    judges: ["astra", "opus"],
-    invalid: [{ file: "third.json", problem: "<id>: a wrong match" }],
-    matches: [
-      {
-        ...match("1"),
-        verdicts: {
-          astra: { verdict: "wrong", cause: "names" },
-          opus: { verdict: "right" },
-        },
-        ruling: { verdict: "right" },
-      },
-      { ...match("2"), verdicts: { opus: { verdict: "right" } } },
-    ],
-  };
-  expect(drawLine("private-step-3-seed-1", draw)).toBe(
-    "private-step-3-seed-1: 2 of 5,000 spans, astra judged 1, opus judged 2, 1 ruled, third.json is invalid",
-  );
 });

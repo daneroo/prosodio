@@ -7,7 +7,7 @@ alignments, below).
 
 ## Principles
 
-- **Caches live under `data/<app>/`** (gitignored, volatile — see
+- **Caches live under `data/<app>/cache/`** (gitignored — see
   [file-layout.md](file-layout.md)). A wiped cache must always rebuild from the
   real inputs; nothing downstream may depend on a cache existing.
 - **Keyed by a fingerprint of the inputs**, so a stale entry is detectable
@@ -46,7 +46,8 @@ alignments are not written to disk.
 - `rememberedAlignments` in bookplayer's `config.ts` sets how many; 0 turns it
   off. The server logs each use with its size, gzipped as it is held.
 - The lab's alignment page of a book always computes. The list page shows the
-  results of the last full run: counts per book, not alignments.
+  results of the last full run, `data/align/cache/<root>.results.json`: counts
+  per book, not alignments. Without it, the page offers a new run.
 - The ETag is a hash of the content, so the browser downloads again only what
   changed.
 
