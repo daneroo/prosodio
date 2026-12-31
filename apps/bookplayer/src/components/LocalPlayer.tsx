@@ -5,6 +5,7 @@
  * arrow keys, and gives the shared bottom bar and settings panel their audio
  * content.
  */
+
 import { Pause, Play } from "lucide-react";
 
 import { BottomBar } from "#/components/BottomBar";

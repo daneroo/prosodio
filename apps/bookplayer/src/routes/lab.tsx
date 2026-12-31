@@ -6,6 +6,7 @@
  * Dev only: import.meta.env.DEV is checked before LabLayout mounts, so the
  * Outlet's children never fetch outside dev.
  */
+
 import { Link, Outlet, createFileRoute } from "@tanstack/react-router";
 
 import { TopBar } from "#/components/TopBar";

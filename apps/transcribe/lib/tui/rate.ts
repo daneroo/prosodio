@@ -2,6 +2,7 @@
  * The transcription rate: how many times faster than real time a
  * transcription ran. Pure functions, no drawing (spec #95).
  */
+
 import type { Transcript } from "./library.ts";
 
 type Run = Pick<Transcript, "audioSec" | "elapsedSec">;

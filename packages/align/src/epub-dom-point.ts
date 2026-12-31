@@ -16,6 +16,7 @@
  * past the last span in the book); callers show a refusal notice rather than
  * guessing backward.
  */
+
 import type { AlignmentArtifact } from "./artifact.ts";
 import type { SegPath } from "./epub-dom-path.ts";
 

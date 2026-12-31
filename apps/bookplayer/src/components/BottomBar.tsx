@@ -6,6 +6,7 @@
  * Its height is fixed: a message giving way to two timelines must not resize
  * the ebook above it, which would lay out its pages again.
  */
+
 import type { ReactNode } from "react";
 
 import { SettingsPanel } from "#/components/settings/SettingsPanel";

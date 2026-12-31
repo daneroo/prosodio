@@ -6,6 +6,7 @@
  * "the whole corpus" and "one book" stay two separate, obviously-scoped
  * handlers.
  */
+
 import { defineHandler } from "nitro/h3";
 
 import { getConfig } from "#/lib/config";

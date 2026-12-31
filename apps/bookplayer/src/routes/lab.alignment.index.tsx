@@ -1,3 +1,10 @@
+/**
+ * /lab/alignment — the last full run over every book: how many books reach each
+ * VTT coverage, how big the gaps are, and one row per book with what each
+ * matching step adds, linking to its alignment page. "Run all" starts a new
+ * run on the server.
+ */
+
 import {
   booksByVttCoverage,
   longGapSeconds,
@@ -7,12 +14,6 @@ import {
   vttCoverageBars,
 } from "@prosodio/align/evaluation";
 import type { BookCounts, RunResults } from "@prosodio/align/evaluation";
-/**
- * /lab/alignment — the last full run over every book: how many books reach each
- * VTT coverage, how big the gaps are, and one row per book with what each
- * matching step adds, linking to its alignment page. "Run all" starts a new
- * run on the server.
- */
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 

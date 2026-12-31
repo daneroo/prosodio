@@ -2,6 +2,7 @@
 // a minimal raw open-result in its natural shape; this assembler builds the
 // full ParserOutput and validates it. Parser-specific mess (LinkeDOM failure, jsdom
 // fallback, raw entities, subprocess kills) never escapes this boundary.
+
 import {
   PARSER_OUTPUT_SCHEMA_VERSION,
   parserOutputSchema,

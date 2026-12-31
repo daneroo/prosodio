@@ -8,6 +8,7 @@
  * kept as part of the exploration. Composed here from LogoTile and LogoSM;
  * their proportions are the design's, in `DESIGN_1A` below, this board only.
  */
+
 import {
   LOCKUP,
   LOCKUP_COLORS,

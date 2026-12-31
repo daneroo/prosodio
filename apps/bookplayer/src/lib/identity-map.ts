@@ -8,6 +8,7 @@
  * miss at most once a minute so newly added books are found without a
  * restart.
  */
+
 import { z } from "zod";
 
 import type { AudiobookshelfConfig, BookplayerConfig } from "#/lib/config";

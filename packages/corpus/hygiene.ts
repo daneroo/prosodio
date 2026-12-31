@@ -7,6 +7,7 @@
  * needs to see exactly those. Pure function of a corpora dir path — no book
  * knowledge, no env/named-root knowledge; the CLI (S3) is the only caller.
  */
+
 import { execFile } from "node:child_process";
 import { readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";

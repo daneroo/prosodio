@@ -1,5 +1,3 @@
-import { TILE_SCHEMES, tileStyle } from "@prosodio/logo";
-import type { TileSchemeKey } from "@prosodio/logo";
 /**
  * /lab/logo — the Logo judged by eye (spec #25), in three sections of
  * collapsible boards (`components/lab/logo/board.tsx`). First the SM logo's
@@ -16,6 +14,9 @@ import type { TileSchemeKey } from "@prosodio/logo";
  * The random MD variants are lab-only and client-only: drawn after mount, so
  * SSR and hydration see empty containers.
  */
+
+import { TILE_SCHEMES, tileStyle } from "@prosodio/logo";
+import type { TileSchemeKey } from "@prosodio/logo";
 import {
   HERO_OPENINGS,
   LogoHero,

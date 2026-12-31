@@ -23,6 +23,7 @@
  *
  * Browser-only: epub.js is imported dynamically, never at module scope.
  */
+
 import type { Book, EpubCFI } from "epubjs";
 
 import {

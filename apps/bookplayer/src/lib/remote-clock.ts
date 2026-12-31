@@ -1,4 +1,3 @@
-import type { Tick } from "#/lib/audiobookshelf-socket";
 /**
  * Remote clock: estimates audiobookshelf's audio position between ticks.
  * Pure — no React, no timers; the caller supplies the time.
@@ -15,6 +14,8 @@ import type { Tick } from "#/lib/audiobookshelf-socket";
  * - A tick for another item (book switch) restarts the clock, carrying the
  *   rate over.
  */
+
+import type { Tick } from "#/lib/audiobookshelf-socket";
 import { MAX_RATE, MIN_RATE, snapRate } from "#/lib/rate";
 
 export const FREEZE_AFTER_MS = 15_000;

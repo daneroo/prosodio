@@ -2,6 +2,7 @@
  * Server functions: the loaders' data surface. Rows are lean — ids, display
  * fields, capability flags — never filesystem paths.
  */
+
 import { statSync } from "node:fs";
 
 import { readAudioChapters } from "@prosodio/corpus";

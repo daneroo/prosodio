@@ -6,6 +6,7 @@
  * The top bar's icon drops it down; the bottom bar's makes it rise, starting
  * at its last group, the one nearest that bar.
  */
+
 import { Settings2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";

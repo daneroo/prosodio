@@ -4,6 +4,7 @@
  * `bun run icons` writes Bookplayer's `public/`. Not part of `ci`: run it and
  * commit the files. Rasteriser choice: the README, "Icons".
  */
+
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 

@@ -2,6 +2,7 @@
  * ffprobe metadata extraction. Failures (missing binary, corrupt file,
  * timeout) resolve to nulls — enrichment must never take the library down.
  */
+
 import { execFile } from "node:child_process";
 
 export interface ProbeResult {

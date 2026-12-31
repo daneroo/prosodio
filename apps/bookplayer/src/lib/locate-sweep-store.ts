@@ -17,6 +17,7 @@
  * no migration, no error. A version bump is cache invalidation, not a
  * compat promise (D10); the sweep re-runs cheaply from the browser.
  */
+
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 

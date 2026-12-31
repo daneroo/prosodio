@@ -12,6 +12,7 @@
  * branch on event.req.method — mirrored here rather than introducing a new
  * pattern.
  */
+
 import { existsSync, readFileSync } from "node:fs";
 
 import { defineHandler } from "nitro/h3";

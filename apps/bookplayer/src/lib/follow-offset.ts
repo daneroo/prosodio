@@ -4,6 +4,7 @@
  * lead the eyes prefer). Applied after the remote clock as a separate pure
  * step: displayed audio position = clock reading + offset × rate.
  */
+
 import type { ClockReading } from "#/lib/remote-clock";
 
 export const DEFAULT_OFFSET_SEC = 1;

@@ -1,11 +1,12 @@
-import { readFileSync } from "node:fs";
 /**
  * The color rules of docs/styling.md, as functions over source text, so
  * colors.test.ts can hold them to the app's files and to made-up ones.
  */
+
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-import ts from "typescript";
+import { parseSync, Visitor } from "vite";
 
 /** The closed list. A new name needs Daniel's yes. */
 export const COLOR_NAMES = [
@@ -65,32 +66,24 @@ function namedColors(value: string): Array<string> {
  *  CSS color names, and tints of their own. Comments don't count. */
 export function rawColorsInSource(source: string): Array<string> {
   const found: Array<string> = [];
-  const visit = (node: ts.Node) => {
-    if (
-      ts.isStringLiteralLike(node) ||
-      ts.isTemplateHead(node) ||
-      ts.isTemplateMiddleOrTemplateTail(node)
-    ) {
-      found.push(...(node.text.match(palette) ?? []));
-      found.push(...(node.text.match(literal) ?? []));
-      found.push(...(node.text.match(ownTint) ?? []));
-      // Prose may say "red"; a lone word or a class's [value] means the color.
-      const values = /^\w+$/.test(node.text)
-        ? [node.text]
-        : (node.text.match(/\[[^\]]*\]/g) ?? []);
-      found.push(...values.flatMap(namedColors));
-    }
-    ts.forEachChild(node, visit);
+  const check = (text: string) => {
+    found.push(...(text.match(palette) ?? []));
+    found.push(...(text.match(literal) ?? []));
+    found.push(...(text.match(ownTint) ?? []));
+    // Prose may say "red"; a lone word or a class's [value] means the color.
+    const values = /^\w+$/.test(text)
+      ? [text]
+      : (text.match(/\[[^\]]*\]/g) ?? []);
+    found.push(...values.flatMap(namedColors));
   };
-  visit(
-    ts.createSourceFile(
-      "source.tsx",
-      source,
-      ts.ScriptTarget.Latest,
-      false,
-      ts.ScriptKind.TSX,
-    ),
-  );
+  const { program, errors } = parseSync("source.tsx", source);
+  if (errors.length > 0) throw new Error(errors[0]?.message);
+  new Visitor({
+    Literal: (node) => {
+      if (typeof node.value === "string") check(node.value);
+    },
+    TemplateElement: (node) => check(node.value.cooked ?? node.value.raw),
+  }).visit(program);
   return found;
 }
 

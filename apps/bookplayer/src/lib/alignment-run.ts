@@ -4,6 +4,7 @@
  * so the server keeps serving. The state is in memory: a restart stops the run
  * and forgets it.
  */
+
 import type { MatchingStep } from "@prosodio/align";
 
 /** `startedAt` tells runs apart. */

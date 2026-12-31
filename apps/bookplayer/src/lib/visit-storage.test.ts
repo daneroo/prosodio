@@ -1,5 +1,6 @@
 /** What a visit and a normal opening read and write in localStorage, through
  *  the two hooks of the player that use it. */
+
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { JSDOM } from "jsdom";

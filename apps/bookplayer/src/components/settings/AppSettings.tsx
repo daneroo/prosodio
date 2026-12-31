@@ -1,4 +1,5 @@
 /** The settings panel's App group, the same on every page. */
+
 import { useRouter } from "@tanstack/react-router";
 import { FlaskConical, Gauge, KeyRound, RefreshCw } from "lucide-react";
 

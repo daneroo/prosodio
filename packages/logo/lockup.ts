@@ -3,6 +3,7 @@
  * app's header. Settled in Claude Design (`Prosodio Mark.dc.html`, the chosen
  * in-app bar 3b); its colors are in colors.ts (`LOCKUP_COLORS`).
  */
+
 import { LOCKUP_COLORS } from "./colors.ts";
 
 /** The name the lockup writes, and the app's title. */

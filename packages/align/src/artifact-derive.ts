@@ -1,4 +1,3 @@
-import type { AlignmentArtifact } from "./artifact.ts";
 /**
  * Browser-safe derive helpers over AlignmentArtifact: per-token times, epub
  * sequence numbers, per-cue aggregates, active-token lookup, and the two
@@ -13,6 +12,8 @@ import type { AlignmentArtifact } from "./artifact.ts";
  * `import type` only, so zod's runtime never enters the browser graph through
  * this file.
  */
+
+import type { AlignmentArtifact } from "./artifact.ts";
 import { interpolateWordTimes } from "./cue-times.ts";
 import type { DomTokenLocator } from "./epub-dom-path.ts";
 

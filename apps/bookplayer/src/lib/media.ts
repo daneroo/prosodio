@@ -8,6 +8,7 @@
  * development and production. Content-Length always describes the selected
  * file or range exactly.
  */
+
 import { realpathSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";

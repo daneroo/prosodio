@@ -1,4 +1,5 @@
 /** The settings panel's Ebook group: how every book reads, open or not. */
+
 import {
   BookOpenText,
   Footprints,

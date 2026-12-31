@@ -1,4 +1,5 @@
 /** The two moments the lab compares: after the first steps, and after the last. */
+
 import type { Counts } from "@prosodio/align/evaluation";
 
 /** The later steps, with their short phrases, are the ones to judge: the lab

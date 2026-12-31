@@ -3,6 +3,7 @@
  * tests. Real suites (scan/library/media/config/transcript) arrive in
  * Phases 2-4.
  */
+
 import { expect, test } from "bun:test";
 
 import pkg from "../../package.json";

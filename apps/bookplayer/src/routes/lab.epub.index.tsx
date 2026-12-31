@@ -1,4 +1,3 @@
-import type { MatchClass } from "@prosodio/corpus";
 /**
  * /lab/epub — books with an epub (plan thoughts/plans/lab-routes-refined.md,
  * S3; decisions D1/D2b/D9/D10). List-first, no detail view; match-quality
@@ -7,6 +6,8 @@ import type { MatchClass } from "@prosodio/corpus";
  * scope here (epub-validate's CLI remains the parser-equivalence surface,
  * per D6).
  */
+
+import type { MatchClass } from "@prosodio/corpus";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 

@@ -6,6 +6,7 @@
  * It holds the session's state, wires keys and lays the boxes out; the rules
  * and the box contents live beside it.
  */
+
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core";
 import {
   useKeyboard,

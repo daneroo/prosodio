@@ -1,8 +1,9 @@
-import { join } from "node:path";
 // Entry point for the standalone validation CLI (validate-bootstrap D4): a
 // thin skin over @prosodio/corpus + @prosodio/config. All logic lives in
 // lib/cli.ts (parse -> plan; run; render) — this file only wires
 // process.argv/env/exit around it, mirroring apps/align/align.ts.
+
+import { join } from "node:path";
 import process from "node:process";
 
 import {

@@ -4,6 +4,7 @@
  * book rows with the responsive column rules, and what the detail line says
  * of a Failed or Transcribed row.
  */
+
 import { isAbsolute, relative } from "node:path";
 
 import { config } from "../config.ts";

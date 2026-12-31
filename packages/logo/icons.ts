@@ -7,6 +7,7 @@
  * File set after Evil Martians, "How to Favicon":
  * https://evilmartians.com/chronicles/how-to-favicon-in-2021-six-files-that-fit-most-needs
  */
+
 import type { TileShape } from "./render.ts";
 
 /** One PNG file: a tile rasterised at `size` px. */

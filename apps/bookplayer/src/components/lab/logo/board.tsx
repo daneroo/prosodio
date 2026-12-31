@@ -4,6 +4,7 @@
  * or dark to judge a logo on the app's page). The boards' own colors are the
  * app's list; the logo's come from @prosodio/logo.
  */
+
 import type { CSSProperties, ReactNode } from "react";
 
 export const MONO = "'JetBrains Mono',ui-monospace,monospace";

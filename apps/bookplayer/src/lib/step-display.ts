@@ -1,5 +1,6 @@
 /** How a matching step shows, in the player and the lab. Colors go by the
  * step's number, from 1; a list with more steps than names repeats the last. */
+
 import type { MatchingStep } from "@prosodio/align/browser";
 
 const BACKGROUNDS = ["bg-step-1", "bg-step-2", "bg-step-3", "bg-step-4"];

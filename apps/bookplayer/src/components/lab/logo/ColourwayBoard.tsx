@@ -3,6 +3,7 @@
  * rust) in every finish, at 112 px, ● on the chosen pair. Colors come from
  * @prosodio/logo `colors.ts` only. Claude Design's "Colourway × finish".
  */
+
 import {
   TILE_FINISH,
   TILE_FINISHES,

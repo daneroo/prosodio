@@ -1,13 +1,13 @@
-// Not from the package's root, which loads jsdom: bundled, that fails to load.
-import { config as alignConfig } from "@prosodio/align/config";
-import { resultsPath, runAllBooks, workerFile } from "@prosodio/align/runner";
-import { alignableBooks } from "@prosodio/corpus";
-import type { AlignableBooks } from "@prosodio/corpus";
 /**
  * Nitro-native /api/lab/alignment-run handler: GET tells how the latest full
  * run is doing, POST starts one over every book the player can align (409 when
  * one is under way).
  */
+// Not from the package's root, which loads jsdom: bundled, that fails to load.
+import { config as alignConfig } from "@prosodio/align/config";
+import { resultsPath, runAllBooks, workerFile } from "@prosodio/align/runner";
+import { alignableBooks } from "@prosodio/corpus";
+import type { AlignableBooks } from "@prosodio/corpus";
 import { defineHandler } from "nitro/h3";
 
 import { getAlignmentRuns } from "#/lib/alignment-run";

@@ -6,6 +6,7 @@
  * and, once past 3%, the time left. Also the progress line that stands in for
  * the boxes when the pane is too small.
  */
+
 import { C, type Seg, s } from "./draw.tsx";
 import { alignRight, fit, formatHms, shortenName } from "./format.ts";
 import type { RunProgress } from "./queue-run.ts";

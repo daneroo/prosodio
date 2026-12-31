@@ -1,10 +1,11 @@
-import type { RunResults } from "@prosodio/align/evaluation";
 /**
  * The alignment list page's data: the last full run's results, and the run
  * that may be under way, asked again every second while it is. The run belongs
  * to the server, so it goes on when the page is closed, and another page shows
  * the same one.
  */
+
+import type { RunResults } from "@prosodio/align/evaluation";
 import { useCallback, useEffect, useState } from "react";
 
 import type { AlignmentRun, AlignmentRunStatus } from "./alignment-run.ts";

@@ -1,10 +1,11 @@
-import { TILE_FINISH, TILE_SCHEME, TILE_SCHEMES } from "./colors.ts";
-import type { TileFinish, TileScheme, TileSchemeKey } from "./colors.ts";
 /**
  * The tile: the logo on its own square background, drawn on a 100×100
  * viewBox. Settled in Claude Design (`Prosodio Mark.dc.html`); its names in
  * brackets. The tests pin this to that source's own output.
  */
+
+import { TILE_FINISH, TILE_SCHEME, TILE_SCHEMES } from "./colors.ts";
+import type { TileFinish, TileScheme, TileSchemeKey } from "./colors.ts";
 import { round } from "./geometry.ts";
 import type { Logo } from "./geometry.ts";
 import { LOGO_WIDTH_ON_TILE_RATIO } from "./sizing.ts";

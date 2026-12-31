@@ -16,6 +16,7 @@
  * The API key and the offset are per device (localStorage); the offset and
  * the clock's rate survive book switches.
  */
+
 import { useEffect, useSyncExternalStore } from "react";
 import { io } from "socket.io-client";
 

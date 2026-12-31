@@ -3,6 +3,7 @@
  * are no part of the library scan or of a book's record (see
  * docs/corpora/metadata.md). A failed read gives no chapters, never an error.
  */
+
 import { execFile } from "node:child_process";
 
 /** An audio chapter runs to the start of the next one, the last to the end of

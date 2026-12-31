@@ -7,6 +7,7 @@
  * server/handlers/alignment.ts), never on globalThis like the library: the dev
  * server evaluates the modules again after an edit, but keeps its globals.
  */
+
 import { statSync } from "node:fs";
 
 import { formatBytes } from "#/components/lab/format";

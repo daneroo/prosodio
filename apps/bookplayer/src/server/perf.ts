@@ -4,6 +4,7 @@
  * terminal. Measurements are taken on other devices (hardy, the iPad); this
  * puts the numbers where they can be read without copying across machines.
  */
+
 import { createServerFn } from "@tanstack/react-start";
 
 const MAX_LINE = 1000;

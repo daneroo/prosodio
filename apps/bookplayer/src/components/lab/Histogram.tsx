@@ -4,6 +4,7 @@
  * boxes rather than a drawing, so that the text keeps its size at any width;
  * where it doesn't fit, it scrolls like LabTable.
  */
+
 import { axisTop } from "./axis-top.ts";
 
 export interface HistogramSeries {

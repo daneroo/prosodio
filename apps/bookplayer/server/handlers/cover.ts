@@ -6,6 +6,7 @@
  * here, not from TanStack server routes. Production bundles both into
  * the same server.
  */
+
 import { defineHandler } from "nitro/h3";
 
 import { serveAsset } from "#/server/assets";

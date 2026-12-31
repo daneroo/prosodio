@@ -2,6 +2,7 @@
  * The legend: only the keys that work in the current view and state, dropping
  * the lowest-priority ones first when the pane is narrow.
  */
+
 import { C, type Seg, s, segLen } from "./draw.tsx";
 import type { Status } from "./queue.ts";
 import type { ViewId } from "./views.tsx";

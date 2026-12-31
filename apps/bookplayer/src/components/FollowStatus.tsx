@@ -3,6 +3,7 @@
  * message while there are no times. Both lead to the follow page when this
  * device needs an API key.
  */
+
 import { Link } from "@tanstack/react-router";
 import {
   Check,

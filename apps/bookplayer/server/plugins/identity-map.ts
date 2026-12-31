@@ -3,6 +3,7 @@
  * startup (ADR-0001). It must never delay or fail startup: the build runs
  * after the plugin returns, and its errors are logged by the store.
  */
+
 import { definePlugin } from "nitro";
 
 import { getConfig } from "#/lib/config";

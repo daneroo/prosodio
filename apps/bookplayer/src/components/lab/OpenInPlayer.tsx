@@ -2,6 +2,7 @@
  * The lab's link into the player at one moment. Where there can't be one, it
  * says why.
  */
+
 import { Link } from "@tanstack/react-router";
 
 import { playerVisit } from "#/lib/player-visit";

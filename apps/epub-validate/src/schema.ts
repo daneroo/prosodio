@@ -17,6 +17,7 @@
 // `parserVersion` is genuine provenance (read from the library at runtime);
 // wall-clock values are not. strictObject() guards this by rejecting any field
 // not modelled below.
+
 import { z } from "zod";
 
 export const PARSER_OUTPUT_SCHEMA_VERSION = 5;

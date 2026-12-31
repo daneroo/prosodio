@@ -5,6 +5,7 @@
  * the alignment, so it has no marks and no gap notes. No React, no DOM, no
  * epub.js: types only from the alignment client.
  */
+
 import type { PreparedAlignment } from "#/lib/alignment-client";
 
 import { lastStartedIndex } from "./cues.ts";

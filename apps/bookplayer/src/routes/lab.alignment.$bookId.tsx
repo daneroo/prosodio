@@ -1,3 +1,12 @@
+/**
+ * /lab/alignment/$bookId — one book's alignment, computed by the server on
+ * every visit: where in the audio words aren't matched, how big the gaps are,
+ * what each step added, and the places themselves, with links into the player.
+ * Clicking a bar of what is still not matched lists its gaps. Its counts are
+ * the evaluation's, as in a full run, so on the same files and steps they equal
+ * the book's row on the list page.
+ */
+
 import type { AlignmentArtifact } from "@prosodio/align/browser";
 import {
   countBook,
@@ -9,14 +18,6 @@ import {
   wordsOverTime,
 } from "@prosodio/align/evaluation";
 import type { AudioBar, BookCounts } from "@prosodio/align/evaluation";
-/**
- * /lab/alignment/$bookId — one book's alignment, computed by the server on
- * every visit: where in the audio words aren't matched, how big the gaps are,
- * what each step added, and the places themselves, with links into the player.
- * Clicking a bar of what is still not matched lists its gaps. Its counts are
- * the evaluation's, as in a full run, so on the same files and steps they equal
- * the book's row on the list page.
- */
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 

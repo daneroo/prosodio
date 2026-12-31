@@ -1,10 +1,11 @@
-import type { BookRecord } from "@prosodio/corpus";
-
 /**
  * Shared handler behind the four /api/<kind>/$bookId file routes: validate the
  * id, resolve the book and asset inside the active root, and serve with the
  * right semantics. The alignment endpoints share the book lookup.
  */
+
+import type { BookRecord } from "@prosodio/corpus";
+
 import { getConfig } from "#/lib/config";
 import type { BookplayerConfig } from "#/lib/config";
 import { getLibrary } from "#/lib/library";

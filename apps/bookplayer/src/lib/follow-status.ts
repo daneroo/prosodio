@@ -1,4 +1,3 @@
-import type { FollowState } from "#/lib/follow-session";
 /**
  * Follow status: what follow mode's bottom bar says about the connection and
  * the remote clock, as icons, and as a message in place of the times while
@@ -6,6 +5,8 @@ import type { FollowState } from "#/lib/follow-session";
  * something is wrong; a freeze is a pause, and a late tick freezes the clock
  * for a moment too, so it is quiet.
  */
+
+import type { FollowState } from "#/lib/follow-session";
 import { FREEZE_AFTER_MS } from "#/lib/remote-clock";
 import type { ClockReading } from "#/lib/remote-clock";
 

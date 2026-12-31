@@ -2,6 +2,7 @@
  * The detail line under the views box, and the two things that take it over:
  * a confirmation (⏎ yes, Esc no) and a short message that fades.
  */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { After } from "./deps.ts";

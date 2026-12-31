@@ -56,7 +56,8 @@ are wrong on purpose, and checks that it catches or fixes them. It is part of
 
 - [x] oxfmt fixes `.md`, `.ts`, `.tsx`, `.json`, `.yaml` and `.css`, and a
       second run changes nothing.
-- [x] oxfmt sorts imports, and never moves one that has no name.
+- [x] oxfmt sorts imports, but never moves one with no name, or the comment that
+      opens a file. That comment needs a blank line after it.
 - [x] oxfmt leaves `fixtures/audiobooks/`, `.agents/` and `routeTree.gen.ts`
       alone.
 - [x] markdownlint catches a second `#` heading, a code block with no language

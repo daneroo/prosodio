@@ -1,6 +1,7 @@
 // Entry point for sparse VTT–EPUB alignment: align every book of a root and
 // keep the counts, align a few, compare two lists of matching steps, or measure
 // what each step matches by chance.
+
 import process from "node:process";
 import { styleText } from "node:util";
 

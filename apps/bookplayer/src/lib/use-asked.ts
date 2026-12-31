@@ -3,6 +3,7 @@
  * count that goes up each time to ask at once, for an effect to depend on. It
  * does so by itself when the page is looked at again.
  */
+
 import { useCallback, useEffect, useState } from "react";
 
 export function useAsked(): [asked: number, askAgain: () => void] {

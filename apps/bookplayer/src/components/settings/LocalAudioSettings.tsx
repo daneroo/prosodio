@@ -1,5 +1,6 @@
 /** The settings panel's Audio group in local mode, where Bookplayer plays the
  *  audio itself: skips, speed and volume. Play is on the bottom bar. */
+
 import { FastForward, RotateCcw, RotateCw, Volume2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 

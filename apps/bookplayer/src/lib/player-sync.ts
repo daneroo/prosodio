@@ -1,11 +1,3 @@
-import {
-  activeTokenAt,
-  buildSegPathIndex,
-  epubSeqAtDomPoint,
-  segIndexForTextNode,
-  vttSeqForEpubSeq,
-} from "@prosodio/align/browser";
-import type { SegPathIndex } from "@prosodio/align/browser";
 /**
  * Player-view sync core (plan thoughts/plans/player-sync-core.md, S1/S2): owns
  * the alignment artifact fetch + prepare pass and derives the active
@@ -14,6 +6,15 @@ import type { SegPathIndex } from "@prosodio/align/browser";
  * subscribes to this state (`prepared`/`activeTokenSeq`/`activeCueIndex`)
  * instead of deriving it itself — see TranscriptPanel's own header comment.
  */
+
+import {
+  activeTokenAt,
+  buildSegPathIndex,
+  epubSeqAtDomPoint,
+  segIndexForTextNode,
+  vttSeqForEpubSeq,
+} from "@prosodio/align/browser";
+import type { SegPathIndex } from "@prosodio/align/browser";
 import { useEffect, useMemo, useState } from "react";
 
 import { fetchArtifact, prepareAlignment } from "#/lib/alignment-client";

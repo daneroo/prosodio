@@ -7,6 +7,7 @@
  *
  * Dev-gated like the other lab pages.
  */
+
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 

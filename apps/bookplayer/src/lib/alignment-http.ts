@@ -2,6 +2,7 @@
  * The HTTP answer for one alignment: 304 when the browser already has this
  * content, else the bytes, gzipped when the client accepts it.
  */
+
 import type { AlignmentBytes } from "./alignment-bytes.ts";
 
 export function alignmentResponse(

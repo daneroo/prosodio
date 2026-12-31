@@ -2,6 +2,7 @@
  * Nitro-native /api/alignment/:bookId handler: a book's alignment for the
  * player and Locate, from memory when it is one of the last few used.
  */
+
 import { defineHandler } from "nitro/h3";
 
 import { computeAlignment } from "#/lib/alignment-bytes";

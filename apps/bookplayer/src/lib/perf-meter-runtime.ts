@@ -8,6 +8,7 @@
  * run nothing is read or sorted: frames, highlights and long frames are only
  * appended, and the run is summarised once, at its end.
  */
+
 import {
   formatSummary,
   medianFrameMs,

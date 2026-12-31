@@ -21,6 +21,7 @@
  * Pure DOM API only (no jsdom/node imports) so this module ships in the
  * browser bundle unmodified, alongside epub-dom-path.ts.
  */
+
 import { resolveNodeAtPath } from "./epub-dom-path.ts";
 import type { DomPathNodeResult, SegPath } from "./epub-dom-path.ts";
 

@@ -3,6 +3,7 @@
  * is their one owner: it stores them, for all books, and the settings panel
  * changes them here. An open reader listens and applies them to its book.
  */
+
 import {
   READER_THEME_ATTR,
   READER_THEME_KEY,

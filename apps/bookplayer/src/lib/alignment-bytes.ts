@@ -4,6 +4,7 @@
  * (alignment-memory.ts). @prosodio/align is imported dynamically so jsdom
  * never enters a client module graph.
  */
+
 import { readFileSync } from "node:fs";
 
 /** What one book's alignment is computed from. */

@@ -10,6 +10,7 @@
  * at every directory level — recognition there is classification only and
  * never affects which files become a book.
  */
+
 import { createHash } from "node:crypto";
 import { readdirSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";

@@ -23,6 +23,7 @@
  * 100% — any failed > 0 renders as a bug signal (`error`, unmissable), never as
  * a neutral percentage.
  */
+
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 

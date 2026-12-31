@@ -2,6 +2,7 @@
  * Nitro-native /api/lab/alignment/:bookId handler: a book's alignment for its
  * page in the lab, computed on every visit.
  */
+
 import { defineHandler } from "nitro/h3";
 
 import { computeAlignment } from "#/lib/alignment-bytes";

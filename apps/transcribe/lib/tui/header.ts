@@ -2,6 +2,7 @@
  * The header box's contents: the logo title and the Books and Clean lines,
  * each with a short form for narrow panes.
  */
+
 import { C, LOGO_RUST, type Seg, s, segLen } from "./draw.tsx";
 import { formatCount, formatSize } from "./format.ts";
 import type { LibraryTotals, Storage } from "./library.ts";

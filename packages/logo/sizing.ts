@@ -9,6 +9,7 @@
  * - tile size: the side, px, of a tile; what `<LogoTile size>` sets.
  * - logo size on a tile: the logo size the logo inside a tile is drawn at.
  */
+
 import type { Logo, LogoParams } from "./geometry.ts";
 import { bareFrame, bareViewBox, drawLogo } from "./geometry.ts";
 

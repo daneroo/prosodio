@@ -8,6 +8,7 @@
  * transcript panel's header keep over theirs, and it stays left of the bottom
  * bar's settings icon. A long list of search results draws over it.
  */
+
 import { Link2, Link2Off } from "lucide-react";
 
 interface LinkToggleProps {

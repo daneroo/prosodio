@@ -3,6 +3,7 @@
  * second-based cues for the client. @prosodio/vtt owns parsing (and its zod
  * schemas stay server-side); every classified VTT type carries cues.
  */
+
 import { readFileSync } from "node:fs";
 
 import type { BookRecord } from "@prosodio/corpus";

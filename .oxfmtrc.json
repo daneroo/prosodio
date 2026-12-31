@@ -4,7 +4,9 @@
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 80,
   "proseWrap": "always",
-  // Imports with no name (`import "./setup"`) keep their place.
+  // Imports with no name (`import "./setup"`) keep their place. A comment moves
+  // with the import right below it, so an opening comment needs a blank line
+  // after it.
   "sortImports": true,
   // Keep package.json fields in the order we wrote them.
   "sortPackageJson": false,

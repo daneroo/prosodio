@@ -1,10 +1,11 @@
-import { LogoTile } from "@prosodio/logo-ui";
 /**
  * Board 1 · Studies: one variable at a time, the settled value marked ●.
  * Claude Design's "Studies · settled", drawn from `drawLogo` (S1–S5) and
  * `placeOnTile` (S6) through LogoTile. The study values are lab content;
  * the settled ones are the package defaults.
  */
+
+import { LogoTile } from "@prosodio/logo-ui";
 import {
   FIT_DEFAULTS,
   LOGO_DEFAULTS,

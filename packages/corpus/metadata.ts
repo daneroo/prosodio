@@ -4,6 +4,7 @@
  * the title tag is absent. Pure — no I/O, so the decision is testable
  * without touching a filesystem or spawning ffprobe.
  */
+
 import type { ProbeResult } from "./ffprobe.ts";
 import { parseBasename } from "./scan.ts";
 import type { BookSeries } from "./types.ts";

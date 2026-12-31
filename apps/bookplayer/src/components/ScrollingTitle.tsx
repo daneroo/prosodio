@@ -3,6 +3,7 @@
  * when its text changes, then rests. One that fits never moves, and none does
  * when the system asks for reduced motion.
  */
+
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 

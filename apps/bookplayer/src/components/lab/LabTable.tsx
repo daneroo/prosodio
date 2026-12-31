@@ -1,4 +1,3 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
 /**
  * Shared table shell for `/lab` list surfaces (plan
  * thoughts/plans/lab-routes-refined.md, S1b; decisions D9/D10). Extracted
@@ -22,6 +21,8 @@ import { ChevronDown, ChevronRight } from "lucide-react";
  * it, and clicking it again reverses. Rows otherwise stay in the caller's
  * order.
  */
+
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
 

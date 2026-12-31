@@ -1,6 +1,7 @@
 /** The settings panel's groups in the player, the same from either bar: the
  *  Audio group is the player mode's own, last, so it is nearest the bottom
  *  bar. */
+
 import type { ReactNode } from "react";
 
 import { AppSettings } from "#/components/settings/AppSettings";

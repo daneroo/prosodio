@@ -5,6 +5,7 @@
  * and the step's start time for the run box. Time comes from the dependency
  * object (`now`, `after`), so tests drive it.
  */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { TranscribeTuiDeps } from "./deps.ts";

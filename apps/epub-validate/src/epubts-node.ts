@@ -6,6 +6,7 @@
 // some valid books fail to open: those with <opf:metadata> inside an unprefixed
 // <package>. When LinkeDOM fails for any reason, the book is tried once more
 // with jsdom. The domParser that worked is recorded, so the report shows it.
+
 import { buildParserOutput } from "./adapter.ts";
 import type { ParserOutput } from "./schema.ts";
 

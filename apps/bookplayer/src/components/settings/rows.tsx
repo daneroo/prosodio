@@ -2,6 +2,7 @@
  * What the settings panel's groups are made of: a titled group, and one row
  * per setting with its icon and name at the left and its control at the right.
  */
+
 import { Minus, Plus } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useId } from "react";

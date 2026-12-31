@@ -8,6 +8,7 @@
  * included, gets a tap or a key. Its backdrop is clear, so the page stays
  * readable. A `<form method="dialog">` inside closes it on submit.
  */
+
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 

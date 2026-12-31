@@ -1,4 +1,3 @@
-import type { ScanFinding, ScanFindingCode } from "@prosodio/corpus";
 /**
  * /lab/corpora — corpus diagnostics surface (plan
  * thoughts/plans/lab-routes-refined.md, S2b; decisions D2/D2b/D9/D10). The
@@ -13,6 +12,8 @@ import type { ScanFinding, ScanFindingCode } from "@prosodio/corpus";
  * extracted to components/lab/BookDetail.tsx, along with MatchBadge and
  * formatBytes, for the S3 Audiobooks/Epub/VTT pages to reuse).
  */
+
+import type { ScanFinding, ScanFindingCode } from "@prosodio/corpus";
 import { createFileRoute } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";

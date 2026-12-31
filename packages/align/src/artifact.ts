@@ -9,6 +9,7 @@
 // Wire principle: row objects only for small tables (spans, gaps, spines,
 // metrics); plain parallel JSON `number[]` columns for cue- and
 // token-scale data. No base64, no typed arrays on the wire.
+
 import { z } from "zod";
 
 import type { BookAlignment } from "./align-book.ts";

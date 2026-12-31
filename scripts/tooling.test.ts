@@ -3,6 +3,7 @@
  * own config files. The bad samples are piped in, so no bad file is ever
  * written in the repo. What each tool is for: docs/tooling.md.
  */
+
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -49,13 +50,33 @@ describe("oxfmt fixes a badly formatted file", () => {
   });
 });
 
-test("oxfmt sorts imports, but not around one with no name", async () => {
+test("oxfmt sorts imports, below an opening comment, but not one with no name", async () => {
   const sorted = 'import { a } from "a";\nimport { b } from "b";\n\na(b);\n';
   const unsorted = 'import { b } from "b";\nimport { a } from "a";\n\na(b);\n';
   expect((await format("sample.ts", unsorted)).stdout).toBe(sorted);
 
+  const opening = "/** What this file is for. */\n\n";
+  expect((await format("sample.ts", opening + unsorted)).stdout).toBe(
+    opening + sorted,
+  );
+
   const effects = 'import "./z";\nimport "./a";\n';
   expect((await format("sample.ts", effects)).stdout).toBe(effects);
+});
+
+test("every opening comment has a blank line before the first import", async () => {
+  // Without it, sorting the imports can carry the comment down with one.
+  const listed = await run(["git", "ls-files", "*.ts", "*.tsx"], "");
+  const files = listed.stdout.split("\n").filter((file) => file !== "");
+  const glued = await Promise.all(
+    files.map(async (file) => {
+      const source = await Bun.file(join(ROOT, file)).text();
+      return /^(?:#!.*\n)?(?:\/\*[\s\S]*?\*\/\n|(?:\/\/.*\n)+)import\b/.test(
+        source,
+      );
+    }),
+  );
+  expect(files.filter((_, i) => glued[i])).toEqual([]);
 });
 
 describe("oxfmt leaves alone", () => {
@@ -182,14 +203,17 @@ function format(file: string, contents: string) {
   return run(["oxfmt", "--stdin-filepath", file], contents);
 }
 
-/** Runs one of the repo's own tools at the root, as `bun run ci` does. */
+/** Runs a tool at the root, as `bun run ci` does: the repo's own, or git. */
 async function run([tool, ...args]: [string, ...Array<string>], stdin: string) {
-  const child = Bun.spawn([join(ROOT, "node_modules", ".bin", tool), ...args], {
-    cwd: ROOT,
-    stdin: new Blob([stdin]),
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  const child = Bun.spawn(
+    [tool === "git" ? tool : join(ROOT, "node_modules", ".bin", tool), ...args],
+    {
+      cwd: ROOT,
+      stdin: new Blob([stdin]),
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),

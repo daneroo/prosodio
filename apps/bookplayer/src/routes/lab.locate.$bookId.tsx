@@ -12,6 +12,7 @@
  * simplest interaction that keeps the report on screen always matching the
  * selected source (D10).
  */
+
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 

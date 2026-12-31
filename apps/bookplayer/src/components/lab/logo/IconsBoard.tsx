@@ -5,6 +5,7 @@
  * so their pixels can be judged. An <img> shows one frame of favicon.ico,
  * the browser's pick.
  */
+
 import { ICONS, PNG_ICONS } from "@prosodio/logo";
 
 import { Board, Card, MONO } from "./board";

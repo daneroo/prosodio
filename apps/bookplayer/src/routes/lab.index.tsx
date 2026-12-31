@@ -6,6 +6,7 @@
  *
  * Dev-gated the same way as lab.tsx and the two locate pages.
  */
+
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/lab/")({

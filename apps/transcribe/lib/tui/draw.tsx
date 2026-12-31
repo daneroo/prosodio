@@ -3,6 +3,7 @@
  * Drawing primitives of the transcribe TUI: the palette, styled text
  * segments, a one-row line and a rounded panel with a hand-drawn top edge.
  */
+
 import { TextAttributes } from "@opentui/core";
 import { TILE_SCHEMES } from "@prosodio/logo";
 import type { ReactNode } from "react";

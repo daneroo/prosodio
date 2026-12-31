@@ -1,3 +1,11 @@
+/**
+ * The EPUB TOC lab's measurements, shared by /lab/epubtoc and
+ * /lab/epubtoc/$bookId. Runs the player's chapter code (the ebook chapters
+ * policy and the chapter adapter) on one book in the browser, with
+ * diagnostics the player never needs: both TOC sources, every candidate,
+ * where epub.js's own reading lands today, rescue counts and text offsets.
+ */
+
 import {
   bookPaths,
   checkChapterTargets,
@@ -13,13 +21,6 @@ import type {
   TocLoad,
   TocSource,
 } from "#/lib/ebook-chapter-adapter";
-/**
- * The EPUB TOC lab's measurements, shared by /lab/epubtoc and
- * /lab/epubtoc/$bookId. Runs the player's chapter code (the ebook chapters
- * policy and the chapter adapter) on one book in the browser, with
- * diagnostics the player never needs: both TOC sources, every candidate,
- * where epub.js's own reading lands today, rescue counts and text offsets.
- */
 import {
   CANDIDATES,
   candidateHolds,

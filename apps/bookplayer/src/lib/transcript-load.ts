@@ -4,6 +4,7 @@
  * the transcript panel's cues view when the alignment isn't ready. A React
  * hook, so its lifecycle test runs under JSDOM.
  */
+
 import { useEffect, useState } from "react";
 
 import type { TranscriptCue } from "#/lib/transcript";

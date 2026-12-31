@@ -10,6 +10,7 @@
  * server, which prints it in its terminal. Press play first, then ▶. Nothing
  * to copy on the measuring device.
  */
+
 import { useEffect, useRef, useState } from "react";
 
 import { formatRow } from "#/lib/perf-meter";

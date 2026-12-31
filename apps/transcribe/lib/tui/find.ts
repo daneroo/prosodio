@@ -3,6 +3,7 @@
  * Untranscribed sort, and the Transcribed order. Pure rules, no drawing
  * (specs #86, #95).
  */
+
 import type { Book, TranscribedBook } from "./library.ts";
 
 export type Sort = "newest" | "oldest" | "a-z" | "z-a";

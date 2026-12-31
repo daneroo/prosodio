@@ -3,6 +3,7 @@
  * Entry of `transcribe.ts --tui`: the real dependencies, the alternate
  * screen, and process exit once the screen quits.
  */
+
 import { createCliRenderer } from "@opentui/core";
 import { createRoot } from "@opentui/react";
 

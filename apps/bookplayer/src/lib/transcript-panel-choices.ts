@@ -3,6 +3,7 @@
  * whether the alignment view shows steps. Global, not per book, and kept in
  * localStorage. A visit (player-visit.ts) has its own, forgotten with it.
  */
+
 import { useCallback, useEffect, useState } from "react";
 
 import type { TranscriptView } from "#/lib/player-rules";

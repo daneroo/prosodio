@@ -1,14 +1,3 @@
-import type {
-  DomTokenLocator,
-  SectionParityResult,
-  SegPath,
-} from "@prosodio/align/browser";
-import {
-  checkSectionParity,
-  diagnoseRangeFromDomPath,
-  normalizeText,
-} from "@prosodio/align/browser";
-import type { Book, Contents, Rendition } from "epubjs";
 /**
  * epub.js reader. Owns the whole epubjs lifecycle (dynamic client-only
  * import) and pushes state up through callbacks; the player view owns the
@@ -21,6 +10,18 @@ import type { Book, Contents, Rendition } from "epubjs";
  * - on resize, the active search target is re-displayed so a reflow cannot
  *   lose the match (the desktop-to-mobile bug from visual review)
  */
+
+import type {
+  DomTokenLocator,
+  SectionParityResult,
+  SegPath,
+} from "@prosodio/align/browser";
+import {
+  checkSectionParity,
+  diagnoseRangeFromDomPath,
+  normalizeText,
+} from "@prosodio/align/browser";
+import type { Book, Contents, Rendition } from "epubjs";
 import { useEffect, useRef } from "react";
 
 import {

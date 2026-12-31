@@ -1,5 +1,3 @@
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { Captions, Highlighter, Underline } from "lucide-react";
 /**
  * Transcript panel: lists the cues beside the ebook panel and follows the
  * audio position. Its two views are the same rows (lib/transcript-rows.ts);
@@ -9,6 +7,9 @@ import { Captions, Highlighter, Underline } from "lucide-react";
  * PlayerView). A pure subscriber: PlayerView's usePlayerSync hook owns the
  * artifact fetch/prepare and the active-token/cue derivation.
  */
+
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { Captions, Highlighter, Underline } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 

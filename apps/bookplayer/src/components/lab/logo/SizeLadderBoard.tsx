@@ -5,6 +5,7 @@
  * tile; a tile's logo size is its size × the logo width on a tile. Claude
  * Design's "Size ladder · rendered at 1×", less its 3-arcs-everywhere row.
  */
+
 import {
   TILE_SCHEME,
   TILE_SCHEMES,

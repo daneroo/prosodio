@@ -3,6 +3,7 @@
  * clicked word). Pure: no React, no DOM, no epub.js; types only from the
  * alignment client and the sync core.
  */
+
 import { tokenRaw } from "@prosodio/align/browser";
 
 import type { PreparedAlignment } from "./alignment-client.ts";

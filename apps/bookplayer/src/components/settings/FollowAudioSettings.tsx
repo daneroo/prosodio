@@ -1,5 +1,6 @@
 /** The settings panel's Audio group in follow mode, where the audio is
  *  another client's: how far to lead it, and how to stop following it. */
+
 import { useNavigate } from "@tanstack/react-router";
 import { MoveHorizontal, createLucideIcon } from "lucide-react";
 

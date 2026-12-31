@@ -1,5 +1,3 @@
-import type { BookRecord, ScanFinding } from "@prosodio/corpus";
-
 /**
  * Library index types. All paths are relative to the active root's dirs and
  * stay server-side; clients only ever see ids and derived asset URLs.
@@ -10,6 +8,9 @@ import type { BookRecord, ScanFinding } from "@prosodio/corpus";
  * package, not through here. BookCache and LibraryIndex stay app-side:
  * cache/serving concerns, not corpus truth.
  */
+
+import type { BookRecord, ScanFinding } from "@prosodio/corpus";
+
 import type { RootName } from "./config.ts";
 
 export interface LibraryIndex {

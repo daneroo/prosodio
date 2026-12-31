@@ -1,4 +1,5 @@
 /** Coarse process RSS telemetry for the private-corpus burn-in script. */
+
 import { defineHandler } from "nitro/h3";
 
 export function serveMemoryUsage(): Response {

@@ -12,6 +12,7 @@
  * is refused (seen on the device, 2026-10-05; WebKit bug 254545 reports the
  * NotAllowedError). So every tap reconciles too, re-acquiring a lost lock.
  */
+
 import { useEffect } from "react";
 
 /** The part of `WakeLockSentinel` used here. */

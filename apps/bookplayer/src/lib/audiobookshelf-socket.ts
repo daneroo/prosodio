@@ -4,6 +4,7 @@
  * `user_item_progress_updated` events into ticks. The socket factory is
  * injected so tests drive it with a fake.
  */
+
 import { z } from "zod";
 
 export type SocketStatus =

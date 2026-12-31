@@ -3,6 +3,7 @@
  * link into the player. A book can have tens of thousands, so only the rows on
  * screen exist, and a row's content is asked for when it shows.
  */
+
 import type { Excerpt } from "@prosodio/align/excerpt";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
