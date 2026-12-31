@@ -1,3 +1,4 @@
+import { TILE_SCHEMES, tileStyle } from "@prosodio/logo";
 /**
  * Board 0 · Construction: the settled logo on a large tile with its guides
  * (pilcrow top, bowl centre, arc centre, stem midpoint, tile centre,
@@ -16,7 +17,6 @@ import {
   placeOnTile,
   round,
 } from "@prosodio/logo/construction";
-import { TILE_SCHEMES, tileStyle } from "@prosodio/logo";
 
 import { Board, Card, MONO } from "./board";
 

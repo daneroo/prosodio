@@ -10,8 +10,8 @@
  */
 import { z } from "zod";
 
-import { getLibrary } from "#/lib/library";
 import type { AudiobookshelfConfig, BookplayerConfig } from "#/lib/config";
+import { getLibrary } from "#/lib/library";
 
 export interface AudiobookshelfItem {
   id: string;

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { fixturePaths } from "./fixture-paths.ts";
 import { buildVttSequence } from "./vtt-sequence.ts";
 

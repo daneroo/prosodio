@@ -1,3 +1,4 @@
+import type { AlignmentArtifact } from "./artifact.ts";
 /**
  * Browser-safe derive helpers over AlignmentArtifact: per-token times, epub
  * sequence numbers, per-cue aggregates, active-token lookup, and the two
@@ -13,7 +14,6 @@
  * this file.
  */
 import { interpolateWordTimes } from "./cue-times.ts";
-import type { AlignmentArtifact } from "./artifact.ts";
 import type { DomTokenLocator } from "./epub-dom-path.ts";
 
 /**

@@ -26,8 +26,8 @@ is ticked once it has been checked with the new tool.
 - `check` runs TypeScript 7. Config: `tsconfig.json`.
 - `test` runs `bun test`.
 
-Style: 80 columns, and Markdown paragraphs are wrapped (`proseWrap: always`).
-How we write Markdown: [markdown.md](markdown.md).
+Style: 80 columns, sorted imports, and Markdown paragraphs are wrapped
+(`proseWrap: always`). How we write Markdown: [markdown.md](markdown.md).
 
 ## VS Code
 
@@ -55,6 +55,7 @@ are wrong on purpose, and checks that it catches or fixes them. It is part of
 
 - [x] oxfmt fixes `.md`, `.ts`, `.tsx`, `.json`, `.yaml` and `.css`, and a
       second run changes nothing.
+- [x] oxfmt sorts imports, and never moves one that has no name.
 - [x] oxfmt leaves `fixtures/audiobooks/`, `.agents/` and `routeTree.gen.ts`
       alone.
 - [x] markdownlint catches a second `#` heading, a code block with no language

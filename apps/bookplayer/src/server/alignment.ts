@@ -4,9 +4,9 @@
  * player and Locate, always computed for a book's page in the lab.
  */
 import { alignmentResponse } from "#/lib/alignment-http";
+import type { ReadAlignment } from "#/lib/alignment-memory";
 import { assetPath, jsonError } from "#/lib/media";
 import { resolveBook } from "#/server/assets";
-import type { ReadAlignment } from "#/lib/alignment-memory";
 
 export async function serveAlignment(
   bookId: string,

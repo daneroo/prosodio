@@ -10,6 +10,7 @@
 import { statSync } from "node:fs";
 
 import { formatBytes } from "#/components/lab/format";
+
 import type { AlignmentBytes, AlignmentSource } from "./alignment-bytes.ts";
 
 export type ReadAlignment = (

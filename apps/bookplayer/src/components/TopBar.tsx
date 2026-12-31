@@ -1,3 +1,5 @@
+import { LOCKUP, LOCKUP_COLORS } from "@prosodio/logo";
+import { LogoLockup, LogoSM } from "@prosodio/logo-ui";
 /**
  * The top bar, the same on every page: the logo as the link home, where you
  * are, then the page's actions on the right and the settings icon last. It knows
@@ -5,9 +7,6 @@
  */
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-
-import { LOCKUP, LOCKUP_COLORS } from "@prosodio/logo";
-import { LogoLockup, LogoSM } from "@prosodio/logo-ui";
 
 import { PerfMeter } from "#/components/PerfMeter";
 import { AppSettings } from "#/components/settings/AppSettings";

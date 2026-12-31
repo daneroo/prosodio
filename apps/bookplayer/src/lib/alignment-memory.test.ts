@@ -10,8 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { computeAlignment, encodeAlignment } from "./alignment-bytes.ts";
-import { createAlignmentMemory } from "./alignment-memory.ts";
 import type { AlignmentBytes, AlignmentSource } from "./alignment-bytes.ts";
+import { createAlignmentMemory } from "./alignment-memory.ts";
 
 const tempDirs: Array<string> = [];
 afterEach(() => {

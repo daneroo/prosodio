@@ -1,3 +1,4 @@
+import { epubLocatorAt } from "@prosodio/align/browser";
 import { BookOpenText, Columns2 } from "lucide-react";
 import {
   Suspense,
@@ -9,15 +10,25 @@ import {
 } from "react";
 import type { FormEvent, ReactNode } from "react";
 
-import { epubLocatorAt } from "@prosodio/align/browser";
-
 import { EbookChapterLine } from "#/components/EbookChapterLine";
 import { EMPTY_SEARCH, NO_PAGE_TURNS } from "#/components/EpubReader";
+import type {
+  LocateResult,
+  PageTurns,
+  ReaderController,
+  SearchState,
+  WordActivatePoint,
+} from "#/components/EpubReader";
 import { LinkToggle } from "#/components/LinkToggle";
 import { ScrollingTitle } from "#/components/ScrollingTitle";
 import { SearchPanel } from "#/components/SearchPanel";
 import { TopBar } from "#/components/TopBar";
 import { TranscriptPanel } from "#/components/TranscriptPanel";
+import { NO_CHAPTER_SNAPSHOT } from "#/lib/ebook-chapters";
+import type {
+  EbookChapterId,
+  EbookChapterSnapshot,
+} from "#/lib/ebook-chapters";
 import {
   ebookNavigationEnabled,
   playerModeFor,
@@ -29,24 +40,12 @@ import {
   showsLinkToggle,
 } from "#/lib/player-rules";
 import type { EbookNavigation, Effect } from "#/lib/player-rules";
-import { tokenInfoAt } from "#/lib/token-info";
 import { seekTargetForBookPoint, usePlayerSync } from "#/lib/player-sync";
 import type { ActiveTokenInfo } from "#/lib/player-sync";
-import { NO_CHAPTER_SNAPSHOT } from "#/lib/ebook-chapters";
-import type {
-  EbookChapterId,
-  EbookChapterSnapshot,
-} from "#/lib/ebook-chapters";
+import { tokenInfoAt } from "#/lib/token-info";
 import { useTranscriptPanelChoices } from "#/lib/transcript-panel-choices";
 import { useWakeLock } from "#/lib/wake-lock";
 import type { BookRow } from "#/server/library";
-import type {
-  LocateResult,
-  PageTurns,
-  ReaderController,
-  SearchState,
-  WordActivatePoint,
-} from "#/components/EpubReader";
 
 type LocateFailure = Extract<LocateResult, { ok: false }>;
 

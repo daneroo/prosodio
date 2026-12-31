@@ -11,12 +11,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
+import { LabTable } from "#/components/lab/LabTable";
+import type { LabColumn } from "#/components/lab/LabTable";
+import { MatchBadge } from "#/components/lab/MatchBadge";
 import { formatDuration } from "#/lib/browse";
 import { fetchScanReport, fetchTranscript } from "#/server/library";
-import { LabTable } from "#/components/lab/LabTable";
-import { MatchBadge } from "#/components/lab/MatchBadge";
 import type { ScanReportBookRow } from "#/server/library";
-import type { LabColumn } from "#/components/lab/LabTable";
 
 export const Route = createFileRoute("/lab/vtt/")({
   component: VttRoute,

@@ -9,6 +9,7 @@ import { useRef } from "react";
 
 import { formatDuration } from "#/lib/browse";
 import { stepBackground } from "#/lib/step-display";
+
 import { formatCount } from "./format.ts";
 import { OpenInPlayer } from "./OpenInPlayer.tsx";
 

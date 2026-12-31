@@ -6,6 +6,7 @@
  * epub.js: types only from the alignment client.
  */
 import type { PreparedAlignment } from "#/lib/alignment-client";
+
 import { lastStartedIndex } from "./cues.ts";
 
 /** Skipped ebook words from which a gap note gets a row of its own; a shorter

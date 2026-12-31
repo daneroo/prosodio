@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { secondsToVttTime, vttTimeToSeconds } from "./vtt-time";
 
 describe("vttTimeToSeconds", () => {

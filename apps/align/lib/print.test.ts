@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+
 import type { MeasuredWithWrongBook } from "@prosodio/align/chance";
 import { gapSizes, type BookCounts } from "@prosodio/align/evaluation";
+
 import {
   bookLine,
   chanceLines,

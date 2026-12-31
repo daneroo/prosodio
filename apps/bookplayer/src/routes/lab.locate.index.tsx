@@ -26,14 +26,14 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
-import { fetchArtifact } from "#/lib/alignment-client";
-import { sweepBook } from "#/lib/locate-sweep";
-import { fetchLibrary } from "#/server/library";
 import { formatTimestamp } from "#/components/lab/format";
 import { LabTable } from "#/components/lab/LabTable";
-import type { SweepReport, SweepSource } from "#/lib/locate-sweep";
-import type { BookRow } from "#/server/library";
 import type { LabColumn } from "#/components/lab/LabTable";
+import { fetchArtifact } from "#/lib/alignment-client";
+import { sweepBook } from "#/lib/locate-sweep";
+import type { SweepReport, SweepSource } from "#/lib/locate-sweep";
+import { fetchLibrary } from "#/server/library";
+import type { BookRow } from "#/server/library";
 
 export const Route = createFileRoute("/lab/locate/")({
   component: DevSweepRoute,

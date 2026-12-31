@@ -1,3 +1,5 @@
+import { TILE_SCHEMES, tileStyle } from "@prosodio/logo";
+import type { TileSchemeKey } from "@prosodio/logo";
 /**
  * /lab/logo — the Logo judged by eye (spec #25), in three sections of
  * collapsible boards (`components/lab/logo/board.tsx`). First the SM logo's
@@ -21,9 +23,9 @@ import {
   staffPositionCount,
 } from "@prosodio/logo-ui";
 import type { HeroOpening, StaffNotes } from "@prosodio/logo-ui";
-import { TILE_SCHEMES, tileStyle } from "@prosodio/logo";
-import type { TileSchemeKey } from "@prosodio/logo";
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
 import { Board, Card } from "#/components/lab/logo/board";
 import { ColourwayBoard } from "#/components/lab/logo/ColourwayBoard";
@@ -32,8 +34,6 @@ import { IconsBoard } from "#/components/lab/logo/IconsBoard";
 import { LockupBoard } from "#/components/lab/logo/LockupBoard";
 import { SizeLadderBoard } from "#/components/lab/logo/SizeLadderBoard";
 import { StudiesBoard } from "#/components/lab/logo/StudiesBoard";
-import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
 
 export const Route = createFileRoute("/lab/logo/")({
   component: LogoRoute,

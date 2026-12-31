@@ -1,3 +1,4 @@
+import type { MatchClass } from "@prosodio/corpus";
 /**
  * /lab/epub — books with an epub (plan thoughts/plans/lab-routes-refined.md,
  * S3; decisions D1/D2b/D9/D10). List-first, no detail view; match-quality
@@ -9,13 +10,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
-import { fetchScanReport } from "#/server/library";
 import { formatBytes } from "#/components/lab/format";
 import { LabTable } from "#/components/lab/LabTable";
-import { MatchBadge } from "#/components/lab/MatchBadge";
-import type { MatchClass } from "@prosodio/corpus";
-import type { ScanReportBookRow } from "#/server/library";
 import type { LabColumn } from "#/components/lab/LabTable";
+import { MatchBadge } from "#/components/lab/MatchBadge";
+import { fetchScanReport } from "#/server/library";
+import type { ScanReportBookRow } from "#/server/library";
 
 export const Route = createFileRoute("/lab/epub/")({
   component: EpubRoute,

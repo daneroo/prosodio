@@ -5,19 +5,19 @@ import { join } from "node:path";
 
 import { buildInventory, type HashedOccurrence } from "./corpus.ts";
 import {
-  comparisonResultSchema,
-  parserOutputSchema,
-  type ComparisonResult,
-  type ParserName,
-  type ParserOutput,
-} from "./schema.ts";
-import {
   sanitizeTempPaths,
   writeReport,
   type ParserPair,
   type ReportInput,
   type RunProvenance,
 } from "./report-writer.ts";
+import {
+  comparisonResultSchema,
+  parserOutputSchema,
+  type ComparisonResult,
+  type ParserName,
+  type ParserOutput,
+} from "./schema.ts";
 
 // 64-char content hashes for five distinct books.
 const SHA = {

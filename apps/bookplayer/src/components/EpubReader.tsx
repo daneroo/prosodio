@@ -1,3 +1,14 @@
+import type {
+  DomTokenLocator,
+  SectionParityResult,
+  SegPath,
+} from "@prosodio/align/browser";
+import {
+  checkSectionParity,
+  diagnoseRangeFromDomPath,
+  normalizeText,
+} from "@prosodio/align/browser";
+import type { Book, Contents, Rendition } from "epubjs";
 /**
  * epub.js reader. Owns the whole epubjs lifecycle (dynamic client-only
  * import) and pushes state up through callbacks; the player view owns the
@@ -11,18 +22,6 @@
  *   lose the match (the desktop-to-mobile bug from visual review)
  */
 import { useEffect, useRef } from "react";
-
-import type {
-  DomTokenLocator,
-  SectionParityResult,
-  SegPath,
-} from "@prosodio/align/browser";
-import {
-  checkSectionParity,
-  diagnoseRangeFromDomPath,
-  normalizeText,
-} from "@prosodio/align/browser";
-import type { Book, Contents, Rendition } from "epubjs";
 
 import {
   NO_EBOOK_CHAPTERS,
@@ -52,10 +51,10 @@ import {
   wheelPixels,
 } from "#/lib/page-swipe";
 import type { PageDirection } from "#/lib/page-swipe";
-import { resolveTextLink } from "#/lib/text-link";
 import { markHighlight, setWordTrailCopyCount } from "#/lib/perf-meter-runtime";
 import { FONT_STACKS, readerSettings } from "#/lib/reader-settings";
 import { readEbookColors } from "#/lib/reader-theme";
+import { resolveTextLink } from "#/lib/text-link";
 
 export interface SearchResult {
   cfi: string;

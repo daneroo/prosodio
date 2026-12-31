@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { ProbeFn, ProbeResult } from "@prosodio/corpus";
+
 import {
   exitCode,
   HintsUsageError,

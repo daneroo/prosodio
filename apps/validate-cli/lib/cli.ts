@@ -25,8 +25,6 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
-import pLimit from "p-limit";
-
 import { resolveRoot, resolveRoots } from "@prosodio/config";
 import {
   basenameFallbackFinding,
@@ -43,6 +41,7 @@ import type {
   ProbeFn,
   ScanFinding,
 } from "@prosodio/corpus";
+import pLimit from "p-limit";
 
 export const USAGE =
   "usage: validate <fixtures|private|path> [--no-probe] [--json] [--record-mtimes]";

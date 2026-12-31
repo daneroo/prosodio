@@ -3,8 +3,8 @@
  * per setting with its icon and name at the left and its control at the right.
  */
 import { Minus, Plus } from "lucide-react";
-import { useId } from "react";
 import type { LucideIcon } from "lucide-react";
+import { useId } from "react";
 import type { ReactNode } from "react";
 
 export function SettingsGroup({

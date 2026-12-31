@@ -3,6 +3,8 @@ import { existsSync, readdirSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { config } from "./config.ts";
 import {
   createRunWorkDir,
   createUniqueRunWorkDir,
@@ -11,7 +13,6 @@ import {
   type RunDeps,
   runWhisper,
 } from "./runners.ts";
-import { config } from "./config.ts";
 
 const mockConfig: RunConfig = {
   input: "test.mp3",

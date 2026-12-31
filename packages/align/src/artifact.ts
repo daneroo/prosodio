@@ -10,6 +10,7 @@
 // metrics); plain parallel JSON `number[]` columns for cue- and
 // token-scale data. No base64, no typed arrays on the wire.
 import { z } from "zod";
+
 import type { BookAlignment } from "./align-book.ts";
 import { config } from "./config.ts";
 

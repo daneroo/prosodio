@@ -5,6 +5,7 @@ import {
   type ProvenanceTranscription,
   type VttCue,
 } from "@prosodio/vtt";
+
 import { interpolateWordTimes } from "./cue-times.ts";
 import { normalizeText } from "./normalize.ts";
 

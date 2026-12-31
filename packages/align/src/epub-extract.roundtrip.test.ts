@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { config } from "./config.ts";
 import { diagnoseRangeFromDomPath } from "./epub-dom-path.ts";
 import {

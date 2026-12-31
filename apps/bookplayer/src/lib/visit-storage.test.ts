@@ -1,13 +1,14 @@
 /** What a visit and a normal opening read and write in localStorage, through
  *  the two hooks of the player that use it. */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+
+import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { JSDOM } from "jsdom";
+import type { Root } from "react-dom/client";
 
 import { useAudioTransport } from "#/lib/audio-transport";
 import { useTranscriptPanelChoices } from "#/lib/transcript-panel-choices";
-import type { Root } from "react-dom/client";
 
 const AUDIO_KEY = "bookplayer:book:audio";
 const PANEL_KEYS = [

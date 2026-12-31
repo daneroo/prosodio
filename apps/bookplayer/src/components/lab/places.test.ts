@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
-import { countBook, gapSizes, wordsOverTime } from "@prosodio/align/evaluation";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
+import { countBook, gapSizes, wordsOverTime } from "@prosodio/align/evaluation";
 
+import { prepareAlignment } from "#/lib/alignment-client";
+import type { PreparedAlignment } from "#/lib/alignment-client";
+import { playerVisit } from "#/lib/player-visit";
+
+import { evaluatedArtifact } from "./evaluated-artifact.ts";
 import {
   gapsInAudioBar,
   gapsOfSize,
@@ -11,10 +16,6 @@ import {
   placeVisitTime,
   placesOf,
 } from "./places.ts";
-import { evaluatedArtifact } from "./evaluated-artifact.ts";
-import { prepareAlignment } from "#/lib/alignment-client";
-import { playerVisit } from "#/lib/player-visit";
-import type { PreparedAlignment } from "#/lib/alignment-client";
 
 /** `[step, vttStart, epubStart, width]` */
 type SpanSpec = [number, number, number, number];

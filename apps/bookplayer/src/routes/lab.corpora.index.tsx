@@ -1,3 +1,4 @@
+import type { ScanFinding, ScanFindingCode } from "@prosodio/corpus";
 /**
  * /lab/corpora — corpus diagnostics surface (plan
  * thoughts/plans/lab-routes-refined.md, S2b; decisions D2/D2b/D9/D10). The
@@ -16,15 +17,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { formatDuration } from "#/lib/browse";
-import { fetchScanReport, triggerRescan } from "#/server/library";
 import { BookDetail } from "#/components/lab/BookDetail";
 import { formatBytes, formatTimestamp } from "#/components/lab/format";
 import { LabTable } from "#/components/lab/LabTable";
-import { MatchBadge } from "#/components/lab/MatchBadge";
-import type { ScanFinding, ScanFindingCode } from "@prosodio/corpus";
-import type { ScanReportBookRow } from "#/server/library";
 import type { LabColumn } from "#/components/lab/LabTable";
+import { MatchBadge } from "#/components/lab/MatchBadge";
+import { formatDuration } from "#/lib/browse";
+import { fetchScanReport, triggerRescan } from "#/server/library";
+import type { ScanReportBookRow } from "#/server/library";
 
 export const Route = createFileRoute("/lab/corpora/")({
   component: CorporaRoute,

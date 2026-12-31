@@ -1,9 +1,9 @@
+import { readResults, resultsPath } from "@prosodio/align/runner";
 /**
  * Nitro-native GET /api/lab/alignment-results handler: the last full run, from
  * the lab or the CLI; null before the first.
  */
 import { defineHandler } from "nitro/h3";
-import { readResults, resultsPath } from "@prosodio/align/runner";
 
 import { getConfig } from "#/lib/config";
 import { jsonError } from "#/lib/media";

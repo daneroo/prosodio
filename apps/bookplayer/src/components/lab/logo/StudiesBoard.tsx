@@ -1,3 +1,4 @@
+import { LogoTile } from "@prosodio/logo-ui";
 /**
  * Board 1 · Studies: one variable at a time, the settled value marked ●.
  * Claude Design's "Studies · settled", drawn from `drawLogo` (S1–S5) and
@@ -10,7 +11,6 @@ import {
   drawLogo,
 } from "@prosodio/logo/construction";
 import type { LogoParams, TileFit } from "@prosodio/logo/construction";
-import { LogoTile } from "@prosodio/logo-ui";
 
 import { Board, MONO } from "./board";
 

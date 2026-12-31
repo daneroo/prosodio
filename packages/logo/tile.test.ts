@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
+import { TILE_FINISH, TILE_SCHEME } from "./colors.ts";
 import { drawLogo } from "./geometry.ts";
 import { LOGO_WIDTH_ON_TILE_RATIO } from "./sizing.ts";
-import { TILE_FINISH, TILE_SCHEME } from "./colors.ts";
 import { FIT_DEFAULTS, placeOnTile, tileStyle } from "./tile.ts";
 
 /** placeOnTile is tested by its rules, so tuning LOGO_WIDTH_ON_TILE_RATIO

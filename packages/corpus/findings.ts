@@ -1,3 +1,4 @@
+import type { ProbeResult } from "./ffprobe.ts";
 /**
  * Finding constructors that live outside scan.ts's own walk (moved from
  * apps/bookplayer/src/lib/library.ts, validate-bootstrap S1): the
@@ -12,7 +13,6 @@
  */
 import { FINDING_SEVERITY } from "./types.ts";
 import type { BookRecord, ScanFinding } from "./types.ts";
-import type { ProbeResult } from "./ffprobe.ts";
 
 export function basenameFallbackFinding(book: BookRecord): ScanFinding {
   return {

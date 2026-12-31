@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { TopBar } from "#/components/TopBar";
-import { formatDuration } from "#/lib/browse";
-import { useNow } from "#/lib/use-now";
-import { saveApiKey, useFollowSession } from "#/lib/follow-session";
 import type { Tick } from "#/lib/audiobookshelf-socket";
+import { formatDuration } from "#/lib/browse";
+import { saveApiKey, useFollowSession } from "#/lib/follow-session";
 import type { FollowState } from "#/lib/follow-session";
+import { useNow } from "#/lib/use-now";
 import { fetchFollowConfig } from "#/server/follow";
 
 export const Route = createFileRoute("/player/follow")({

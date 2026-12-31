@@ -15,8 +15,8 @@ import {
   readWindow,
   trimLog,
 } from "#/lib/perf-meter";
-import { createStore } from "#/lib/store";
 import type { PerfLog, Readings } from "#/lib/perf-meter";
+import { createStore } from "#/lib/store";
 
 /** Whether the meter is on. Never stored: off on every load, so it never runs
  *  by accident. */

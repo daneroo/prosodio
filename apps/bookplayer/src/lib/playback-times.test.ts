@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { playbackTimes } from "./playback-times.ts";
-import { START, applyTick, readClock } from "./remote-clock.ts";
 import type { PlaybackTimesInput, Timeline } from "./playback-times.ts";
+import { START, applyTick, readClock } from "./remote-clock.ts";
 
 const UNKNOWN: Timeline = { position: null, left: null, progress: null };
 

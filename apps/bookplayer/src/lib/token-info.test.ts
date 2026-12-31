@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { tokenInfoAt } from "./token-info.ts";
 import type { AlignmentArtifact } from "@prosodio/align/browser";
+
+import { tokenInfoAt } from "./token-info.ts";
 
 // One cue "foo bar": token 0 = "foo" (matched to EPUB token 7), token 1 =
 // "bar" (unmatched). Only the columns tokenInfoAt reads are real.

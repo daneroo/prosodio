@@ -20,22 +20,22 @@ import { useEffect, useSyncExternalStore } from "react";
 import { io } from "socket.io-client";
 
 import { connect } from "#/lib/audiobookshelf-socket";
-import {
-  DEFAULT_OFFSET_SEC,
-  applyOffset,
-  nudgeOffset,
-  parseStoredOffset,
-} from "#/lib/follow-offset";
-import { START, applyTick, readClock } from "#/lib/remote-clock";
-import { resolveFollowBook } from "#/server/follow";
-import type { FollowResolution } from "#/lib/identity-map";
-import type { ClockReading, RemoteClock } from "#/lib/remote-clock";
 import type {
   AudiobookshelfSocket,
   SocketEvent,
   SocketStatus,
   Tick,
 } from "#/lib/audiobookshelf-socket";
+import {
+  DEFAULT_OFFSET_SEC,
+  applyOffset,
+  nudgeOffset,
+  parseStoredOffset,
+} from "#/lib/follow-offset";
+import type { FollowResolution } from "#/lib/identity-map";
+import { START, applyTick, readClock } from "#/lib/remote-clock";
+import type { ClockReading, RemoteClock } from "#/lib/remote-clock";
+import { resolveFollowBook } from "#/server/follow";
 
 /** "idle": not started yet (server render, first client render) or closed. */
 export type FollowStatus = "idle" | "no-key" | SocketStatus;

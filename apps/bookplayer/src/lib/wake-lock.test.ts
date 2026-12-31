@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
+
+import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { JSDOM } from "jsdom";
 
 import { createWakeLock, useWakeLock } from "./wake-lock.ts";
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
-import { $ } from "bun";
 import { existsSync } from "node:fs";
 import { mkdir, rename } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
+
+import { $ } from "bun";
 
 // Reconcile the public test fixtures. `url` records upstream provenance;
 // `fetchIfMissing` marks large, gitignored fixtures that must be downloaded on

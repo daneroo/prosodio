@@ -1,16 +1,3 @@
-/**
- * The transcribe TUI's library: untranscribed and transcribed books and
- * library totals from the corpus scan, each transcript's provenance, and the
- * disk used by the transcription cache and transcription work, which it also
- * cleans. No drawing.
- */
-import { resolveRoot, type RootSet } from "@prosodio/config";
-import {
-  type CorpusRoot,
-  type MatchClass,
-  probeFile,
-  scanRoot,
-} from "@prosodio/corpus";
 import {
   closeSync,
   openSync,
@@ -28,6 +15,21 @@ import {
   relative,
   resolve,
 } from "node:path";
+
+/**
+ * The transcribe TUI's library: untranscribed and transcribed books and
+ * library totals from the corpus scan, each transcript's provenance, and the
+ * disk used by the transcription cache and transcription work, which it also
+ * cleans. No drawing.
+ */
+import { resolveRoot, type RootSet } from "@prosodio/config";
+import {
+  type CorpusRoot,
+  type MatchClass,
+  probeFile,
+  scanRoot,
+} from "@prosodio/corpus";
+
 import { config } from "../config.ts";
 import type { BookRun } from "./transcribe-book.ts";
 

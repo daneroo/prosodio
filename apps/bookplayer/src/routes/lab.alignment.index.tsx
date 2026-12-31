@@ -1,3 +1,12 @@
+import {
+  booksByVttCoverage,
+  longGapSeconds,
+  matchedWords,
+  sumBooks,
+  vttCoverage,
+  vttCoverageBars,
+} from "@prosodio/align/evaluation";
+import type { BookCounts, RunResults } from "@prosodio/align/evaluation";
 /**
  * /lab/alignment — the last full run over every book: how many books reach each
  * VTT coverage, how big the gaps are, and one row per book with what each
@@ -7,14 +16,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
-import {
-  booksByVttCoverage,
-  longGapSeconds,
-  matchedWords,
-  sumBooks,
-  vttCoverage,
-  vttCoverageBars,
-} from "@prosodio/align/evaluation";
 import {
   formatMinutes,
   formatPercent,
@@ -26,12 +27,11 @@ import { GapSizeHistogram } from "#/components/lab/GapSizeHistogram";
 import { Histogram } from "#/components/lab/Histogram";
 import { LabFilter, LabListHeader } from "#/components/lab/LabListHeader";
 import { LabTable, numberColumn } from "#/components/lab/LabTable";
-import { momentsToCompare } from "#/components/lab/step-moments";
-import { stepBackground } from "#/lib/step-display";
-import { useAlignmentRun } from "#/lib/alignment-run-client";
-import type { BookCounts, RunResults } from "@prosodio/align/evaluation";
 import type { LabColumn } from "#/components/lab/LabTable";
+import { momentsToCompare } from "#/components/lab/step-moments";
+import { useAlignmentRun } from "#/lib/alignment-run-client";
 import type { AlignmentRunView } from "#/lib/alignment-run-client";
+import { stepBackground } from "#/lib/step-display";
 
 export const Route = createFileRoute("/lab/alignment/")({
   component: AlignmentRoute,

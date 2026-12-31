@@ -5,8 +5,8 @@
  * switches to the other.
  */
 import { formatCompactDuration } from "#/lib/browse";
-import { createStore, useStore } from "#/lib/store";
 import type { PlaybackTimes, Timeline } from "#/lib/playback-times";
+import { createStore, useStore } from "#/lib/store";
 
 /** Which one shows where there is room for one. Outside the component, so it
  *  survives a book switch and a message taking the timelines' place. */

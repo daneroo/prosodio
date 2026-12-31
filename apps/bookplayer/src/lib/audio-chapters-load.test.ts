@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+
+import type { AudioChapterStart } from "@prosodio/corpus";
+import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { JSDOM } from "jsdom";
+import type { Root } from "react-dom/client";
 
 import { useAudioChapters } from "./audio-chapters-load.ts";
 import type { AudioChaptersRequest } from "./audio-chapters-load.ts";
-import type { AudioChapterStart } from "@prosodio/corpus";
-import type { Root } from "react-dom/client";
 
 const ONE = [{ startSec: 0 }, { startSec: 100 }];
 const TWO = [{ startSec: 0 }, { startSec: 222 }];

@@ -1,8 +1,10 @@
 /** @jsxImportSource @opentui/react */
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
+
 import { testRender } from "@opentui/react/test-utils";
 import { act } from "react";
+
 import { config } from "../config.ts";
 import type { After, TranscribeTuiDeps } from "./deps.ts";
 import { MESSAGE_FADE_MS } from "./detail.ts";

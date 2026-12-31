@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { longestIncreasingSubsequence } from "./lis.ts";
 
 const pick = (values: number[]) =>

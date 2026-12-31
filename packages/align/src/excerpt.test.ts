@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { excerpt, type WordsInText } from "./excerpt.ts";
 
 /** Two cues, cut into words at the letters. */

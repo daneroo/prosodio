@@ -1,3 +1,14 @@
+import type { AlignmentArtifact } from "@prosodio/align/browser";
+import {
+  countBook,
+  gapSizes,
+  longGapSeconds,
+  matchedWords,
+  sum,
+  vttCoverage,
+  wordsOverTime,
+} from "@prosodio/align/evaluation";
+import type { AudioBar, BookCounts } from "@prosodio/align/evaluation";
 /**
  * /lab/alignment/$bookId — one book's alignment, computed by the server on
  * every visit: where in the audio words aren't matched, how big the gaps are,
@@ -9,15 +20,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import {
-  countBook,
-  gapSizes,
-  longGapSeconds,
-  matchedWords,
-  sum,
-  vttCoverage,
-  wordsOverTime,
-} from "@prosodio/align/evaluation";
 import { hourLabels, secondsPerAudioBar } from "#/components/lab/audio-axis";
 import { evaluatedArtifact } from "#/components/lab/evaluated-artifact";
 import {
@@ -30,7 +32,9 @@ import { Histogram } from "#/components/lab/Histogram";
 import { LabBookHeader } from "#/components/lab/LabBookHeader";
 import { FilterButton } from "#/components/lab/LabListHeader";
 import { LabTable, numberColumn } from "#/components/lab/LabTable";
+import type { LabColumn } from "#/components/lab/LabTable";
 import { PlaceList } from "#/components/lab/PlaceList";
+import type { PlaceRow } from "#/components/lab/PlaceList";
 import {
   gapsInAudioBar,
   gapsOfSize,
@@ -39,21 +43,17 @@ import {
   placeVisitTime,
   placesOf,
 } from "#/components/lab/places";
+import type { Place } from "#/components/lab/places";
 import { EARLIER_STEPS } from "#/components/lab/step-moments";
 import {
   fetchComputedArtifact,
   prepareAlignment,
 } from "#/lib/alignment-client";
+import type { PreparedAlignment } from "#/lib/alignment-client";
 import { formatDuration } from "#/lib/browse";
 import { stepBackground, stepRunsIn } from "#/lib/step-display";
 import { useAsked } from "#/lib/use-asked";
 import { fetchBook } from "#/server/library";
-import type { AlignmentArtifact } from "@prosodio/align/browser";
-import type { AudioBar, BookCounts } from "@prosodio/align/evaluation";
-import type { LabColumn } from "#/components/lab/LabTable";
-import type { PlaceRow } from "#/components/lab/PlaceList";
-import type { Place } from "#/components/lab/places";
-import type { PreparedAlignment } from "#/lib/alignment-client";
 
 export const Route = createFileRoute("/lab/alignment/$bookId")({
   component: AlignmentBookRoute,

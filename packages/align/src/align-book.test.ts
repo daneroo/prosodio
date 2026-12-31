@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { alignBook, alignTexts, readTexts } from "./align-book.ts";
 import { config } from "./config.ts";
 import type { MatchingStep, WordRanges } from "./contracts.ts";

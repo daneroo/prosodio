@@ -5,11 +5,11 @@
  */
 import { readFileSync } from "node:fs";
 
+import type { BookRecord } from "@prosodio/corpus";
 import { parseVtt, vttTimeToSeconds } from "@prosodio/vtt";
 
-import { assetPath } from "./media.ts";
 import type { BookplayerConfig } from "./config.ts";
-import type { BookRecord } from "@prosodio/corpus";
+import { assetPath } from "./media.ts";
 
 export interface TranscriptCue {
   startSec: number;

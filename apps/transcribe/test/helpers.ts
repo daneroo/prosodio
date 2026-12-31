@@ -2,10 +2,11 @@
  * Shared test utilities for whisper integration tests.
  */
 
-import { join } from "node:path";
+import { execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { execSync } from "node:child_process";
+import { join } from "node:path";
+
 import { config } from "../lib/config.ts";
 
 // Common paths

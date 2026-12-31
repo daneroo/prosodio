@@ -5,6 +5,7 @@
  * of a Failed or Transcribed row.
  */
 import { isAbsolute, relative } from "node:path";
+
 import { config } from "../config.ts";
 import { C, Line, type Seg, s, segLen } from "./draw.tsx";
 import type { Durations } from "./durations.ts";

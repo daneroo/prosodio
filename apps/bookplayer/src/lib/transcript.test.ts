@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { scanRoot } from "@prosodio/corpus";
-import { loadTranscript } from "./transcript.ts";
+
 import type { BookplayerConfig } from "./config.ts";
+import { loadTranscript } from "./transcript.ts";
 
 const tempDirs: Array<string> = [];
 

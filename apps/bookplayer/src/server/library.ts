@@ -4,20 +4,19 @@
  */
 import { statSync } from "node:fs";
 
-import { createServerFn } from "@tanstack/react-start";
-
 import { readAudioChapters } from "@prosodio/corpus";
-
-import { getConfig } from "#/lib/config";
-import { getLibrary } from "#/lib/library";
-import { assetPath, BOOK_ID_RE } from "#/lib/media";
-import { loadTranscript } from "#/lib/transcript";
 import type {
   AudioChapterStart,
   BookRecord,
   MatchClass,
 } from "@prosodio/corpus";
+import { createServerFn } from "@tanstack/react-start";
+
+import { getConfig } from "#/lib/config";
 import type { BookplayerConfig } from "#/lib/config";
+import { getLibrary } from "#/lib/library";
+import { assetPath, BOOK_ID_RE } from "#/lib/media";
+import { loadTranscript } from "#/lib/transcript";
 
 export interface BookRow {
   id: string;

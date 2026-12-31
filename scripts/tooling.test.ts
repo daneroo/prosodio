@@ -47,6 +47,15 @@ describe("oxfmt fixes a badly formatted file", () => {
   });
 });
 
+test("oxfmt sorts imports, but not around one with no name", async () => {
+  const sorted = 'import { a } from "a";\nimport { b } from "b";\n\na(b);\n';
+  const unsorted = 'import { b } from "b";\nimport { a } from "a";\n\na(b);\n';
+  expect((await format("sample.ts", unsorted)).stdout).toBe(sorted);
+
+  const effects = 'import "./z";\nimport "./a";\n';
+  expect((await format("sample.ts", effects)).stdout).toBe(effects);
+});
+
 describe("oxfmt leaves alone", () => {
   const paths = [
     "fixtures/audiobooks/sample.json",

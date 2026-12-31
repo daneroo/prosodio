@@ -1,22 +1,22 @@
+// Not from the package's root, which loads jsdom: bundled, that fails to load.
+import { config as alignConfig } from "@prosodio/align/config";
+import { resultsPath, runAllBooks, workerFile } from "@prosodio/align/runner";
+import { alignableBooks } from "@prosodio/corpus";
+import type { AlignableBooks } from "@prosodio/corpus";
 /**
  * Nitro-native /api/lab/alignment-run handler: GET tells how the latest full
  * run is doing, POST starts one over every book the player can align (409 when
  * one is under way).
  */
 import { defineHandler } from "nitro/h3";
-// Not from the package's root, which loads jsdom: bundled, that fails to load.
-import { config as alignConfig } from "@prosodio/align/config";
-import { resultsPath, runAllBooks, workerFile } from "@prosodio/align/runner";
-import { alignableBooks } from "@prosodio/corpus";
-import type { AlignableBooks } from "@prosodio/corpus";
 
 import { getAlignmentRuns } from "#/lib/alignment-run";
+import type { AlignmentRunStatus } from "#/lib/alignment-run";
 import { getConfig } from "#/lib/config";
+import type { BookplayerConfig } from "#/lib/config";
 import { getLibrary } from "#/lib/library";
 import { jsonError } from "#/lib/media";
 import { withoutFolders } from "#/lib/without-folders";
-import type { AlignmentRunStatus } from "#/lib/alignment-run";
-import type { BookplayerConfig } from "#/lib/config";
 
 export default defineHandler((event) => {
   const { method } = event.req;

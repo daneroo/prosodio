@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { checkSectionParity } from "./section-parity.ts";
+
 import { parseContentDocument, projectVisibleText } from "./epub-extract.ts";
+import { checkSectionParity } from "./section-parity.ts";
 
 /**
  * Derive segPaths/segTextLen the honest way — via projectVisibleText, the

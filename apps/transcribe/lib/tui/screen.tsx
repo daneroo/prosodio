@@ -14,6 +14,7 @@ import {
   useTerminalDimensions,
 } from "@opentui/react";
 import { useMemo, useRef, useState } from "react";
+
 import type { TranscribeTuiDeps } from "./deps.ts";
 import { detailSegs, useConfirmation, useMessage } from "./detail.ts";
 import { C, Line, Panel, s } from "./draw.tsx";
@@ -34,6 +35,7 @@ import { headerLines, LOGO, pickFit } from "./header.ts";
 import { useLatest } from "./latest.ts";
 import { legendItems, legendSegs } from "./legend.ts";
 import type { Book, TranscribedBook } from "./library.ts";
+import { type BookEnd, useQueueRun } from "./queue-run.ts";
 import {
   addable,
   addAll,
@@ -45,7 +47,6 @@ import {
   toggle,
   workCleaned,
 } from "./queue.ts";
-import { type BookEnd, useQueueRun } from "./queue-run.ts";
 import { totalRate } from "./rate.ts";
 import {
   progressLine,

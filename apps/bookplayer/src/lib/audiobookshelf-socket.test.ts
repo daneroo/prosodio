@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import { io } from "socket.io-client";
+
 import { connect } from "./audiobookshelf-socket.ts";
 import type {
   IoFactory,

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { createProber, PROBE_CONCURRENCY } from "./durations.ts";
 
 /** A probe whose calls wait until the test settles them. */

@@ -8,8 +8,8 @@
  */
 import { C, type Seg, s } from "./draw.tsx";
 import { alignRight, fit, formatHms, shortenName } from "./format.ts";
-import type { Queue, Status } from "./queue.ts";
 import type { RunProgress } from "./queue-run.ts";
+import type { Queue, Status } from "./queue.ts";
 
 /** The estimate of time left shows only past this percent. */
 export const ESTIMATE_MIN_PERCENT = 3;

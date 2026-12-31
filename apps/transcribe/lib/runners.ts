@@ -1,13 +1,7 @@
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, extname } from "node:path";
-import { existsSync } from "node:fs";
-import { getVttCachePath, getWavCachePath } from "./cache.ts";
-import { config } from "./config.ts";
-import { getAudioFileDuration } from "./audio.ts";
-import {
-  createNullProgressReporter,
-  type ProgressReporter,
-} from "./progress.ts";
+
 import {
   parseComposition,
   type ParseResult,
@@ -16,16 +10,24 @@ import {
   type VttComposition,
   type VttTranscription,
 } from "@prosodio/vtt";
-import { writeVttComposition } from "./vtt-writer.ts";
+
+import { getAudioFileDuration } from "./audio.ts";
+import { getVttCachePath, getWavCachePath } from "./cache.ts";
+import { config } from "./config.ts";
+import { formatDuration } from "./duration.ts";
+import {
+  createNullProgressReporter,
+  type ProgressReporter,
+} from "./progress.ts";
 import { writeAtomically } from "./publish.ts";
+import { buildSequences } from "./segmentation.ts";
 import {
   executeTask,
   type Task,
   type ToWavTask,
   type TranscribeTask,
 } from "./task.ts";
-import { buildSequences } from "./segmentation.ts";
-import { formatDuration } from "./duration.ts";
+import { writeVttComposition } from "./vtt-writer.ts";
 
 // Model directory for whisper-cpp (absolute path); see lib/config.ts
 const WHISPER_CPP_MODELS = config.modelsDir;

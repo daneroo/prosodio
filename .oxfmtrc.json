@@ -4,6 +4,8 @@
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 80,
   "proseWrap": "always",
+  // Imports with no name (`import "./setup"`) keep their place.
+  "sortImports": true,
   // Keep package.json fields in the order we wrote them.
   "sortPackageJson": false,
   "ignorePatterns": [

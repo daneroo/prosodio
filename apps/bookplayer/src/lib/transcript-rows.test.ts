@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { buildVttSequence } from "@prosodio/align";
+import type { AlignmentArtifact } from "@prosodio/align/browser";
 import { scanRoot } from "@prosodio/corpus";
 
 import type { PreparedAlignment } from "./alignment-client.ts";
-import { loadTranscript } from "./transcript.ts";
 import type { BookplayerConfig } from "./config.ts";
 import {
   LONG_GAP_WORDS,
@@ -17,7 +17,7 @@ import {
   cuesFromArtifact,
   rowParts,
 } from "./transcript-rows.ts";
-import type { AlignmentArtifact } from "@prosodio/align/browser";
+import { loadTranscript } from "./transcript.ts";
 
 /**
  * Hand-built PreparedAlignment inputs: only the columns the row builder reads

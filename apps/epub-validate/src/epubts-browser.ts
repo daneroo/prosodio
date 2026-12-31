@@ -1,12 +1,12 @@
 import { chromium, type Browser, type BrowserContext } from "playwright";
 
 import { buildParserOutput } from "./adapter.ts";
-import { config } from "./config.ts";
-import type { ParserOutput } from "./schema.ts";
 import type {
   BrowserHarnessResult,
   EntryOpenOutcome,
 } from "./browser/protocol.ts";
+import { config } from "./config.ts";
+import type { ParserOutput } from "./schema.ts";
 
 const PARSER_VERSION = await (async () => {
   try {

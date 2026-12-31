@@ -14,6 +14,7 @@ import {
   SettingsGroup,
   StepperRow,
 } from "#/components/settings/rows";
+import type { Choice } from "#/components/settings/rows";
 import {
   FONT_STACKS,
   readerSettings,
@@ -21,11 +22,10 @@ import {
   setReaderTheme,
   stepReaderTrail,
 } from "#/lib/reader-settings";
-import { useStore } from "#/lib/store";
-import { MAX_TRAIL_PERSISTENCE_MS } from "#/lib/trail-persistence";
-import type { Choice } from "#/components/settings/rows";
 import type { FontName } from "#/lib/reader-settings";
 import type { ThemeName } from "#/lib/reader-theme";
+import { useStore } from "#/lib/store";
+import { MAX_TRAIL_PERSISTENCE_MS } from "#/lib/trail-persistence";
 
 const THEMES: ReadonlyArray<Choice<ThemeName>> = [
   { value: "default", label: "Book", icon: BookOpenText },

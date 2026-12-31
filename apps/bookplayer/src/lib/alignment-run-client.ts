@@ -1,3 +1,4 @@
+import type { RunResults } from "@prosodio/align/evaluation";
 /**
  * The alignment list page's data: the last full run's results, and the run
  * that may be under way, asked again every second while it is. The run belongs
@@ -6,7 +7,6 @@
  */
 import { useCallback, useEffect, useState } from "react";
 
-import type { RunResults } from "@prosodio/align/evaluation";
 import type { AlignmentRun, AlignmentRunStatus } from "./alignment-run.ts";
 import { useAsked } from "./use-asked.ts";
 

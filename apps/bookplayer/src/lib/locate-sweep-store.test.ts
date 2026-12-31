@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import type { BookplayerConfig } from "./config.ts";
 import {
   readSweep,
   readSweepFile,
@@ -11,7 +12,6 @@ import {
   validateSweepBody,
   writeSweep,
 } from "./locate-sweep-store.ts";
-import type { BookplayerConfig } from "./config.ts";
 import type { SweepReport, SweepSource } from "./locate-sweep.ts";
 
 const tempDirs: Array<string> = [];

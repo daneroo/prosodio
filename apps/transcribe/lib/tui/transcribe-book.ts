@@ -5,6 +5,7 @@
  * a percent.
  */
 import { dirname } from "node:path";
+
 import { getAudioFileDuration } from "../audio.ts";
 import { config } from "../config.ts";
 import { RUN_DEFAULTS } from "../defaults.ts";

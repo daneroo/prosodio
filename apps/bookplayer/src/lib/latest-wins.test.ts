@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { createLatestWins } from "./latest-wins.ts";
 
 /** A promise settled from outside — the "run" whose timing each test owns. */

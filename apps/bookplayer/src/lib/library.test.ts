@@ -12,11 +12,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { toRow } from "../server/library.ts";
 import { alignableBooks } from "@prosodio/corpus";
-import { createLibrary } from "./library.ts";
 import type { ProbeFn, ProbeResult } from "@prosodio/corpus";
+
+import { toRow } from "../server/library.ts";
 import type { BookplayerConfig } from "./config.ts";
+import { createLibrary } from "./library.ts";
 import type { Library } from "./library.ts";
 import { BOOK_CACHE_VERSION } from "./types.ts";
 import type { BookCache } from "./types.ts";

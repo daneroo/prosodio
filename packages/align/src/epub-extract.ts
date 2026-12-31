@@ -1,4 +1,5 @@
 import { JSDOM } from "jsdom";
+
 import type { DomTokenLocator, SegPath } from "./epub-dom-path.ts";
 import { normalizeText, type NormalizedText } from "./normalize.ts";
 

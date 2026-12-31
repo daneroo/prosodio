@@ -9,8 +9,8 @@ import {
   formatDuration,
   searchRows,
 } from "#/lib/browse";
-import { fetchLibrary } from "#/server/library";
 import type { SortKey } from "#/lib/browse";
+import { fetchLibrary } from "#/server/library";
 import type { BookRow } from "#/server/library";
 
 export const Route = createFileRoute("/")({

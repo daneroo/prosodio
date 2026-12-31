@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import { alignConfig } from "@prosodio/align";
+
 import { formatSteps, parseSteps } from "./steps.ts";
 
 describe("parseSteps", () => {

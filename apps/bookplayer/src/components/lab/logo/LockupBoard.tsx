@@ -16,10 +16,11 @@ import {
   TILE_SCHEMES,
   logoFor,
 } from "@prosodio/logo";
-import { PILCROW, bareFrame } from "@prosodio/logo/construction";
 import { LogoLockup, LogoSM, LogoTile } from "@prosodio/logo-ui";
+import { PILCROW, bareFrame } from "@prosodio/logo/construction";
 
 import { TopBar } from "#/components/TopBar";
+
 import { Board, Card, MONO } from "./board";
 
 export function LockupBoard() {

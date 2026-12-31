@@ -1,6 +1,13 @@
-import yargs from "yargs";
-import process from "node:process";
 import { basename } from "node:path";
+import process from "node:process";
+
+import yargs from "yargs";
+
+import { config } from "./lib/config.ts";
+import { RUN_DEFAULTS } from "./lib/defaults.ts";
+import { parseDuration } from "./lib/duration.ts";
+import { preflightCheck } from "./lib/preflight.ts";
+import { createProgressReporter } from "./lib/progress.ts";
 import {
   createRunWorkDir,
   getRequiredCommands,
@@ -10,11 +17,6 @@ import {
   type RunResult,
   runWhisper,
 } from "./lib/runners.ts";
-import { preflightCheck } from "./lib/preflight.ts";
-import { parseDuration } from "./lib/duration.ts";
-import { config } from "./lib/config.ts";
-import { createProgressReporter } from "./lib/progress.ts";
-import { RUN_DEFAULTS } from "./lib/defaults.ts";
 
 // Configuration defaults
 const DEFAULT_MODEL = RUN_DEFAULTS.model;

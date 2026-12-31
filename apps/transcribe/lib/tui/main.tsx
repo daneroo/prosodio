@@ -5,6 +5,7 @@
  */
 import { createCliRenderer } from "@opentui/core";
 import { createRoot } from "@opentui/react";
+
 import { createDeps } from "./deps.ts";
 import { Screen } from "./screen.tsx";
 

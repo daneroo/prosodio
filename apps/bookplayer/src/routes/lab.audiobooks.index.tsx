@@ -9,13 +9,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
-import { formatDuration } from "#/lib/browse";
-import { fetchScanReport } from "#/server/library";
 import { BookDetail } from "#/components/lab/BookDetail";
 import { formatBytes } from "#/components/lab/format";
 import { LabTable } from "#/components/lab/LabTable";
-import type { ScanReportBookRow } from "#/server/library";
 import type { LabColumn } from "#/components/lab/LabTable";
+import { formatDuration } from "#/lib/browse";
+import { fetchScanReport } from "#/server/library";
+import type { ScanReportBookRow } from "#/server/library";
 
 export const Route = createFileRoute("/lab/audiobooks/")({
   component: AudiobooksRoute,

@@ -9,8 +9,8 @@
 import { defineHandler } from "nitro/h3";
 
 import { getConfig } from "#/lib/config";
-import { jsonError } from "#/lib/media";
 import { sweepIndex } from "#/lib/locate-sweep-store";
+import { jsonError } from "#/lib/media";
 
 function serveSweepIndex(request: Request): Response {
   if (request.method !== "GET") {

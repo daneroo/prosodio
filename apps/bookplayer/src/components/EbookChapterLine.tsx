@@ -13,8 +13,8 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { EbookChapterList } from "#/components/EbookChapterList";
 import { ScrollingTitle } from "#/components/ScrollingTitle";

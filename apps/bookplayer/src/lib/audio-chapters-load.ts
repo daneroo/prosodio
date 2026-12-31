@@ -1,3 +1,4 @@
+import type { AudioChapterStart } from "@prosodio/corpus";
 /**
  * Audio chapters hook: the open book's audio chapters, for the playback times
  * of both player modes. Asked for once the player is on screen, so the page
@@ -6,7 +7,6 @@
 import { useEffect, useState } from "react";
 
 import { fetchAudioChapters } from "#/server/library";
-import type { AudioChapterStart } from "@prosodio/corpus";
 
 export type AudioChaptersRequest = (options: {
   data: string;

@@ -15,19 +15,19 @@ import { useEffect } from "react";
 import { BottomBar } from "#/components/BottomBar";
 import { FollowIcons, FollowMessage } from "#/components/FollowStatus";
 import { PlayerView } from "#/components/PlayerView";
-import { Timelines } from "#/components/Timelines";
 import { FollowAudioSettings } from "#/components/settings/FollowAudioSettings";
 import { PlayerSettings } from "#/components/settings/PlayerSettings";
+import { Timelines } from "#/components/Timelines";
 import { useAudioChapters } from "#/lib/audio-chapters-load";
 import { readFollowedPosition, useFollowSession } from "#/lib/follow-session";
+import type { FollowState } from "#/lib/follow-session";
 import { followStatus, formatTickAge } from "#/lib/follow-status";
 import { playbackTimes } from "#/lib/playback-times";
 import { formatRate } from "#/lib/rate";
-import { useNow } from "#/lib/use-now";
-import type { FollowState } from "#/lib/follow-session";
 import type { ClockReading } from "#/lib/remote-clock";
-import type { BookRow } from "#/server/library";
+import { useNow } from "#/lib/use-now";
 import type { FollowConfig } from "#/server/follow";
+import type { BookRow } from "#/server/library";
 
 const REFRESH_MS = 200;
 

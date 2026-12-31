@@ -9,9 +9,9 @@ import { Pause, Play } from "lucide-react";
 
 import { BottomBar } from "#/components/BottomBar";
 import { PlayerView } from "#/components/PlayerView";
-import { Timelines } from "#/components/Timelines";
 import { LocalAudioSettings } from "#/components/settings/LocalAudioSettings";
 import { PlayerSettings } from "#/components/settings/PlayerSettings";
+import { Timelines } from "#/components/Timelines";
 import { useAudioChapters } from "#/lib/audio-chapters-load";
 import { useAudioTransport } from "#/lib/audio-transport";
 import { playbackTimes } from "#/lib/playback-times";

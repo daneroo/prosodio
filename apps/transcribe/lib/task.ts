@@ -30,20 +30,22 @@
  *   - createWhisperCppMonitor: transcription progress (stderr)
  */
 
+import { Buffer } from "node:buffer";
 import { type ChildProcess, spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { basename } from "node:path";
-import { Buffer } from "node:buffer";
-import { type ProgressReporter } from "./progress.ts";
+
 import {
   parseRaw,
   parseTranscription,
   type ProvenanceTranscription,
   type VttTranscription,
 } from "@prosodio/vtt";
-import { writeVttTranscription } from "./vtt-writer.ts";
-import { writeAtomically } from "./publish.ts";
+
 import { getAudioFileDuration } from "./audio.ts";
+import { type ProgressReporter } from "./progress.ts";
+import { writeAtomically } from "./publish.ts";
+import { writeVttTranscription } from "./vtt-writer.ts";
 
 // ============================================================================
 // Process Layer (internal)

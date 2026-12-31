@@ -7,8 +7,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import pLimit from "p-limit";
-
 import {
   basenameFallbackFinding,
   extractMetadata,
@@ -16,6 +14,8 @@ import {
   scanRoot,
 } from "@prosodio/corpus";
 import type { BookRecord, ProbeFn, ScanFinding } from "@prosodio/corpus";
+import pLimit from "p-limit";
+
 import type { BookplayerConfig } from "./config.ts";
 import { BOOK_CACHE_VERSION } from "./types.ts";
 import type { BookCache, LibraryIndex } from "./types.ts";

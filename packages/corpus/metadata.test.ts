@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { extractMetadata, parseGrouping } from "./metadata.ts";
+
 import type { ProbeResult } from "./ffprobe.ts";
+import { extractMetadata, parseGrouping } from "./metadata.ts";
 
 function stubProbe(overrides: Partial<ProbeResult> = {}): ProbeResult {
   return {

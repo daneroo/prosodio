@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { interpolateWordTimes } from "./cue-times.ts";
 
 describe("interpolateWordTimes", () => {

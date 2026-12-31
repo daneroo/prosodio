@@ -1,6 +1,6 @@
 import type { Logo } from "./geometry.ts";
-import { TILE_SIZE, placeInSafeZone, placeOnTile, tileStyle } from "./tile.ts";
 import { logoFor, tileLogoFor } from "./sizing.ts";
+import { TILE_SIZE, placeInSafeZone, placeOnTile, tileStyle } from "./tile.ts";
 
 /**
  * Which tile: `favicon` has rounded corners (transparent only there);

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import {
   activeTokenAt,
   deriveCueAggregates,
@@ -9,8 +10,8 @@ import {
   epubLocatorAt,
   tokenRaw,
 } from "./artifact-derive.ts";
-import { interpolateWordTimes } from "./cue-times.ts";
 import type { AlignmentArtifact } from "./artifact.ts";
+import { interpolateWordTimes } from "./cue-times.ts";
 
 type Vtt = AlignmentArtifact["vtt"];
 type Epub = AlignmentArtifact["epub"];

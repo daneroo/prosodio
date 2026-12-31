@@ -6,8 +6,8 @@
  */
 import { useEffect, useState } from "react";
 
-import { fetchTranscript } from "#/server/library";
 import type { TranscriptCue } from "#/lib/transcript";
+import { fetchTranscript } from "#/server/library";
 
 export type LoadState =
   | { status: "loading" }

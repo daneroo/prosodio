@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { formatDuration, parseDuration } from "../lib/duration.ts";
 
 describe("parseDuration", () => {

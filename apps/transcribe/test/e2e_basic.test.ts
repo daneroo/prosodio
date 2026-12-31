@@ -10,15 +10,15 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+
+import { config } from "../lib/config.ts";
 import {
   createRunWorkDir,
   type RunConfig,
   runWhisper,
 } from "../lib/runners.ts";
-import { config } from "../lib/config.ts";
 import {
   cleanupOutputDir,
   createWorkDirCleanup,

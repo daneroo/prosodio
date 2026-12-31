@@ -1,3 +1,4 @@
+import { ICONS, LOGO_NAME } from "@prosodio/logo";
 import {
   HeadContent,
   ScriptOnce,
@@ -5,9 +6,8 @@ import {
   createRootRoute,
 } from "@tanstack/react-router";
 
-import { ICONS, LOGO_NAME } from "@prosodio/logo";
-
 import { READER_THEME_ATTR, READER_THEME_KEY } from "#/lib/reader-theme";
+
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({

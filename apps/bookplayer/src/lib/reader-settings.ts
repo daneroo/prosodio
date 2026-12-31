@@ -8,13 +8,13 @@ import {
   READER_THEME_KEY,
   THEME_NAMES,
 } from "#/lib/reader-theme";
+import type { ThemeName } from "#/lib/reader-theme";
 import { createStore } from "#/lib/store";
 import {
   TRAIL_PERSISTENCE_KEY,
   parseStoredTrailPersistence,
   stepTrailPersistence,
 } from "#/lib/trail-persistence";
-import type { ThemeName } from "#/lib/reader-theme";
 
 /** Three system faces on macOS and iOS: no web font to load, so no reflow
  *  when one arrives. */

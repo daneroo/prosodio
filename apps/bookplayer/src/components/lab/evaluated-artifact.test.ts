@@ -3,7 +3,9 @@ import { join } from "node:path";
 
 import { alignBook, buildAlignmentArtifact } from "@prosodio/align";
 import { countBook } from "@prosodio/align/evaluation";
+
 import { prepareAlignment } from "#/lib/alignment-client";
+
 import { evaluatedArtifact } from "./evaluated-artifact.ts";
 
 const ALICE = "Lewis Carroll - Alices Adventures in Wonderland";

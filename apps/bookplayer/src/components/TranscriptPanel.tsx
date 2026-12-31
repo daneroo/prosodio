@@ -1,3 +1,5 @@
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { Captions, Highlighter, Underline } from "lucide-react";
 /**
  * Transcript panel: lists the cues beside the ebook panel and follows the
  * audio position. Its two views are the same rows (lib/transcript-rows.ts);
@@ -10,11 +12,9 @@
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { Captions, Highlighter, Underline } from "lucide-react";
-
-import { formatDuration } from "#/lib/browse";
+import type { LocateResult } from "#/components/EpubReader";
 import type { PreparedAlignment } from "#/lib/alignment-client";
+import { formatDuration } from "#/lib/browse";
 import { activeCueIndex } from "#/lib/cues";
 import { playerModeFor, resolveGesture } from "#/lib/player-rules";
 import type { TranscriptView } from "#/lib/player-rules";
@@ -30,7 +30,6 @@ import {
   rowParts,
 } from "#/lib/transcript-rows";
 import type { Cue, TranscriptRow } from "#/lib/transcript-rows";
-import type { LocateResult } from "#/components/EpubReader";
 
 type LocateFailure = Extract<LocateResult, { ok: false }>;
 

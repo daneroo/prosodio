@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+
+import type { AlignmentArtifact } from "@prosodio/align/browser";
+
 import {
   fetchArtifact,
   fetchComputedArtifact,
   prepareAlignment,
 } from "./alignment-client.ts";
 import type { PreparedAlignment } from "./alignment-client.ts";
-import type { AlignmentArtifact } from "@prosodio/align/browser";
 
 /**
  * A small synthetic artifact exercising the same cases as

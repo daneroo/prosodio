@@ -11,18 +11,18 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
-import { CANDIDATES } from "#/lib/ebook-chapters";
-import { fetchLibrary } from "#/server/library";
-import { LabTable } from "#/components/lab/LabTable";
 import {
   SAME_PAGE_CHARS,
   analyseBook,
   summarise,
 } from "#/components/lab/epubtoc";
-import type { CandidateName } from "#/lib/ebook-chapters";
-import type { TocLoad, TocSource } from "#/lib/ebook-chapter-adapter";
 import type { SourceSummary } from "#/components/lab/epubtoc";
+import { LabTable } from "#/components/lab/LabTable";
 import type { LabColumn } from "#/components/lab/LabTable";
+import type { TocLoad, TocSource } from "#/lib/ebook-chapter-adapter";
+import { CANDIDATES } from "#/lib/ebook-chapters";
+import type { CandidateName } from "#/lib/ebook-chapters";
+import { fetchLibrary } from "#/server/library";
 
 export const Route = createFileRoute("/lab/epubtoc/")({
   component: EpubTocRoute,

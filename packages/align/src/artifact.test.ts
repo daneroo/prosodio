@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+
+import { alignBook } from "./align-book.ts";
 import {
   ALIGNMENT_ARTIFACT_SCHEMA_VERSION,
   alignmentArtifactSchema,
@@ -6,7 +8,6 @@ import {
   type AlignmentArtifact,
   type ArtifactSource,
 } from "./artifact.ts";
-import { alignBook } from "./align-book.ts";
 import { aliceEpubBytes, fixturePaths } from "./fixture-paths.ts";
 
 const vttText = await Bun.file(fixturePaths.aliceVtt).text();

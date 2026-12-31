@@ -19,12 +19,12 @@ import { existsSync, statSync } from "node:fs";
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
+import { config } from "../lib/config.ts";
 import {
   createRunWorkDir,
   type RunConfig,
   runWhisper,
 } from "../lib/runners.ts";
-import { config } from "../lib/config.ts";
 import {
   cleanupOutputDir,
   createWorkDirCleanup,

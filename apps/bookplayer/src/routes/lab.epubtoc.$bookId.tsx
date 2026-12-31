@@ -10,26 +10,26 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
-import { candidateHolds } from "#/lib/ebook-chapters";
-import { LabBookHeader } from "#/components/lab/LabBookHeader";
-import { LabTable } from "#/components/lab/LabTable";
 import { analyseBook, outcomes, summarise } from "#/components/lab/epubtoc";
-import type {
-  Candidate,
-  TargetResolution,
-  TocEntry,
-} from "#/lib/ebook-chapters";
-import type {
-  ChapterTargets,
-  TocLoad,
-  TocSource,
-} from "#/lib/ebook-chapter-adapter";
 import type {
   BookTocAnalysis,
   Outcome,
   TodayReading,
 } from "#/components/lab/epubtoc";
+import { LabBookHeader } from "#/components/lab/LabBookHeader";
+import { LabTable } from "#/components/lab/LabTable";
 import type { LabColumn } from "#/components/lab/LabTable";
+import type {
+  ChapterTargets,
+  TocLoad,
+  TocSource,
+} from "#/lib/ebook-chapter-adapter";
+import { candidateHolds } from "#/lib/ebook-chapters";
+import type {
+  Candidate,
+  TargetResolution,
+  TocEntry,
+} from "#/lib/ebook-chapters";
 
 export const Route = createFileRoute("/lab/epubtoc/$bookId")({
   component: EpubTocBookRoute,

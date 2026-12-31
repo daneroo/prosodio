@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
+
 import { config } from "./config.ts";
 
 test("both roots are configured; the committed fixtures are found", () => {

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
 import { JSDOM } from "jsdom";
+
 import { rangeFromDomPath, resolveNodeAtPath } from "./epub-dom-path.ts";
 import { projectVisibleText } from "./epub-extract.ts";
 import { normalizeText } from "./normalize.ts";

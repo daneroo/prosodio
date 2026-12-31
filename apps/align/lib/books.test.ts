@@ -8,8 +8,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import type { RootSet } from "@prosodio/config";
 import { makeBookId } from "@prosodio/corpus";
+
 import { listBooks } from "./books.ts";
 
 const tempDirs: string[] = [];

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { followStatus, formatTickAge } from "./follow-status.ts";
 import type { FollowStatus } from "./follow-session.ts";
+import { followStatus, formatTickAge } from "./follow-status.ts";
 import type { FollowResolution } from "./identity-map.ts";
 
 const RUNNING = { audioPosition: 100, frozen: false, tickAgeMs: 5000 };

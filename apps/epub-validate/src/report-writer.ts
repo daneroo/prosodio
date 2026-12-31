@@ -1,6 +1,7 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import type { RootName } from "./config.ts";
 import type { CorpusEntry, CorpusInventory } from "./corpus.ts";
 import {
   parserNameSchema,
@@ -9,7 +10,6 @@ import {
   type ParserOutput,
   type TocItem,
 } from "./schema.ts";
-import type { RootName } from "./config.ts";
 
 // The report writer owns the on-disk layout. It is complete in Gate 2 so the
 // adapters (Gates 3–5) and the comparator (Gate 6) only feed it data — they

@@ -1,18 +1,18 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  SAFE_ZONE_RADIUS,
+  TILE_SIZE,
+  placeInSafeZone,
+  placeOnTile,
+} from "./construction.ts";
+import {
   logoFor,
   renderLogo,
   renderTile,
   tileLogoFor,
   tileStyle,
 } from "./index.ts";
-import {
-  SAFE_ZONE_RADIUS,
-  TILE_SIZE,
-  placeInSafeZone,
-  placeOnTile,
-} from "./construction.ts";
 
 /** Attributes of the first <rect> in an SVG string, or undefined. */
 function firstRect(svg: string): Record<string, string> | undefined {

@@ -1,14 +1,16 @@
 import { describe, expect, test } from "bun:test";
+
 import { JSDOM } from "jsdom";
+
 import { deriveEpubSeq } from "./artifact-derive.ts";
 import type { AlignmentArtifact } from "./artifact.ts";
+import { resolveNodeAtPath } from "./epub-dom-path.ts";
 import {
   buildSegPathIndex,
   epubSeqAtDomPoint,
   segIndexForTextNode,
   vttSeqForEpubSeq,
 } from "./epub-dom-point.ts";
-import { resolveNodeAtPath } from "./epub-dom-path.ts";
 import { projectVisibleText } from "./epub-extract.ts";
 
 type EpubTokenColumns = AlignmentArtifact["epub"]["tokens"];

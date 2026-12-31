@@ -1,11 +1,10 @@
 import { join } from "node:path";
 
-import { discoverInventory, type CorpusEntry } from "./corpus.ts";
-import { config } from "./config.ts";
 import { compareBook } from "./compare.ts";
+import { config } from "./config.ts";
+import { discoverInventory, type CorpusEntry } from "./corpus.ts";
 import { BrowserTransport } from "./epubts-browser.ts";
 import { openNode } from "./epubts-node.ts";
-import { openStoryteller, STORYTELLER_VERSION } from "./storyteller.ts";
 import {
   writeReport,
   pairKey,
@@ -14,6 +13,7 @@ import {
   type RunProvenance,
 } from "./report-writer.ts";
 import type { ComparisonResult, ParserName, ParserOutput } from "./schema.ts";
+import { openStoryteller, STORYTELLER_VERSION } from "./storyteller.ts";
 
 if (process.argv.length > 2) {
   throw new Error(

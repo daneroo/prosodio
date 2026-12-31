@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { normalizeText } from "./normalize.ts";
 
 const norms = (raw: string) => normalizeText(raw).tokens.map((t) => t.norm);

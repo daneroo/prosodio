@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { postProbeFindings } from "./findings.ts";
+
 import type { ProbeResult } from "./ffprobe.ts";
+import { postProbeFindings } from "./findings.ts";
 import type { BookRecord } from "./types.ts";
 
 function stubBook(overrides: Partial<BookRecord> = {}): BookRecord {

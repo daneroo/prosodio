@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { bookRate, formatRate, totalRate } from "./rate.ts";
 
 const run = (audioSec: number | null, elapsedSec: number | null) => ({

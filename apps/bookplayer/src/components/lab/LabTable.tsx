@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
 /**
  * Shared table shell for `/lab` list surfaces (plan
  * thoughts/plans/lab-routes-refined.md, S1b; decisions D9/D10). Extracted
@@ -23,8 +24,6 @@
  */
 import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
-
-import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { sortRows } from "./sort-rows.ts";
 import type { SortValue } from "./sort-rows.ts";

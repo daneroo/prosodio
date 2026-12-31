@@ -1,15 +1,15 @@
+import { activeTokenAt } from "@prosodio/align/browser";
+import type { AlignmentArtifact } from "@prosodio/align/browser";
 /**
  * The places of one book, as the lab lists them: every span and every gap, in
  * the order they are heard. Pure: no React.
  */
 import { audioBarAt, gapSizeIndex } from "@prosodio/align/evaluation";
 import { excerpt } from "@prosodio/align/excerpt";
-import { activeTokenAt } from "@prosodio/align/browser";
 import type { WordsInText } from "@prosodio/align/excerpt";
-import type { AlignmentArtifact } from "@prosodio/align/browser";
 
-import { visitTimeFor, visitTimeWithin } from "#/lib/player-visit";
 import type { PreparedAlignment } from "#/lib/alignment-client";
+import { visitTimeFor, visitTimeWithin } from "#/lib/player-visit";
 
 type Match = AlignmentArtifact["match"];
 type Gap = Match["gaps"][number];

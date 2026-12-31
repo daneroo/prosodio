@@ -1,3 +1,4 @@
+import type { FollowState } from "#/lib/follow-session";
 /**
  * Follow status: what follow mode's bottom bar says about the connection and
  * the remote clock, as icons, and as a message in place of the times while
@@ -6,7 +7,6 @@
  * for a moment too, so it is quiet.
  */
 import { FREEZE_AFTER_MS } from "#/lib/remote-clock";
-import type { FollowState } from "#/lib/follow-session";
 import type { ClockReading } from "#/lib/remote-clock";
 
 export type StatusTone = "quiet" | "warning" | "error";

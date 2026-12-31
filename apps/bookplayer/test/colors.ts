@@ -1,9 +1,10 @@
+import { readFileSync } from "node:fs";
 /**
  * The color rules of docs/styling.md, as functions over source text, so
  * colors.test.ts can hold them to the app's files and to made-up ones.
  */
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+
 import ts from "typescript";
 
 /** The closed list. A new name needs Daniel's yes. */

@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+
+import { projectVisibleText } from "@prosodio/align";
+import type { AlignmentArtifact } from "@prosodio/align/browser";
+import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { JSDOM } from "jsdom";
-import { projectVisibleText } from "@prosodio/align";
+
 import { prepareAlignment } from "./alignment-client.ts";
 import { seekTargetForBookPoint, usePlayerSync } from "./player-sync.ts";
 import type { PlayerSync } from "./player-sync.ts";
-import type { AlignmentArtifact } from "@prosodio/align/browser";
 
 /**
  * seekTargetForBookPoint (plan player-sync-core T2.3) composes T2.1's

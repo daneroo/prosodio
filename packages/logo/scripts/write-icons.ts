@@ -6,6 +6,7 @@
  */
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+
 import { Resvg } from "@resvg/resvg-js";
 
 import { ICONS, PNG_ICONS, renderTile } from "../index.ts";

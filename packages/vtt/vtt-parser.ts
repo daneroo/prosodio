@@ -9,6 +9,7 @@
  * callers select "zod" or "valibot" by name.
  */
 import type { StandardSchemaV1 } from "@standard-schema/spec";
+
 import {
   aggregateBlocks,
   type BlockChecker,
@@ -18,6 +19,7 @@ import {
   validateBlocks,
   type VttBlock,
 } from "./vtt-block-parser.ts";
+import { VttFileSchema as valibotSchema } from "./vtt-schema-valibot.ts";
 import type {
   VttComposition,
   VttCue,
@@ -25,9 +27,8 @@ import type {
   VttRaw,
   VttTranscription,
 } from "./vtt-schema-zod.ts";
-import { vttTimeToSeconds } from "./vtt-time.ts";
 import { VttFileSchema as zodSchema } from "./vtt-schema-zod.ts";
-import { VttFileSchema as valibotSchema } from "./vtt-schema-valibot.ts";
+import { vttTimeToSeconds } from "./vtt-time.ts";
 
 // ---------------------------------------------------------------------------
 // Public types

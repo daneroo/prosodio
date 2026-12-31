@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+
 import type { RootSet } from "@prosodio/config";
 import {
   alignableBooks,

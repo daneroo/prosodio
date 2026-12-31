@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { Glob } from "bun";
 import { readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+
+import { Glob } from "bun";
 
 /**
  * Which modules may load which. Only imports that exist at run time count:

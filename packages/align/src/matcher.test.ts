@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import type { MatchedSpan, MatchingStep } from "./contracts.ts";
 import { matchWords } from "./matcher.ts";
 

@@ -1,15 +1,15 @@
 import { afterAll, expect, test } from "bun:test";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import process from "node:process";
+
+import { config } from "./config.ts";
 import {
   createConsoleMonitor,
   runTask,
   type TaskConfig,
   type TaskEvent,
 } from "./task.ts";
-
-import { join } from "node:path";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { config } from "./config.ts";
 
 // Committed public fixtures (scripts/fetch-and-check-fixtures.ts).
 const FIXTURES_DIR = join(config.fixturesDir, "audio");

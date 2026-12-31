@@ -17,12 +17,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { defineHandler } from "nitro/h3";
 
 import { getConfig } from "#/lib/config";
-import { BOOK_ID_RE, jsonError } from "#/lib/media";
 import {
   sweepPath,
   validateSweepBody,
   writeSweep,
 } from "#/lib/locate-sweep-store";
+import { BOOK_ID_RE, jsonError } from "#/lib/media";
 
 // Sweep reports run large on long books (every matched token can carry
 // failure detail); this is a generous ceiling against a runaway body, not a

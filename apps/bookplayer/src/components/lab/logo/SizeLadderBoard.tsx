@@ -11,11 +11,11 @@ import {
   logoFor,
   tileLogoFor,
 } from "@prosodio/logo";
+import { LogoSM, LogoTile } from "@prosodio/logo-ui";
 import {
   LOGO_WIDTH_ON_TILE_RATIO,
   SMALL_LOGO_MAX_PX,
 } from "@prosodio/logo/construction";
-import { LogoSM, LogoTile } from "@prosodio/logo-ui";
 import type { ReactNode } from "react";
 
 import { Board, Card, MONO } from "./board";

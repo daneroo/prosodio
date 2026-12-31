@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
 import { bareFrame, bareViewBox, drawLogo } from "./geometry.ts";
-import { TILE_SIZE, placeOnTile } from "./tile.ts";
 import {
   SMALL_LOGO_MAX_PX,
   logoFor,
   logoSizeOnTile,
   tileLogoFor,
 } from "./sizing.ts";
+import { TILE_SIZE, placeOnTile } from "./tile.ts";
 
 describe("logoFor (bare: px is the logo size)", () => {
   test("at or below the threshold is small, above it regular", () => {

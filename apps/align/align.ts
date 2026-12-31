@@ -3,7 +3,7 @@
 // what each step matches by chance.
 import process from "node:process";
 import { styleText } from "node:util";
-import yargs from "yargs";
+
 import { alignConfig, type AlignOptions } from "@prosodio/align";
 import type { BookCounts } from "@prosodio/align/evaluation";
 import {
@@ -16,6 +16,8 @@ import {
   type CompareOptions,
   type Progress,
 } from "@prosodio/align/runner";
+import yargs from "yargs";
+
 import { listBooks, type Exclusion, type RootBooks } from "./lib/books.ts";
 import { config } from "./lib/config.ts";
 import {

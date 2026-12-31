@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
+
 import {
   parseComposition,
   parseTranscription,
   type VttComposition,
   type VttTranscription,
 } from "@prosodio/vtt";
+
 import { formatComposition, formatTranscription } from "./vtt-writer.ts";
 
 describe("formatTranscription", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import type { VttTranscription } from "./vtt-schema-zod.ts";
 import { stitchVttConcat } from "./vtt-stitch.ts";
 
