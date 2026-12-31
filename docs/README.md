@@ -18,7 +18,7 @@ How to work in this repo — layout, workflow, tooling, style.
   [GLOSSARY.md](../GLOSSARY.md)
 - [workspace.md](workspace.md) — quality gate, testing gotchas, seeding
 - [dependency.md](dependency.md) — adding, workspace imports, catalogs, updates
-- [formatting.md](formatting.md) — formatting + linting
+- [tooling.md](tooling.md) — formatting, linting, types and VS Code
 - [markdown.md](markdown.md) — markdown authoring style
 - [coding-style.md](coding-style.md) — top-down + reconciliation conventions
 - [styling.md](styling.md) — theming + Tailwind

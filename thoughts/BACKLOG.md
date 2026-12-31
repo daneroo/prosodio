@@ -155,7 +155,7 @@ vtt/alignment.
       `docs/dependency.md`; demand-driven (entry only at 2+ consumers), named
       catalogs (`runtime`, `testing`) expected.
 - [ ] document-prosewrap — record `proseWrap: always` + width 80 rationale in
-      docs (formatting.md/markdown.md); include the prettier-tables validation
+      docs (tooling.md/markdown.md); include the prettier-tables validation
       (byte-identical to deno fmt, 2026-06-28; spot-check alignment markers,
       very-wide tables, CJK width).
 - [ ] spelunk-closed-history — if pre-GitHub completed work is ever needed,
