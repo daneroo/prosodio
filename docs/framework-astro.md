@@ -9,4 +9,4 @@ Bootstrap specifics only.
 - React for shared components: `bun add @astrojs/react react react-dom`.
 - Workspace dep: hand-add `"@scope/x": "workspace:*"`, `bun install` from root.
 - Excluded from root `tsc` (`astro:content` virtual modules) — use
-  `astro check`. eslint ignores `**/.astro/`.
+  `astro check`. `.astro/` must be in `.gitignore`, so that the linters skip it.

@@ -10,7 +10,7 @@ no errors that `ci` doesn't, and saving a file gives what `bun run fmt` gives.
 
 The setup should be easy to copy to our other Bun repos.
 
-We are moving to this from ESLint and TypeScript 5.9; oxfmt is in. A box below
+We are moving to this from TypeScript 5.9; oxfmt and oxlint are in. A box below
 is ticked once it has been checked with the new tool.
 
 ## Toolchain
@@ -19,7 +19,8 @@ is ticked once it has been checked with the new tool.
 
 - `fmt:check` runs oxfmt on code, Markdown, JSON, YAML, CSS and HTML. Config:
   `.oxfmtrc.json`.
-- `lint:js` runs oxlint on code. Config: `.oxlintrc.json`.
+- `lint:js` runs oxlint on code. It uses the types, through `oxlint-tsgolint`.
+  Config: `.oxlintrc.json`.
 - `lint:md` runs markdownlint, for what a formatter can't fix, such as a second
   `#` heading or a code block with no language. oxlint does not read Markdown.
   Config: `.markdownlint-cli2.jsonc`.
@@ -60,8 +61,9 @@ are wrong on purpose, and checks that it catches or fixes them. It is part of
       alone.
 - [x] markdownlint catches a second `#` heading, a code block with no language
       and a bare URL.
-- [ ] oxlint catches an unused variable, a React hook inside an `if` and a
-      missing effect dependency.
+- [x] oxlint catches an unused variable, a React hook inside an `if`, a missing
+      effect dependency and a forgotten `await`.
+- [x] Vendored skills are not linted, as code or as Markdown.
 - [ ] `check` catches a wrong type in a package, in bookplayer and in logo-ui.
 - [ ] bookplayer builds, and a book opens and plays.
 

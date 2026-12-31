@@ -320,8 +320,8 @@ function file(name: string): string {
 
 describe("writeReport — determinism", () => {
   test("two writes of the same input are byte-identical", () => {
-    expect([...secondTree.entries()].sort()).toEqual(
-      [...firstTree.entries()].sort(),
+    expect(Object.fromEntries(secondTree)).toEqual(
+      Object.fromEntries(firstTree),
     );
   });
 });

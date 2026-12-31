@@ -186,7 +186,7 @@ export class BrowserTransport {
         ]);
       }
     } finally {
-      this.#server.stop(true);
+      void this.#server.stop(true);
     }
   }
 }

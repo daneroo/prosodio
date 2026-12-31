@@ -78,7 +78,7 @@ try {
   process.stdout.write(
     JSON.stringify({ ok: true, metadata, spine, manifest, spineHashes, toc }),
   );
-  await reader.discardAndClose();
+  reader.discardAndClose();
 } catch (error: unknown) {
   if (error instanceof EpubVersionError) {
     process.stdout.write(JSON.stringify({ ok: "epub2-unsupported" }));

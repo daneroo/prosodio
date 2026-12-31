@@ -102,7 +102,9 @@ describe("smoke: whisper pipeline", () => {
     let finishes = 0;
     const reporter = {
       update: (label: string) => void updates.push(label),
-      finish: () => void finishes++,
+      finish: () => {
+        finishes++;
+      },
     };
     const result = await runWhisper(config, { reporter });
 

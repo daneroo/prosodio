@@ -37,14 +37,12 @@
     "zod": "catalog:runtime"
   },
   "devDependencies": {
-    "@tanstack/eslint-config": "^0.4.0",
     "@tanstack/router-cli": "^1.167.39",
     "@types/jsdom": "catalog:runtime",
     "@types/node": "^22.20.8",
     "@types/react": "catalog:runtime",
     "@types/react-dom": "catalog:runtime",
     "@vitejs/plugin-react": "^6.1.1",
-    "eslint-plugin-react-hooks": "^7.1.1",
     "jsdom": "catalog:runtime",
     "playwright": "catalog:runtime",
     "vite": "^8.3.1"

@@ -32,5 +32,3 @@ export interface BrowserHarness {
 declare global {
   var epubInspect: BrowserHarness;
 }
-
-export {};

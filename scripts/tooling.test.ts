@@ -3,7 +3,9 @@
  * own config files. The bad samples are piped in, so no bad file is ever
  * written in the repo. What each tool is for: docs/tooling.md.
  */
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
@@ -95,6 +97,86 @@ describe("markdownlint reports", () => {
     expect((await run(["markdownlint-cli2", "-"], good)).exitCode).toBe(0);
   });
 });
+
+describe("oxlint reports", () => {
+  // Rules that use the types need a real file and its own tsconfig.
+  let dir: string;
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), "prosodio-tooling-"));
+    await Bun.write(join(dir, "tsconfig.json"), '{ "include": ["*.tsx"] }');
+  });
+  afterAll(() => rm(dir, { recursive: true }));
+
+  const samples: Array<{ name: string; rule: string; bad: string }> = [
+    {
+      name: "an unused variable",
+      rule: "no-unused-vars",
+      bad: "const unused = 1;\nexport {};\n",
+    },
+    {
+      name: "a React hook inside an if",
+      rule: "rules-of-hooks",
+      bad: `import { useState } from "react";
+export function Bad({ on }: { on: boolean }) {
+  if (on) return useState(0)[0];
+  return null;
+}
+`,
+    },
+    {
+      name: "a missing effect dependency",
+      rule: "exhaustive-deps",
+      bad: `import { useEffect } from "react";
+export function Bad({ id }: { id: string }) {
+  useEffect(() => console.log(id), []);
+  return null;
+}
+`,
+    },
+    {
+      name: "a forgotten await",
+      rule: "no-floating-promises",
+      bad: "async function go(): Promise<void> {}\nexport function bad() {\n  go();\n}\n",
+    },
+  ];
+
+  test.each(samples)("$name", async ({ rule, bad }) => {
+    const file = join(dir, `${rule}.tsx`);
+    await Bun.write(file, bad);
+    const result = await lint(file);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stdout).toContain(rule);
+  });
+
+  test("nothing in a good file", async () => {
+    const file = join(dir, "good.tsx");
+    await Bun.write(file, "export const a = 1;\n");
+    expect((await lint(file)).exitCode).toBe(0);
+  });
+});
+
+test("vendored skills are not linted", async () => {
+  const code = await run(
+    [
+      "oxlint",
+      "--no-error-on-unmatched-pattern",
+      "-f",
+      "json",
+      ".agents",
+      ".claude",
+    ],
+    "",
+  );
+  expect(code.stdout).toMatch(/"number_of_files":\s*0,/);
+
+  const globs = [".agents/**/*.md", ".claude/**/*.md"];
+  const markdown = await run(["markdownlint-cli2", ...globs], "");
+  expect(markdown.stdout).toContain("Linting: 0 file");
+});
+
+function lint(file: string) {
+  return run(["oxlint", "-c", ".oxlintrc.json", "-f", "unix", file], "");
+}
 
 function format(file: string, contents: string) {
   return run(["oxfmt", "--stdin-filepath", file], contents);

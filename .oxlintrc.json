@@ -1,0 +1,45 @@
+{
+  // The code linter: docs/tooling.md. "correctness" is oxlint's own set of
+  // rules for code that is wrong or useless. It also skips what .gitignore
+  // lists.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "import", "oxc"],
+  // Rules may use the types, which is how a forgotten `await` is found.
+  "options": { "typeAware": true },
+  "categories": { "correctness": "error" },
+  "ignorePatterns": [
+    // Vendored skills. .claude/skills/ holds symlinks into .agents/skills/.
+    ".agents/",
+    ".claude/skills/",
+    // Written by the router.
+    "apps/bookplayer/src/routeTree.gen.ts"
+  ],
+  "rules": {
+    // Worth having, but not in "correctness".
+    "eslint/no-empty": "error",
+    "eslint/no-fallthrough": "error",
+    "eslint/no-var": "error",
+    "eslint/prefer-const": "error",
+    "react/exhaustive-deps": "error",
+    "react/rules-of-hooks": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-explicit-any": "error",
+
+    // Mostly false alarms on our own objects, which don't use `this`.
+    "typescript/unbound-method": "off",
+
+    // For the React Compiler, which we don't use.
+    "react/globals": "off",
+    "react/immutability": "off",
+    "react/incompatible-library": "off",
+    "react/refs": "off",
+    "react/set-state-in-effect": "off"
+  },
+  "overrides": [
+    {
+      "files": ["apps/bookplayer/**"],
+      "rules": { "typescript/no-unnecessary-condition": "error" }
+    }
+  ]
+}

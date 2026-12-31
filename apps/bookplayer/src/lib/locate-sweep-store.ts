@@ -82,7 +82,7 @@ function storedSweepFileShapeOk(value: unknown): value is StoredSweepFile {
   // Deliberately widened to Record<string, unknown> rather than
   // Partial<StoredSweepFile> — casting straight to the target type would
   // make TS trust `runs` is already object-shaped, defeating the runtime
-  // check below (this is why eslint flags "unnecessary conditional" on the
+  // check below (this is why the linter flags "unnecessary conditional" on the
   // narrower cast).
   const file = value as Record<string, unknown>;
   if (file.version !== 2 || typeof file.bookId !== "string") return false;

@@ -165,7 +165,7 @@ describe("fetchArtifact", () => {
       url: string | URL | Request,
       init?: RequestInit,
     ) => {
-      capturedUrl = String(url);
+      capturedUrl = url instanceof Request ? url.url : String(url);
       capturedInit = init;
       return respond();
     }) as typeof fetch;

@@ -45,7 +45,9 @@ function alignment(
       epubEnd: epubStart + width,
     }),
   );
-  const steps = [...new Set([1, ...spans.map((s) => s.step)])].sort();
+  const steps = [...new Set([1, ...spans.map((s) => s.step)])].sort(
+    (a, b) => a - b,
+  );
   return {
     vtt: {
       words: Array.from({ length: size.vtt }, (_, i) => ({ timeSec: i })),

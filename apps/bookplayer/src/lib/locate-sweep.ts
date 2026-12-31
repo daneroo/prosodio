@@ -323,7 +323,7 @@ async function sweepSection(
         // can hand back undefined when it can't find the node — treat both
         // as a roundtrip failure rather than trust the (inaccurate) type.
         const rtRange: Range | null | undefined = cfiObj.toRange(document);
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the .d.ts's non-nullable return type is inaccurate; guard the real runtime behavior.
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- the .d.ts's non-nullable return type is inaccurate; guard the real runtime behavior.
         if (!rtRange) {
           pushFailure(epubSeq, "roundtrip", { reason: "empty-range", cfi });
           continue;

@@ -68,12 +68,14 @@ function book(
     match: {
       spans,
       gaps,
-      steps: [...new Set(specs.map(([step]) => step))].sort().map((step) => ({
-        step,
-        wordsGained: specs
-          .filter((spec) => spec[0] === step)
-          .reduce((n, spec) => n + spec[3], 0),
-      })),
+      steps: [...new Set(specs.map(([step]) => step))]
+        .sort((a, b) => a - b)
+        .map((step) => ({
+          step,
+          wordsGained: specs
+            .filter((spec) => spec[0] === step)
+            .reduce((n, spec) => n + spec[3], 0),
+        })),
     },
     vtt: {
       cues: {

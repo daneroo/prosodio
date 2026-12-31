@@ -30,7 +30,7 @@
  *   - createWhisperCppMonitor: transcription progress (stderr)
  */
 
-import { Buffer } from "node:buffer";
+import type { Buffer } from "node:buffer";
 import { type ChildProcess, spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { basename } from "node:path";

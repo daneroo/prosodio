@@ -162,7 +162,7 @@ function SweepCorpusPage() {
     const controller = new AbortController();
     controllerRef.current = controller;
 
-    (async () => {
+    void (async () => {
       setLoadState({ status: "loading" });
       try {
         const [lib, sweepRes] = await Promise.all([

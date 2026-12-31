@@ -26,7 +26,7 @@ export function useAudioChapters(
 
   useEffect(() => {
     const controller = new AbortController();
-    request({ data: bookId, signal: controller.signal })
+    void request({ data: bookId, signal: controller.signal })
       .catch(() => [])
       .then((chapters) => {
         if (!controller.signal.aborted) setLoaded({ bookId, chapters });

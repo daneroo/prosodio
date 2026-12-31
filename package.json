@@ -33,7 +33,7 @@
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
     "lint": "bun run lint:js && bun run lint:md",
-    "lint:js": "eslint .",
+    "lint:js": "oxlint -f unix",
     "lint:md": "markdownlint-cli2 \"**/*.md\"",
     "ci": "bun run fmt:check && bun run lint && bun run check && bun run test",
     "outdated": "bun outdated -r",
@@ -42,13 +42,12 @@
     "sanity": "echo \"Validate environment ... coming to a script (very) near you\""
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@types/bun": "latest",
     "@types/node": "^26.6.12",
-    "eslint": "^10.17.0",
     "markdownlint-cli2": "^0.22.1",
     "oxfmt": "0.85.0",
-    "typescript-eslint": "^8.79.0"
+    "oxlint": "1.100.0",
+    "oxlint-tsgolint": "7.1.2000"
   },
   "peerDependencies": {
     "typescript": "^5.9.3"

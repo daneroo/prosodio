@@ -28,6 +28,7 @@ export type SocketEvent =
 
 /** The subset of a socket.io-client Socket this module uses. */
 export interface SocketLike {
+  // oxlint-disable-next-line typescript/no-explicit-any -- each event has its own arguments, and a listener that names them must fit here.
   on: (event: string, listener: (...args: any[]) => void) => unknown;
   emit: (event: string, ...args: unknown[]) => unknown;
   disconnect: () => unknown;

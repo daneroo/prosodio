@@ -452,6 +452,7 @@ describe("rawFileBody", () => {
         length,
         position,
       );
+      // oxlint-disable-next-line typescript/no-this-alias -- remembers which file handle this patched method was called on.
       source ??= this;
       if (source === this) bytesRead += result.bytesRead;
       return result;
@@ -510,7 +511,7 @@ describe("rawFileBody", () => {
     } finally {
       prototype.read = originalRead;
       prototype.close = originalClose;
-      server?.stop(true);
+      void server?.stop(true);
     }
   });
 
