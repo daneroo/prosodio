@@ -5,7 +5,7 @@
 //
 // This schema is the firewall: each adapter returns only a minimal raw
 // open-result, and one host-side assembler (Gate 3) builds and validates the
-// full object here. Parser-specific mess (LinkeDOM hang, jsdom fallback, raw
+// full object here. Parser-specific mess (LinkeDOM failure, jsdom fallback, raw
 // vs. decoded entities, subprocess kills) stays sealed behind ParserOutput;
 // nothing downstream — comparison, reporting — ever sees how it was produced.
 //
@@ -30,7 +30,7 @@ export const parserNameSchema = z.enum([
 const openStatusSchema = z.enum(["opened", "open-failed", "epub2-unsupported"]);
 
 // Which DOM parser opened the book on the node path. epub.ts uses LinkeDOM by
-// default; a few books hang it, so those fall back to jsdom (recorded here).
+// default; a few books fail under it, so those fall back to jsdom (recorded here).
 const domParserSchema = z.enum(["linkedom", "jsdom"]);
 
 // Only the parser's own error name + message. There is deliberately no `stage`:

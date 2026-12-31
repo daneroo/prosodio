@@ -1,14 +1,11 @@
-// Some real books drive @likecoin/epub-ts/node's default DOM parser (LinkeDOM)
-// into a synchronous busy loop that never returns. A synchronous hang blocks the
-// event loop, so an in-process timer cannot interrupt it. Each book is therefore
-// opened in a dedicated subprocess the parent can hard-kill. A true hang spins
-// forever, so a generous deadline catches it deterministically while leaving
-// every legitimate parse (the largest books open well within it) far from the
-// bound.
+// Each book is opened in its own subprocess, which the parent can kill: a DOM
+// parser stuck in a loop blocks the event loop, so no timer in the same process
+// could interrupt it.
 //
-// On a LinkeDOM timeout the book is retried once in a fresh subprocess with jsdom
-// injected as the parser (jsdom opens every book LinkeDOM hangs on). The
-// domParser that succeeded is recorded so the fallback is visible in the report.
+// epub.ts parses with LinkeDOM by default. LinkeDOM has no XML namespaces, so
+// some valid books fail to open: those with <opf:metadata> inside an unprefixed
+// <package>. When LinkeDOM fails for any reason, the book is tried once more
+// with jsdom. The domParser that worked is recorded, so the report shows it.
 import { buildParserOutput } from "./adapter.ts";
 import type { ParserOutput } from "./schema.ts";
 
@@ -113,31 +110,26 @@ function toParserOutput(result: WorkerResult): ParserOutput {
 }
 
 export async function openNode(absolutePath: string): Promise<ParserOutput> {
-  const linkedomRun = await runWorker(absolutePath, "linkedom");
-  if (!linkedomRun.timedOut) {
-    return toParserOutput(parseWorkerOutput(linkedomRun.output));
-  }
+  const first = await tryOpen(absolutePath, "linkedom");
+  if (first.ok) return toParserOutput(first);
 
-  // LinkeDOM hung — retry once with jsdom, which opens every book LinkeDOM hangs on.
-  const jsdomRun = await runWorker(absolutePath, "jsdom");
-  if (jsdomRun.timedOut) {
-    return buildParserOutput("epubts-node", {
-      openStatus: "open-failed",
-      parserVersion: PARSER_VERSION,
-      openFailure: {
-        category: "Timeout",
-        message: `linkedom and jsdom fallback both exceeded ${openTimeoutMs()}ms`,
-      },
-    });
-  }
-  const result = parseWorkerOutput(jsdomRun.output);
-  if (result.ok) return toParserOutput(result);
-  return buildParserOutput("epubts-node", {
-    openStatus: "open-failed",
-    parserVersion: PARSER_VERSION,
-    openFailure: {
-      category: result.category,
-      message: `linkedom timed out; jsdom fallback failed: ${result.message}`,
-    },
+  const retry = await tryOpen(absolutePath, "jsdom");
+  if (retry.ok) return toParserOutput(retry);
+  return toParserOutput({
+    ...retry,
+    message: `linkedom: ${first.message}; jsdom: ${retry.message}`,
   });
+}
+
+async function tryOpen(
+  absolutePath: string,
+  domParser: DomParser,
+): Promise<WorkerResult> {
+  const { timedOut, output } = await runWorker(absolutePath, domParser);
+  if (!timedOut) return parseWorkerOutput(output);
+  return {
+    ok: false,
+    category: "Timeout",
+    message: `exceeded ${openTimeoutMs()}ms`,
+  };
 }

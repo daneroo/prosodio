@@ -7,7 +7,7 @@
 // epub.ts parses through the global DOMParser, installing LinkeDOM's only when
 // one is not already present. Setting globalThis.DOMParser to jsdom's before
 // importing the node build therefore swaps the parser engine without forking
-// epub.ts. LinkeDOM hangs on a few books; jsdom opens them.
+// epub.ts. LinkeDOM cannot open a few books; jsdom can.
 import { createHash } from "node:crypto";
 
 import { optional, optionalDate } from "./epubts-utils.ts";

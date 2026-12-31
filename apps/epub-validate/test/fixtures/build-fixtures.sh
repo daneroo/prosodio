@@ -12,10 +12,12 @@
 # Fixtures:
 #   epub2-minimal.epub            valid EPUB 2.0 (NCX toc) — storyteller should
 #                                 report epub2-unsupported; epub.ts opens it.
+#   epub2-prefixed-metadata.epub  the same book with <opf:metadata> inside an
+#                                 unprefixed <package>: LinkeDOM cannot match
+#                                 it, so epubts-node needs its jsdom retry.
 #   entity-ampersand-in-title.epub valid EPUB 3.0 whose title contains a literal
-#                                 ampersand ("Legends & Lattes"); reproduces the
-#                                 epubts-node/LinkeDOM entity-truncation on the
-#                                 node path while browser/storyteller keep it.
+#                                 ampersand ("Legends & Lattes"); epub.ts before
+#                                 0.6.9 cut it at the "&" under LinkeDOM.
 #   malformed-truncated-zip.epub  a valid zip truncated past its End Of Central
 #                                 Directory record — every parser open-fails.
 set -euo pipefail
@@ -86,6 +88,12 @@ cat > "$e2/toc.ncx" <<'NCX'
 </ncx>
 NCX
 build_epub "$here/epub2-minimal.epub" "$e2"
+
+# --- epub2-prefixed-metadata.epub --------------------------------------------
+sed -e 's#<metadata #<opf:metadata #' -e 's#</metadata>#</opf:metadata>#' \
+  "$e2/content.opf" > "$work/content.opf"
+mv "$work/content.opf" "$e2/content.opf"
+build_epub "$here/epub2-prefixed-metadata.epub" "$e2"
 
 # --- entity-ampersand-in-title.epub (EPUB 3) ---------------------------------
 e3="$work/epub3"

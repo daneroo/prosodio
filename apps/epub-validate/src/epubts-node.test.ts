@@ -24,18 +24,28 @@ describe("openNode", () => {
     expect(output.content?.metadata.title).toBe("Epub Two Minimal");
   }, 30_000);
 
-  test("malformed-truncated-zip.epub returns open-failed", async () => {
-    // The truncated zip hangs both linkedom and the jsdom retry until the
-    // subprocess kill fires; inject a short deadline (read at call time) so
-    // the timeout path stays covered without 2x5s of real waiting.
-    process.env["NODE_OPEN_TIMEOUT_MS"] = "500";
+  test("malformed-truncated-zip.epub returns open-failed, with both reasons", async () => {
+    const output = await openNode(
+      resolve(config.appTestFixturesDir, "malformed-truncated-zip.epub"),
+    );
+    expect(output.meta.openStatus).toBe("open-failed");
+    expect(output.meta.openFailure?.message).toMatch(
+      /^linkedom: .*Corrupted zip.*; jsdom: .*Corrupted zip/,
+    );
+    expect(output.content).toBeUndefined();
+  }, 30_000);
+
+  test("a book that takes too long is stopped and returns open-failed", async () => {
+    // Read at call time; no subprocess can start this fast.
+    process.env["NODE_OPEN_TIMEOUT_MS"] = "1";
     try {
       const output = await openNode(
-        resolve(config.appTestFixturesDir, "malformed-truncated-zip.epub"),
+        resolve(config.appTestFixturesDir, "epub2-minimal.epub"),
       );
-      expect(output.meta.openStatus).toBe("open-failed");
-      expect(output.meta.openFailure).toBeDefined();
-      expect(output.content).toBeUndefined();
+      expect(output.meta.openFailure).toEqual({
+        category: "Timeout",
+        message: "linkedom: exceeded 1ms; jsdom: exceeded 1ms",
+      });
     } finally {
       delete process.env["NODE_OPEN_TIMEOUT_MS"];
     }
