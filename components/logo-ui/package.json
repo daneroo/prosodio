@@ -14,7 +14,7 @@
     "@prosodio/logo": "workspace:*"
   },
   "devDependencies": {
-    "@types/react": "^19.3.0"
+    "@types/react": "catalog:runtime"
   },
   "peerDependencies": {
     "react": "^19.0.0"

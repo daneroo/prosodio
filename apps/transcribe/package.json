@@ -14,11 +14,11 @@
     "@prosodio/logo": "workspace:*",
     "@prosodio/vtt": "workspace:*",
     "@types/yargs": "catalog:runtime",
-    "react": "^19.3.1",
+    "react": "catalog:runtime",
     "yargs": "catalog:runtime",
     "zod": "catalog:runtime"
   },
   "devDependencies": {
-    "@types/react": "^19.3.3"
+    "@types/react": "catalog:runtime"
   }
 }
