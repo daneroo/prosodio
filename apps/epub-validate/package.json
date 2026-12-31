@@ -9,14 +9,14 @@
     "postinstall": "playwright install chromium"
   },
   "devDependencies": {
-    "@types/jsdom": "^28.0.3"
+    "@types/jsdom": "catalog:runtime"
   },
   "dependencies": {
     "@likecoin/epub-ts": "catalog:runtime",
     "@storyteller-platform/epub": "^0.6.3",
     "jsdom": "catalog:runtime",
     "linkedom": "^0.18.13",
-    "playwright": "^1.63.0",
+    "playwright": "catalog:runtime",
     "zod": "catalog:runtime"
   }
 }

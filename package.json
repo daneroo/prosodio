@@ -11,8 +11,13 @@
     "catalogs": {
       "runtime": {
         "@likecoin/epub-ts": "^0.6.10",
+        "@types/jsdom": "^28.0.3",
+        "@types/yargs": "^17.0.35",
         "jsdom": "^29.1.1",
+        "p-limit": "^7.3.3",
+        "playwright": "^1.63.0",
         "valibot": "^1.5.0",
+        "yargs": "^18.2.0",
         "zod": "4.4.3"
       }
     }
