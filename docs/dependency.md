@@ -43,6 +43,9 @@ Update one group at a time, one commit per group. Stop the dev server first.
    ```
 
 5. `bun run ci`, and try what the group affects.
+6. `bun run ci:private`, when the group can change how books are read, aligned
+   or shown: the EPUB libraries, jsdom, Vite, TanStack, Nitro, React,
+   Playwright.
 
 Packages that move together: `react` with `react-dom`; `oxlint` with
 `oxlint-tsgolint`.

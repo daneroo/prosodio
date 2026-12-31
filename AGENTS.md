@@ -9,6 +9,8 @@ alongside their ebooks on a synchronized timeline.
 
 - `bun run ci` — after every edit, before every commit
 - `bun run fmt` — fix formatting when `ci` fails
+- `bun run ci:private` — slow, on the private books: after a risky update, or a
+  change to alignment or the reader ([docs/workspace.md](docs/workspace.md))
 
 ## Execution
 

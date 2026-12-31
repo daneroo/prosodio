@@ -54,8 +54,8 @@ the repo.
 
 ### In `bun run ci`
 
-[scripts/tooling.test.ts](../scripts/tooling.test.ts) feeds each tool files that
-are wrong on purpose, and checks that it catches or fixes them. It is part of
+[test/tooling.test.ts](../test/tooling.test.ts) feeds each tool files that are
+wrong on purpose, and checks that it catches or fixes them. It is part of
 `bun run ci`, so it runs before every commit.
 
 - [x] oxfmt fixes `.md`, `.ts`, `.tsx`, `.json`, `.yaml` and `.css`, and a

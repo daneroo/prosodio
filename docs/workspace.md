@@ -5,6 +5,21 @@
 - `bun run ci` — the one command: after every edit, before every commit. CI
   (GitHub Actions) runs the same `ci`.
 - `bun run fmt` — fixes formatting when `ci` fails.
+- `bun run ci:private` — could the player find every word of every private book?
+  Takes about half an hour and needs the private books, so it never runs on
+  GitHub. Run it after a risky update, or a change to alignment or the reader.
+  - A few books: `bun run ci:private -t "part of a name"`. In a window you can
+    watch: `WATCH=1 bun run ci:private`.
+  - A book fails when it got worse than in the last accepted run. A full run
+    where nothing fails is accepted by itself. To accept one with failures, run
+    `bun run ci:private:accept`.
+
+## Tests
+
+- Beside the code they test, or in the `test/` folder of the app or of the repo.
+- A plain `bun test` skips the slow ones. An environment variable turns them on:
+  `RUN_E2E_TESTS` (`bun run test:e2e`) and `RUN_PRIVATE_TESTS`
+  (`bun run ci:private`).
 
 ## Testing gotchas
 
