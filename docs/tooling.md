@@ -5,15 +5,13 @@
 One small toolchain that formats, lints and type-checks everything in the repo,
 Markdown included.
 
-VS Code and `bun run ci` must agree. Saving a file gives what `bun run fmt`
-gives, and the Problems panel shows what `bun run ci` reports. That depends on
-the right extensions and settings, so both are checked in
-[VS Code acceptance](#vs-code-acceptance).
+`bun run ci` decides. VS Code follows it: it reads the same config files, shows
+no errors that `ci` doesn't, and saving a file gives what `bun run fmt` gives.
 
 The setup should be easy to copy to our other Bun repos.
 
-We are moving to this from Prettier, ESLint and TypeScript 5.9. A box below is
-ticked once it has been checked with the new tool.
+We are moving to this from ESLint and TypeScript 5.9; oxfmt is in. A box below
+is ticked once it has been checked with the new tool.
 
 ## Toolchain
 
@@ -42,33 +40,37 @@ Three extensions, recommended in `.vscode/extensions.json`:
 They read the same config files as `bun run ci`. Turn off the Prettier and
 ESLint extensions for this workspace.
 
-`.vscode/settings.json` names the formatter once per language, `.tsx` included.
-A `[language]` block in your own settings beats a general workspace setting, but
-not a workspace block for that same language.
+`.vscode/settings.json` names oxfmt as the formatter for everything. It repeats
+that for three file types, only because Daniel's global settings name another
+formatter for them, and a global rule for one file type beats a general rule in
+the repo.
 
 ## How to re-validate
 
-Do this when a tool is added, replaced or gets a big update. Plant each mistake,
-see it caught, then undo it.
+### In `bun run ci`
 
-### Command line acceptance
+[scripts/tooling.test.ts](../scripts/tooling.test.ts) feeds each tool files that
+are wrong on purpose, and checks that it catches or fixes them. It is part of
+`bun run ci`, so it runs before every commit.
 
-- [ ] Badly formatted `.md`, `.ts`, `.tsx`, `.json`, `.yaml` and `.css` files
-      each fail `fmt:check`, and `fmt` fixes them.
-- [ ] A second `fmt` changes nothing.
-- [ ] `fmt` leaves `fixtures/audiobooks/`, `.agents/` and generated files alone.
-- [ ] `lint:md` catches a second `#` heading, a code block with no language and
-      a bare URL.
-- [ ] `lint:js` catches an unused variable, a React hook inside an `if` and a
+- [x] oxfmt fixes `.md`, `.ts`, `.tsx`, `.json`, `.yaml` and `.css`, and a
+      second run changes nothing.
+- [x] oxfmt leaves `fixtures/audiobooks/`, `.agents/` and `routeTree.gen.ts`
+      alone.
+- [x] markdownlint catches a second `#` heading, a code block with no language
+      and a bare URL.
+- [ ] oxlint catches an unused variable, a React hook inside an `if` and a
       missing effect dependency.
 - [ ] `check` catches a wrong type in a package, in bookplayer and in logo-ui.
 - [ ] bookplayer builds, and a book opens and plays.
 
-### VS Code acceptance
+### By hand, in VS Code
 
-- [ ] `code --list-extensions` lists the three extensions above.
-- [ ] Prettier and ESLint are off for this workspace.
-- [ ] "TypeScript: Select TypeScript Version" shows the workspace's version 7.
-- [ ] Save a badly formatted file of each kind above, then run
-      `bun run fmt:check`: it passes with nothing left to fix.
-- [ ] The Problems panel shows the same planted mistakes as `bun run ci`.
+After a tool or an extension changes. Ask an agent to walk you through it. The
+agent makes the files, checks each result and removes the files; you only open
+and save.
+
+- [ ] Save a badly formatted `.md` and a badly formatted `.tsx` file: each ends
+      up as `bun run fmt` would leave it.
+- [ ] Open a file with a wrong type and an unused variable: VS Code shows the
+      same errors as `bun run ci`, and none in a good file.

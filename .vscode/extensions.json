@@ -1,10 +1,9 @@
 {
-  // The editor mirrors of our three CLI tools (prettier, markdownlint, eslint).
-  // Recommended so a fresh clone is prompted to install them; the CLI remains
-  // ground truth via `bun run ci`.
+  // The editor side of `bun run ci`: docs/tooling.md.
   "recommendations": [
-    "esbenp.prettier-vscode",
+    "oxc.oxc-vscode",
     "DavidAnson.vscode-markdownlint",
     "dbaeumer.vscode-eslint"
-  ]
+  ],
+  "unwantedRecommendations": ["esbenp.prettier-vscode"]
 }

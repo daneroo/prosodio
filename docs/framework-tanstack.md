@@ -16,7 +16,7 @@ installed types override these notes.
 - Tailwind is always on; recent scaffolds generate `src/router.tsx` (the old
   missing-router gap is fixed).
 - Prune scaffold duplication: devtools packages (no dev chrome in the product),
-  the app-local prettier config/dep (root owns formatting), and the
+  the app-local formatter config/dep (root owns formatting), and the
   vitest/testing-library/jsdom stack when tests use `bun:test`.
 
 ## Nitro (bun preset)

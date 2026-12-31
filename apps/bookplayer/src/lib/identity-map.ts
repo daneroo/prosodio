@@ -20,7 +20,9 @@ export interface AudiobookshelfItem {
 }
 
 export type FollowResolution =
-  { bookId: string } | { unmatched: true; title: string } | { unknown: true };
+  | { bookId: string }
+  | { unmatched: true; title: string }
+  | { unknown: true };
 
 export interface IdentityMapCounts {
   items: number;

@@ -5,7 +5,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    // data/ is gitignored (docs/file-layout.md); prettier and
+    // data/ is gitignored (docs/file-layout.md); oxfmt and
     // markdownlint already skip gitignored paths, ESLint does not.
     ignores: [
       "node_modules/",

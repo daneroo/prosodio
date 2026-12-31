@@ -28,25 +28,23 @@
 export const BLOCKED_SCRIPT_TYPE = "application/prosodio-blocked";
 
 export function neutralizeScripts(html: string): string {
-  return (
-    html
-      // Retype every <script>, dropping any existing type= first so ours is
-      // the only one. Self-closing and normal forms both match: only the
-      // opening tag is touched.
-      .replace(
-        /(<script\b)([^>]*?)(\/?)>/gi,
-        (_match, open: string, attrs: string, selfClose: string) => {
-          const withoutType = attrs.replace(
-            /\stype\s*=\s*("[^"]*"|'[^']*'|[^\s/>]+)/gi,
-            "",
-          );
-          return `${open}${withoutType} type="${BLOCKED_SCRIPT_TYPE}"${selfClose}>`;
-        },
-      )
-      // Inline handlers: onclick=, onload=, onerror=, … Attributes don't
-      // affect element indices, so these go entirely.
-      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s/>]+)/gi, "")
-      // javascript: URLs in href/src/etc.
-      .replace(/javascript:/gi, "blocked:")
-  );
+  return html
+    // Retype every <script>, dropping any existing type= first so ours is
+    // the only one. Self-closing and normal forms both match: only the
+    // opening tag is touched.
+    .replace(
+      /(<script\b)([^>]*?)(\/?)>/gi,
+      (_match, open: string, attrs: string, selfClose: string) => {
+        const withoutType = attrs.replace(
+          /\stype\s*=\s*("[^"]*"|'[^']*'|[^\s/>]+)/gi,
+          "",
+        );
+        return `${open}${withoutType} type="${BLOCKED_SCRIPT_TYPE}"${selfClose}>`;
+      },
+    )
+    // Inline handlers: onclick=, onload=, onerror=, … Attributes don't
+    // affect element indices, so these go entirely.
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s/>]+)/gi, "")
+    // javascript: URLs in href/src/etc.
+    .replace(/javascript:/gi, "blocked:");
 }

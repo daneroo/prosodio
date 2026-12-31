@@ -70,7 +70,11 @@ export function remove(q: Queue, path: string): Queue {
 
 /** What `S` did, so the screen can say so. */
 export type Pressed =
-  "empty" | "started" | "stopping" | "stopped" | "stopped-now";
+  | "empty"
+  | "started"
+  | "stopping"
+  | "stopped"
+  | "stopped-now";
 
 /**
  * `S`:

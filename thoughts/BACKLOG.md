@@ -132,10 +132,9 @@ vtt/alignment.
       name already `@prosodio/align-cli`); must ship with a full reference
       sweep. Revisit when align-cli gets real work.
 - [ ] dependency-refresh — follow the steps in
-      [dependency.md](../docs/dependency.md#updates). Bump root `markdownlint`
-      with `markdownlint-cli2` (exact pin; see `.markdownlint-cli2.jsonc`).
-- [ ] mdx-linting — `.mdx` formatting/linting (prettier mdx parser vs
-      markdownlint gap). Revisit at the first `.mdx` file.
+      [dependency.md](../docs/dependency.md#updates).
+- [ ] mdx-linting — oxfmt formats `.mdx`, but markdownlint doesn't check it.
+      Revisit at the first `.mdx` file.
 
 ## docs workflow
 

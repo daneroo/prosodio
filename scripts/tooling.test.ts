@@ -1,0 +1,108 @@
+/**
+ * Proves the tools behind `bun run ci` still catch what they should, using our
+ * own config files. The bad samples are piped in, so no bad file is ever
+ * written in the repo. What each tool is for: docs/tooling.md.
+ */
+import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+
+const ROOT = join(import.meta.dir, "..");
+
+const LONG = "one two three four five six seven eight nine ten eleven twelve";
+
+describe("oxfmt fixes a badly formatted file", () => {
+  const samples: Array<{ file: string; bad: string; good: string }> = [
+    {
+      file: "sample.md",
+      bad: `# Title\n*  ${LONG} thirteen fourteen fifteen\n\n|a|long name|\n|-|-|\n|1|2|\n`,
+      good: `# Title\n\n- ${LONG} thirteen\n  fourteen fifteen\n\n| a   | long name |\n| --- | --------- |\n| 1   | 2         |\n`,
+    },
+    {
+      file: "sample.ts",
+      bad: "const a   = {b:'c'}\n",
+      good: 'const a = { b: "c" };\n',
+    },
+    {
+      file: "sample.tsx",
+      bad: "const a = <p   id='x'>hi</p>\n",
+      good: 'const a = <p id="x">hi</p>;\n',
+    },
+    {
+      file: "sample.json",
+      bad: '{"a":1,   "b":[1,2]}\n',
+      good: '{ "a": 1, "b": [1, 2] }\n',
+    },
+    { file: "sample.yaml", bad: "a:   1\n", good: "a: 1\n" },
+    {
+      file: "sample.css",
+      bad: "a{color:red}\n",
+      good: "a {\n  color: red;\n}\n",
+    },
+  ];
+
+  test.each(samples)("$file", async ({ file, bad, good }) => {
+    expect((await format(file, bad)).stdout).toBe(good);
+    // Formatting what it just formatted changes nothing.
+    expect((await format(file, good)).stdout).toBe(good);
+  });
+});
+
+describe("oxfmt leaves alone", () => {
+  const paths = [
+    "fixtures/audiobooks/sample.json",
+    ".agents/skills/sample/SKILL.md",
+    "apps/bookplayer/src/routeTree.gen.ts",
+  ];
+
+  test.each(paths)("%s", async (path) => {
+    const bad = path.endsWith(".ts") ? "const a   = 1\n" : '{"a":1,   "b":2}\n';
+    expect((await format(path, bad)).stdout).toBe(bad);
+  });
+});
+
+describe("markdownlint reports", () => {
+  const samples: Array<{ name: string; rule: string; bad: string }> = [
+    { name: "a second # heading", rule: "MD025", bad: "# A\n\n# B\n" },
+    {
+      name: "a code block with no language",
+      rule: "MD040",
+      bad: "# A\n\n```\nx\n```\n",
+    },
+    {
+      name: "a bare URL",
+      rule: "MD034",
+      bad: "# A\n\nhttps://example.com\n",
+    },
+  ];
+
+  test.each(samples)("$name", async ({ rule, bad }) => {
+    const result = await run(["markdownlint-cli2", "-"], bad);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain(rule);
+  });
+
+  test("nothing in a good file", async () => {
+    const good = "# A\n\n```sh\nx\n```\n";
+    expect((await run(["markdownlint-cli2", "-"], good)).exitCode).toBe(0);
+  });
+});
+
+function format(file: string, contents: string) {
+  return run(["oxfmt", "--stdin-filepath", file], contents);
+}
+
+/** Runs one of the repo's own tools at the root, as `bun run ci` does. */
+async function run([tool, ...args]: [string, ...Array<string>], stdin: string) {
+  const child = Bun.spawn([join(ROOT, "node_modules", ".bin", tool), ...args], {
+    cwd: ROOT,
+    stdin: new Blob([stdin]),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { stdout, stderr, exitCode };
+}

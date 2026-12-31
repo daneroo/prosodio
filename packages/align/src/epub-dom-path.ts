@@ -48,7 +48,8 @@ export type DomPathRangeFailure =
     };
 
 export type DomPathRangeDiagnostic =
-  { ok: true; range: Range } | { ok: false; failure: DomPathRangeFailure };
+  | { ok: true; range: Range }
+  | { ok: false; failure: DomPathRangeFailure };
 
 /**
  * Walk root by a childNodes index path and explain why it fails. Exported so

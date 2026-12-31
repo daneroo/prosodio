@@ -1,0 +1,18 @@
+{
+  // The one formatter, for every file type: docs/tooling.md. It also skips
+  // whatever .gitignore lists.
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "proseWrap": "always",
+  // Keep package.json fields in the order we wrote them.
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    // Written by tools.
+    "bun.lock",
+    "apps/bookplayer/src/routeTree.gen.ts",
+    // Its checksums are recorded in fixtures/manifest.jsonc.
+    "fixtures/audiobooks/",
+    // Vendored skills, checked against skills-lock.json.
+    ".agents/"
+  ]
+}

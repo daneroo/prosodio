@@ -34,7 +34,8 @@ export interface RunProgress {
 
 /** How a book's run ended, for the screen. */
 export type BookEnd =
-  { ok: true; run: BookRun } | { ok: false; workDir: string };
+  | { ok: true; run: BookRun }
+  | { ok: false; workDir: string };
 
 export function useQueueRun(
   deps: TranscribeTuiDeps,

@@ -30,7 +30,8 @@ import {
 import type { AlignmentArtifact } from "@prosodio/align/browser";
 
 export type AlignmentLoadResult =
-  { status: "ready"; artifact: AlignmentArtifact } | { status: "unavailable" };
+  | { status: "ready"; artifact: AlignmentArtifact }
+  | { status: "unavailable" };
 
 /** One book's alignment, which the server may still remember. */
 export function fetchArtifact(

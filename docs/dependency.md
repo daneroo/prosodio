@@ -43,7 +43,6 @@ Update one group at a time, one commit per group. Stop the dev server first.
 
 5. `bun run ci`, and try what the group affects.
 
-Packages that move together: `react` with `react-dom`; `markdownlint` with
-`markdownlint-cli2`.
+Packages that move together: `react` with `react-dom`.
 
 When copying an app in from another repo, leave its `node_modules` behind.

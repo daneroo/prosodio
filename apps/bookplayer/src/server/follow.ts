@@ -11,7 +11,8 @@ import { getIdentityMap } from "#/lib/identity-map";
 import type { FollowResolution } from "#/lib/identity-map";
 
 export type FollowConfig =
-  { configured: true; url: string } | { configured: false };
+  | { configured: true; url: string }
+  | { configured: false };
 
 export const fetchFollowConfig = createServerFn({ method: "GET" }).handler(
   (): FollowConfig => {

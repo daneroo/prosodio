@@ -30,8 +30,8 @@
     "test": "bun test",
     "test:e2e": "RUN_E2E_TESTS=1 bun test",
     "check": "tsc --noEmit && bun run --filter '@prosodio/*' check",
-    "fmt": "prettier --write .",
-    "fmt:check": "prettier --check .",
+    "fmt": "oxfmt .",
+    "fmt:check": "oxfmt --check .",
     "lint": "bun run lint:js && bun run lint:md",
     "lint:js": "eslint .",
     "lint:md": "markdownlint-cli2 \"**/*.md\"",
@@ -46,15 +46,11 @@
     "@types/bun": "latest",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
-    "markdownlint": "0.40.0",
     "markdownlint-cli2": "^0.22.1",
-    "prettier": "^3.10.3",
+    "oxfmt": "0.85.0",
     "typescript-eslint": "^8.79.0"
   },
   "peerDependencies": {
     "typescript": "^5.9.3"
-  },
-  "prettier": {
-    "proseWrap": "always"
   }
 }

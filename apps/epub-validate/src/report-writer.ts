@@ -971,16 +971,14 @@ function json(value: unknown): string {
 // is not reliably markable across both leak shapes); the remainder after the
 // temp root is preserved as-is, which is enough to reach the content.
 export function sanitizeTempPaths(contents: string): string {
-  return (
-    contents
-      // Shape 1: …/var/folders/<dir>/<rand>/T/storyteller-platform-epub-zip-<uuid>.epub/<rest>
-      // Collapse the whole temp root through ".epub"; <rest> is preserved.
-      .replace(/var\/folders\/[^"\s]*?\.epub/g, "<temp-root>")
-      // Shape 2: …/var/folders/<dir>/<rand>/<content-dir>/<rest> (no ".epub").
-      // Collapse only the var/folders/<dir>/<rand> prefix; <content-dir>/<rest>
-      // (which happens to be epub-relative) is preserved.
-      .replace(/var\/folders\/[^/"\s]+\/[^/"\s]+/g, "<temp-root>")
-  );
+  return contents
+    // Shape 1: …/var/folders/<dir>/<rand>/T/storyteller-platform-epub-zip-<uuid>.epub/<rest>
+    // Collapse the whole temp root through ".epub"; <rest> is preserved.
+    .replace(/var\/folders\/[^"\s]*?\.epub/g, "<temp-root>")
+    // Shape 2: …/var/folders/<dir>/<rand>/<content-dir>/<rest> (no ".epub").
+    // Collapse only the var/folders/<dir>/<rand> prefix; <content-dir>/<rest>
+    // (which happens to be epub-relative) is preserved.
+    .replace(/var\/folders\/[^/"\s]+\/[^/"\s]+/g, "<temp-root>");
 }
 
 function assertNoMachinePaths(files: ReadonlyMap<string, string>): void {

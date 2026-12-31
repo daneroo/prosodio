@@ -1,22 +1,35 @@
 {
-  // Single source for markdownlint-cli2: rule config + behavior in one file.
-  // The prettier-compatible preset disables rules that conflict with prettier
-  // (line length, list/indent style, etc.) so the two tools never disagree;
-  // prettier formats, markdownlint catches the structural problems prettier
-  // does not (e.g. duplicate headings, bare URLs). See docs/markdown.md.
-  // gitignore: true makes globbing skip node_modules, out/, dist/ via .gitignore.
+  // Markdown structure, for the CLI and the VS Code extension: docs/tooling.md.
+  // "gitignore" skips node_modules/, data/ and build output.
   "gitignore": true,
-  // Vendored agent skills — installed by `npx skills`, hash-pinned in
-  // skills-lock.json; not ours to lint. .claude/skills/* are symlinks into
-  // .agents/skills/, which globbing follows, so ignore both paths.
+  // Vendored skills. .claude/skills/ holds symlinks into .agents/skills/.
   "ignores": [".agents/**", ".claude/skills/**"],
   "config": {
-    // The preset ships in the `markdownlint` package, so it is a direct root
-    // devDependency: Bun's isolated install doesn't hoist transitive deps, and
-    // the VS Code extension resolves `extends` only from this directory (the
-    // CLI also finds it via its own install path, which hid the problem). Pin
-    // it to the exact version markdownlint-cli2 depends on (see bun.lock);
-    // bump both together.
-    "extends": "markdownlint/style/prettier",
+    // oxfmt decides spacing, wrapping and list style, so these rules are off.
+    // The list is markdownlint's own style/prettier.json, copied so that we
+    // don't need the markdownlint package just to find that file.
+    "blanks-around-fences": false,
+    "blanks-around-headings": false,
+    "blanks-around-lists": false,
+    "code-fence-style": false,
+    "emphasis-style": false,
+    "heading-start-left": false,
+    "heading-style": false,
+    "hr-style": false,
+    "line-length": false,
+    "list-indent": false,
+    "list-marker-space": false,
+    "no-blanks-blockquote": false,
+    "no-hard-tabs": false,
+    "no-missing-space-atx": false,
+    "no-missing-space-closed-atx": false,
+    "no-multiple-blanks": false,
+    "no-multiple-space-atx": false,
+    "no-multiple-space-blockquote": false,
+    "no-multiple-space-closed-atx": false,
+    "no-trailing-spaces": false,
+    "ol-prefix": false,
+    "strong-style": false,
+    "ul-indent": false,
   },
 }

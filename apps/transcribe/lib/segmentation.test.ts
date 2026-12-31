@@ -10,7 +10,7 @@ import {
 type WavCase = [string, number, number, WavSegment[]];
 
 describe("buildSequences wav", () => {
-  // prettier-ignore
+  // oxfmt-ignore
   const cases: WavCase[] = [
     // [name, audioDuration, segDurationSec, expected]
     ["single segment", 100, 100, [
@@ -45,7 +45,7 @@ describe("buildSequences wav", () => {
 type TranscribeCase = [string, number, number, number, TranscribeSegment[]];
 
 describe("buildSequences transcribe", () => {
-  // prettier-ignore
+  // oxfmt-ignore
   const cases: TranscribeCase[] = [
     // [name, audioDurationSec, segDurationSec, configDurationSec, expected]
     ["no duration limit (all full)", 100, 40, 0, [
@@ -89,7 +89,7 @@ describe("buildSequences transcribe", () => {
 type PlanCase = [string, number, number, number, SegmentationPlan];
 
 describe("computeSegmentationPlan", () => {
-  // prettier-ignore
+  // oxfmt-ignore
   const cases: PlanCase[] = [
     ["full run with no duration limit", 120, 40, 0, {
       count: 3,
@@ -150,7 +150,7 @@ describe("computeSegmentationPlan", () => {
 describe("buildSequences", () => {
   test("spanning segments with cutoff", () => {
     const { wav, transcribe } = buildSequences(120, 40, 50);
-    // prettier-ignore
+    // oxfmt-ignore
     expect(wav).toEqual([
       { startSec: 0,  durationSec: 40 },
       { startSec: 40, durationSec: 40 },
@@ -160,7 +160,7 @@ describe("buildSequences", () => {
 
   test("no cutoff (full audio)", () => {
     const { wav, transcribe } = buildSequences(120, 40, 0);
-    // prettier-ignore
+    // oxfmt-ignore
     expect(wav).toEqual([
       { startSec: 0,  durationSec: 40 },
       { startSec: 40, durationSec: 40 },
@@ -175,7 +175,7 @@ describe("buildSequences", () => {
 
   test("duration beyond audio is treated as full run", () => {
     const { wav, transcribe } = buildSequences(120, 40, 150);
-    // prettier-ignore
+    // oxfmt-ignore
     expect(wav).toEqual([
       { startSec: 0,  durationSec: 40 },
       { startSec: 40, durationSec: 40 },
@@ -190,7 +190,7 @@ describe("buildSequences", () => {
 
   test("exact boundary keeps full sentinel on last transcribe segment", () => {
     const { wav, transcribe } = buildSequences(120, 40, 80);
-    // prettier-ignore
+    // oxfmt-ignore
     expect(wav).toEqual([
       { startSec: 0,  durationSec: 40 },
       { startSec: 40, durationSec: 40 },

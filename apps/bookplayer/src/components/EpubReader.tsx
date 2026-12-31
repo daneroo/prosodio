@@ -614,7 +614,8 @@ export function EpubReader({
       if (!rendition) return;
       try {
         const location = rendition.currentLocation() as unknown as
-          { start?: { cfi?: string } } | undefined;
+          | { start?: { cfi?: string } }
+          | undefined;
         const cfi = location?.start?.cfi;
         if (!cfi) return;
         void displayScheduler(cfi).catch(() => {
@@ -811,7 +812,8 @@ export function EpubReader({
           if (!rendition) return false;
           try {
             const location = rendition.currentLocation() as unknown as
-              { start?: { cfi?: string }; end?: { cfi?: string } } | undefined;
+              | { start?: { cfi?: string }; end?: { cfi?: string } }
+              | undefined;
             const startCfi = location?.start?.cfi;
             const endCfi = location?.end?.cfi;
             if (!startCfi || !endCfi) return false;
@@ -993,7 +995,9 @@ export function EpubReader({
                   // runtime hands back undefined when it can't resolve —
                   // same guard as the locate sweep.
                   const target = new EpubCFI(cfi).toRange(detached.document) as
-                    Range | null | undefined;
+                    | Range
+                    | null
+                    | undefined;
                   if (target) {
                     bridged = {
                       node: target.startContainer,

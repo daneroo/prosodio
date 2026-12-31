@@ -76,7 +76,10 @@ export function selectView({
 }
 
 export type Gesture =
-  "row-click" | "word-click" | "ebook-double-click" | "relink";
+  | "row-click"
+  | "word-click"
+  | "ebook-double-click"
+  | "relink";
 
 export type Effect =
   | { kind: "seek" }

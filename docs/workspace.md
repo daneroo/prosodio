@@ -53,8 +53,7 @@ The validated recipe — follow it instead of re-planning. Configs are generated
 - `bun init -y` (non-destructive: keeps README/CLAUDE, merges package.json).
   Delete its `.cursor/` and `index.ts`; drop the dead `"module"` field.
 - Workspaces `packages/* components/* apps/*`; empty `catalogs.runtime`.
-- `bun add -d prettier eslint @eslint/js typescript-eslint markdownlint-cli2`.
-- `.vscode/`: per-language single `[lang]` blocks -> prettier (single-language
-  block beats a user `[lang]` override; multi-language block loses).
+- `bun add -d oxfmt eslint @eslint/js typescript-eslint markdownlint-cli2`.
+- `.vscode/`, and the tool configs: [tooling.md](tooling.md).
 - `smoke-remove-me.test.ts` so `ci` passes on the empty workspace; delete when
   real tests arrive.

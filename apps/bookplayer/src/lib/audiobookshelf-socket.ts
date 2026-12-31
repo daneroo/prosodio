@@ -7,7 +7,10 @@
 import { z } from "zod";
 
 export type SocketStatus =
-  "connecting" | "authenticated" | "rejected" | "reconnecting";
+  | "connecting"
+  | "authenticated"
+  | "rejected"
+  | "reconnecting";
 
 /** One progress report from audiobookshelf, stamped when received. */
 export interface Tick {
@@ -20,7 +23,8 @@ export interface Tick {
 }
 
 export type SocketEvent =
-  { type: "status"; status: SocketStatus } | { type: "tick"; tick: Tick };
+  | { type: "status"; status: SocketStatus }
+  | { type: "tick"; tick: Tick };
 
 /** The subset of a socket.io-client Socket this module uses. */
 export interface SocketLike {
