@@ -6,6 +6,7 @@ export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
     scrollRestoration: true,
+    scrollToTopSelectors: ["#lab-scroller"],
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
   });

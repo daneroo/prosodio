@@ -37,7 +37,7 @@ const RESERVED_TABS = ["Parsers"] as const;
 
 function LabLayout() {
   return (
-    <div className="min-h-screen bg-page text-content">
+    <div className="flex h-dvh flex-col bg-page text-content">
       <TopBar
         title={
           <Link to="/lab" className="hover:text-content">
@@ -69,7 +69,15 @@ function LabLayout() {
           </nav>
         }
       />
-      <Outlet />
+      {/* The pages scroll in here, below the top bar, so that a table header can
+          stick to the top without knowing how high the bar is. */}
+      <main
+        id="lab-scroller"
+        data-scroll-restoration-id="lab"
+        className="min-h-0 flex-1 overflow-auto"
+      >
+        <Outlet />
+      </main>
     </div>
   );
 }

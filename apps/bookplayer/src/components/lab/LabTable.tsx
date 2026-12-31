@@ -41,6 +41,11 @@ export interface LabColumn<T> {
   cell: (row: T) => ReactNode;
 }
 
+/** A header cell that stays in view while its table scrolls. The line under it
+ * is a shadow: a collapsed border would scroll away with the rows. */
+export const labHeaderCell =
+  "sticky top-0 bg-page py-1 pr-3 font-medium text-faint shadow-[inset_0_-1px_var(--color-border)]";
+
 /** For a column of plain numbers. */
 export const numberColumn = {
   alignRight: true,
@@ -58,7 +63,7 @@ export interface LabTableProps<T> {
   /** Optional per-row detail content. Presence of this prop is what turns on
    * the chevron-expand column — see header comment. */
   renderDetail?: (row: T) => ReactNode;
-  /** e.g. "min-w-[820px]" — table width floor before the wrapper scrolls. */
+  /** e.g. "min-w-[820px]" — table width floor before the page scrolls sideways. */
   minWidthClassName?: string;
 }
 
@@ -100,73 +105,71 @@ export function LabTable<T>({
   const columnCount = columns.length + (renderDetail ? 1 : 0);
 
   return (
-    <div className="overflow-x-auto">
-      <table
-        className={`w-full ${minWidthClassName ?? ""} border-collapse text-left text-xs`}
-      >
-        <thead>
-          <tr className="border-b border-border text-faint">
-            {renderDetail && <th className="py-1 pr-3 font-medium"></th>}
-            {columns.map((column) => (
-              <HeaderCell
-                key={column.header}
-                column={column}
-                sorted={
-                  column.sortValue && column.header === sort.header
-                    ? sort.descending
-                      ? "descending"
-                      : "ascending"
-                    : undefined
-                }
-                onSort={() => sortBy(column.header)}
-              />
-            ))}
+    <table
+      className={`w-full ${minWidthClassName ?? ""} border-collapse text-left text-xs`}
+    >
+      <thead>
+        <tr>
+          {renderDetail && <th className={labHeaderCell}></th>}
+          {columns.map((column) => (
+            <HeaderCell
+              key={column.header}
+              column={column}
+              sorted={
+                column.sortValue && column.header === sort.header
+                  ? sort.descending
+                    ? "descending"
+                    : "ascending"
+                  : undefined
+              }
+              onSort={() => sortBy(column.header)}
+            />
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {totalRow !== undefined && (
+          <tr className="border-b border-faint font-medium">
+            {renderDetail && <td></td>}
+            <Cells row={totalRow} columns={columns} />
           </tr>
-        </thead>
-        <tbody>
-          {totalRow !== undefined && (
-            <tr className="border-b border-faint font-medium">
-              {renderDetail && <td></td>}
-              <Cells row={totalRow} columns={columns} />
-            </tr>
-          )}
-          {sortedRows.map((row) => {
-            const key = rowKey(row);
-            const isExpanded = expanded.has(key);
-            return (
-              <Fragment key={key}>
-                <tr className="border-b border-border">
-                  {renderDetail && (
-                    <td className="py-1 pr-3">
-                      <button
-                        type="button"
-                        onClick={() => toggle(key)}
-                        aria-label={isExpanded ? "Collapse" : "Expand"}
-                        className="text-faint hover:text-content"
-                      >
-                        {isExpanded ? (
-                          <ChevronDown size={14} />
-                        ) : (
-                          <ChevronRight size={14} />
-                        )}
-                      </button>
-                    </td>
-                  )}
-                  <Cells row={row} columns={columns} />
-                </tr>
-                {renderDetail && isExpanded && (
-                  <tr className="border-b border-border">
-                    <td colSpan={columnCount} className="p-3">
-                      {renderDetail(row)}
-                    </td>
-                  </tr>
+        )}
+        {sortedRows.map((row) => {
+          const key = rowKey(row);
+          const isExpanded = expanded.has(key);
+          return (
+            <Fragment key={key}>
+              <tr className="border-b border-border">
+                {renderDetail && (
+                  <td className="py-1 pr-3">
+                    <button
+                      type="button"
+                      onClick={() => toggle(key)}
+                      aria-label={isExpanded ? "Collapse" : "Expand"}
+                      className="text-faint hover:text-content"
+                    >
+                      {isExpanded ? (
+                        <ChevronDown size={14} />
+                      ) : (
+                        <ChevronRight size={14} />
+                      )}
+                    </button>
+                  </td>
                 )}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                <Cells row={row} columns={columns} />
+              </tr>
+              {renderDetail && isExpanded && (
+                <tr className="border-b border-border">
+                  <td colSpan={columnCount} className="p-3">
+                    {renderDetail(row)}
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -181,7 +184,7 @@ function HeaderCell<T>({
 }) {
   const align = column.alignRight ? "text-right" : "";
   return (
-    <th className={`py-1 pr-3 font-medium ${align}`} aria-sort={sorted}>
+    <th className={`${labHeaderCell} ${align}`} aria-sort={sorted}>
       {column.sortValue ? (
         <button
           type="button"

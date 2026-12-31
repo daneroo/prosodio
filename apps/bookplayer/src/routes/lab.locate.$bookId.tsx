@@ -17,6 +17,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { LabBookHeader } from "#/components/lab/LabBookHeader";
+import { labHeaderCell } from "#/components/lab/LabTable";
 import { fetchArtifact } from "#/lib/alignment-client";
 import { sweepBook } from "#/lib/locate-sweep";
 import type {
@@ -246,25 +247,23 @@ function SweepResults({
           </p>
         )}
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-border text-faint">
-              <th className="py-1 pr-3 font-medium">href</th>
-              <th className="py-1 pr-3 font-medium">parseMode</th>
-              <th className="py-1 pr-3 font-medium">predicted</th>
-              <th className="py-1 pr-3 font-medium">parity</th>
-              <th className="py-1 pr-3 font-medium">ok/tokens</th>
-              <th className="py-1 pr-3 font-medium">first failure</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.sections.map((section) => (
-              <SectionRow key={section.href} section={section} />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+        <thead>
+          <tr>
+            <th className={labHeaderCell}>href</th>
+            <th className={labHeaderCell}>parseMode</th>
+            <th className={labHeaderCell}>predicted</th>
+            <th className={labHeaderCell}>parity</th>
+            <th className={labHeaderCell}>ok/tokens</th>
+            <th className={labHeaderCell}>first failure</th>
+          </tr>
+        </thead>
+        <tbody>
+          {report.sections.map((section) => (
+            <SectionRow key={section.href} section={section} />
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
