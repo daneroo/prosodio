@@ -7,8 +7,8 @@
     "transcribe": "./transcribe.ts"
   },
   "dependencies": {
-    "@opentui/core": "^0.9.12",
-    "@opentui/react": "^0.9.12",
+    "@opentui/core": "^0.9.19",
+    "@opentui/react": "^0.9.19",
     "@prosodio/config": "workspace:*",
     "@prosodio/corpus": "workspace:*",
     "@prosodio/logo": "workspace:*",
