@@ -37,8 +37,8 @@ and
 - `bun run scripts/burn-in --help` — private-corpus browser and RSS probe
 - Quality gates are root-level: `bun run ci` from the repo root
 - `data/bookplayer/cache/` (gitignored, can be deleted any time) holds the
-  metadata index (`index.json`) and the locate sweep reports. No alignment is
-  written to disk.
+  metadata index of each root (`private.index.json`), the locate sweep reports
+  and the results of the private e2e test. No alignment is written to disk.
 
 ## Setup
 

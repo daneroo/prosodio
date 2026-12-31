@@ -4,11 +4,13 @@ What the bookplayer "locate sweep" verifies, and what an `ok` means. It is a
 sanity check on the **DOM-path → epubcfi** path — the join between a matched
 token's server-captured EPUB address and a working epub.js locator in the
 browser. Dev-only, and not in `bun run ci`: it needs a browser and a served
-book. `bun run ci:private` runs it over every private book
-([workspace.md](../workspace.md#quality-gate)).
+book. `bun run test:e2e` runs it over the fixtures, `bun run test:e2e:private`
+over every private book ([workspace.md](../workspace.md#tests)).
 
 Code: `apps/bookplayer/src/lib/locate-sweep.ts` (`sweepBook`). Pages:
-`/lab/locate/:bookId` (one book), `/lab/locate` (whole corpus).
+`/lab/locate/:bookId` (one book), `/lab/locate` (whole corpus). The pages are
+quick and remember earlier results; the private e2e test is slow and trusts
+nothing from before.
 
 ## Why, and the other two checks
 

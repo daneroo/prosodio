@@ -56,7 +56,7 @@ export function resolveConfig(
     repoRoot,
     activeRoot,
     dataDir,
-    cacheFile: join(dataDir, "cache", "index.json"),
+    cacheFile: join(dataDir, "cache", `${activeRoot.name}.index.json`),
     ffprobeConcurrency: 4,
     rememberedAlignments: 5,
     audiobookshelf: resolveAudiobookshelf(env),

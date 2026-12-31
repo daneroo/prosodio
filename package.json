@@ -26,9 +26,28 @@
       }
     }
   },
+  "scripts-help": {
+    "Every day": {
+      "ci": "After every edit, before every commit",
+      "fmt": "When ci fails on formatting"
+    },
+    "Before trusting a risky change": {
+      "test:e2e": "After changing alignment, the reader or transcription, and after every dependency update",
+      "test:e2e:private": "When test:e2e passes and the change was risky: EPUB libraries, Vite, alignment. About half an hour; stop your dev server first",
+      "test:e2e:private:accept": "After a private run, when its failures are the new normal"
+    },
+    "Now and then": {
+      "outdated": "To see which dependencies could be updated",
+      "outdated:fix": "To pick which ones to update (docs/dependency.md)",
+      "validate": "After adding audiobooks, to check the library. Growing: it will replace the checks in nx-audiobook (docs/corpora/validation.md)"
+    }
+  },
   "scripts": {
+    "help": "bun scripts/help.ts",
     "test": "bun test",
-    "test:e2e": "RUN_E2E_TESTS=1 bun test",
+    "test:e2e": "RUN_E2E_TESTS=1 bun test e2e",
+    "test:e2e:private": "cd apps/bookplayer && RUN_E2E_PRIVATE_TESTS=1 bun test --max-concurrency 6 ./test/locate-sweep.e2e.test.ts",
+    "test:e2e:private:accept": "cd data/bookplayer/cache && cp e2e-private.latest.json e2e-private.accepted.json",
     "check": "tsc --noEmit && bun run --filter '@prosodio/*' check",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
@@ -36,8 +55,6 @@
     "lint:js": "oxlint -f unix",
     "lint:md": "markdownlint-cli2 \"**/*.md\"",
     "ci": "bun run fmt:check && bun run lint && bun run check && bun run test",
-    "ci:private": "cd apps/bookplayer && RUN_PRIVATE_TESTS=1 bun test --max-concurrency 4 ./test/private.test.ts",
-    "ci:private:accept": "cd data/bookplayer/cache && cp ci-private.latest.json ci-private.accepted.json",
     "outdated": "bun outdated -r",
     "outdated:fix": "bun update -i -r",
     "validate": "bun apps/validate-cli/validate.ts",

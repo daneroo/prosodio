@@ -27,7 +27,8 @@ alignments, below).
 ## Worked example: the library index
 
 `apps/bookplayer` keeps the scanned library, with the metadata read from each
-audiobook, in `data/bookplayer/cache/index.json`.
+audiobook, in `data/bookplayer/cache/`, one file per root
+(`private.index.json`).
 
 - Fingerprint: each audiobook's path, date and size. A scan reads metadata again
   only where it changed.

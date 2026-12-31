@@ -34,7 +34,7 @@ describe("resolveConfig", () => {
       join(repo, "fixtures", "transcriptions"),
     );
     expect(config.cacheFile).toBe(
-      join(repo, "data", "bookplayer", "cache", "index.json"),
+      join(repo, "data", "bookplayer", "cache", "fixtures.index.json"),
     );
   });
 

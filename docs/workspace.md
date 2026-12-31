@@ -5,21 +5,30 @@
 - `bun run ci` — the one command: after every edit, before every commit. CI
   (GitHub Actions) runs the same `ci`.
 - `bun run fmt` — fixes formatting when `ci` fails.
-- `bun run ci:private` — could the player find every word of every private book?
-  Takes about half an hour and needs the private books, so it never runs on
-  GitHub. Run it after a risky update, or a change to alignment or the reader.
-  - A few books: `bun run ci:private -t "part of a name"`. In a window you can
-    watch: `WATCH=1 bun run ci:private`.
-  - A book fails when it got worse than in the last accepted run. A full run
-    where nothing fails is accepted by itself. To accept one with failures, run
-    `bun run ci:private:accept`.
+- `bun run help` — the other commands, and when to use each. Its lines are in
+  `scripts-help` in the root `package.json`.
 
 ## Tests
 
 - Beside the code they test, or in the `test/` folder of the app or of the repo.
-- A plain `bun test` skips the slow ones. An environment variable turns them on:
-  `RUN_E2E_TESTS` (`bun run test:e2e`) and `RUN_PRIVATE_TESTS`
-  (`bun run ci:private`).
+- A plain `bun test`, and so `ci`, skips the end-to-end ones: they are slow and
+  start real programs (a server, a browser, whisper).
+- `bun run test:e2e` runs them on the fixtures, which are public, so it works on
+  any machine that has fetched them. It transcribes, and it checks that the
+  player finds every word of the fixture books.
+- `bun run test:e2e:private` does that last check on every private book. Those
+  exist only on Daniel's machine, and the results stay in `data/`.
+
+### The private run
+
+- Takes about half an hour, and trusts nothing from before: it makes the library
+  index and Vite's prepared packages again. Stop the dev server first; the test
+  refuses to start beside it.
+- To watch it in a window: `WATCH=1 bun run test:e2e:private`.
+- For a few books: `bun run test:e2e:private -t "part of a name"`.
+- A book fails when it got worse than in the last accepted run. A full run where
+  nothing fails is accepted by itself. To accept one with failures:
+  `bun run test:e2e:private:accept`.
 
 ## Testing gotchas
 

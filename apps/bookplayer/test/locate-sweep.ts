@@ -1,10 +1,11 @@
 /**
- * Runs the locate sweep (docs/bookplayer/locate-sweep.md) over the private
- * books, for private.test.ts. It has a server and a browser of its own, and
+ * Runs the locate sweep (docs/bookplayer/locate-sweep.md) over a set of books,
+ * for locate-sweep.e2e.test.ts. It has a server and a browser of its own, and
  * computes every alignment again. The results stay apart from the ones that
  * /lab/locate shows.
  */
 
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { alignableBooks, scanRoot } from "@prosodio/corpus";
@@ -15,41 +16,55 @@ import { createServer } from "vite";
 import type * as AlignmentClient from "../src/lib/alignment-client";
 import { resolveConfig } from "../src/lib/config";
 import type * as LocateSweep from "../src/lib/locate-sweep";
-import type { BookResult, Run } from "./private-regressions";
+import type { BookResult, Run } from "./locate-regressions";
 
 const APP = join(import.meta.dir, "..");
 const REPO = join(APP, "..", "..");
 const CACHE = join(REPO, "data", "bookplayer", "cache");
-const LATEST = join(CACHE, "ci-private.latest.json");
-const ACCEPTED = join(CACHE, "ci-private.accepted.json");
-const ORIGIN = "http://localhost:3199";
+const LATEST = join(CACHE, "e2e-private.latest.json");
+const ACCEPTED = join(CACHE, "e2e-private.accepted.json");
+export const ORIGIN = "http://localhost:3199";
+
+export type BookSet = "fixtures" | "private";
 
 export interface ListedBook {
   id: string;
   name: string;
 }
 
-/** Every private book that has both an ebook and a transcript. */
-export function listBooks(): Array<ListedBook> {
-  const env = { ...process.env, BOOKPLAYER_ROOT: "private" };
-  const { activeRoot } = resolveConfig(REPO, env);
+/** Every book of the set that has both an ebook and a transcript. */
+export function listBooks(set: BookSet): Array<ListedBook> {
+  const { activeRoot } = configOf(set);
   const { books, unreadableFolders } = alignableBooks(
     activeRoot,
     scanRoot(activeRoot),
   );
   if (books.length === 0 || unreadableFolders > 0) {
-    throw new Error("Can't read all private books. Is their disk mounted?");
+    throw new Error(`Can't read all ${set} books. Is their disk mounted?`);
   }
   return books.map(({ id, base }) => ({ id, name: base }));
 }
 
-export async function startServer() {
-  process.env.BOOKPLAYER_ROOT = "private";
+function configOf(set: BookSet) {
+  return resolveConfig(REPO, { ...process.env, BOOKPLAYER_ROOT: set });
+}
+
+/** With `fresh`, whatever the dev server kept from before is made again: the
+ *  library index, and Vite's copy of the packages. */
+export async function startServer(set: BookSet, fresh: boolean) {
+  if (fresh) {
+    if (await answers("http://localhost:3000")) {
+      throw new Error("Stop the dev server first: its caches are made again.");
+    }
+    await rm(configOf(set).cacheFile, { force: true });
+  }
+  process.env.BOOKPLAYER_ROOT = set;
   // The sweep has no use for the audiobookshelf server.
   process.env.AUDIOBOOKSHELF_URL = "";
   const server = await createServer({
     root: APP,
     logLevel: "error",
+    optimizeDeps: { force: fresh },
     // An edit during a long run must not reload anything.
     server: {
       port: Number(new URL(ORIGIN).port),
@@ -59,6 +74,13 @@ export async function startServer() {
     },
   });
   return server.listen();
+}
+
+function answers(url: string): Promise<boolean> {
+  return fetch(url).then(
+    () => true,
+    () => false,
+  );
 }
 
 export function startBrowser(): Promise<Browser> {
@@ -111,14 +133,14 @@ export async function sweep(
   }
 }
 
-/** The run that the next one is compared with. */
+/** The private run that the next one is compared with. */
 export async function readAccepted(): Promise<Run | null> {
   const file = Bun.file(ACCEPTED);
   return (await file.exists()) ? ((await file.json()) as Run) : null;
 }
 
-/** Saves a full run. One that got nothing worse is accepted right away; for the
- *  others there is `bun run ci:private:accept`. */
+/** Saves a full private run. One that got nothing worse is accepted right away;
+ *  for the others there is `bun run test:e2e:private:accept`. */
 export async function save(
   books: Array<BookResult>,
   accepted: boolean,

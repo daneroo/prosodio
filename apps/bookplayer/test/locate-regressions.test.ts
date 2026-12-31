@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { worse } from "./private-regressions";
-import type { BookResult } from "./private-regressions";
+import { worse } from "./locate-regressions";
+import type { BookResult } from "./locate-regressions";
 
 const book = (over: Partial<BookResult> = {}): BookResult => ({
   id: "a",

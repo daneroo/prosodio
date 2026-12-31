@@ -1,4 +1,4 @@
-/** What counts as worse between two runs of `bun run ci:private`. */
+/** What counts as worse between two runs of the private e2e test. */
 
 export interface Counts {
   tokens: number;
