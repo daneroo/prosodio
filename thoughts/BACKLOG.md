@@ -131,9 +131,9 @@ vtt/alignment.
 - [ ] align-cli-rename — rename `apps/align/` to match its CLI-only role (npm
       name already `@prosodio/align-cli`); must ship with a full reference
       sweep. Revisit when align-cli gets real work.
-- [ ] dependency-refresh — run `bun run outdated` and update; pair with
-      `dependency-update-doc`. Bump root `markdownlint` with `markdownlint-cli2`
-      (exact pin; see `.markdownlint-cli2.jsonc`).
+- [ ] dependency-refresh — follow the steps in
+      [dependency.md](../docs/dependency.md#updates). Bump root `markdownlint`
+      with `markdownlint-cli2` (exact pin; see `.markdownlint-cli2.jsonc`).
 - [ ] mdx-linting — `.mdx` formatting/linting (prettier mdx parser vs
       markdownlint gap). Revisit at the first `.mdx` file.
 
@@ -158,9 +158,6 @@ vtt/alignment.
       docs (formatting.md/markdown.md); include the prettier-tables validation
       (byte-identical to deno fmt, 2026-06-28; spot-check alignment markers,
       very-wide tables, CJK width).
-- [ ] dependency-update-doc — document the update workflow (`outdated:fix` =
-      `bun update -i -r`); CAVEAT: verify `catalog:` reference handling. Revisit
-      at the first stale dep.
 - [ ] spelunk-closed-history — if pre-GitHub completed work is ever needed,
       recover the dropped `## Closed` log (2026-07-19..2026-09-27):
       `git show 6b0213e~1:thoughts/BACKLOG.md`; links point into

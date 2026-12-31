@@ -25,6 +25,25 @@ shared; members then reference `"catalog:runtime"`.
 
 ## Updates
 
-- `bun run outdated` — check.
-- `bun run outdated:fix` — interactive update.
-- dependabot: not configured yet.
+Update one group at a time, one commit per group. Stop the dev server first.
+
+1. `bun run outdated` — look, and pick a group: packages that are checked the
+   same way, such as the linters.
+2. `bun run outdated:fix` — tick only that group. Or name the packages:
+   `bun update -r <pkg> <pkg>`.
+3. For a package in the catalog, also set its new version by hand in the root
+   `package.json`. Bun installs the new version but leaves that line as it was.
+4. Install from scratch. Bun trusts `bun.lock` and does not notice an old copy
+   left in a `node_modules`:
+
+   ```sh
+   rm -rf node_modules {apps,packages,components}/*/node_modules
+   bun install
+   ```
+
+5. `bun run ci`, and try what the group affects.
+
+Packages that move together: `react` with `react-dom`; `markdownlint` with
+`markdownlint-cli2`.
+
+When copying an app in from another repo, leave its `node_modules` behind.
