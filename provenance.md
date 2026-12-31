@@ -22,9 +22,11 @@ later commits normalize (rename, paths, config).
   repaired corpus bytes for _Circe_ and _The Murder of Roger Ackroyd_, not the
   port. Storyteller improved from 213 opened / 18 failed to 214 / 17 because
   repaired Circe now opens.
-- private evidence: `apps/epub-validate/reports/` is ignored by prosodio and is
-  a nested LOCAL-ONLY Git repo, never pushed. Commits `5e83966` (ai-garden
-  baseline) and `f801084` (reproduced prosodio baseline) retain the comparison.
+- private evidence (deleted 2026-12-31; reports now go to
+  `data/epub-validate/cache`): `apps/epub-validate/reports/` was ignored by
+  prosodio and was a nested LOCAL-ONLY Git repo, never pushed. Commits `5e83966`
+  (ai-garden baseline) and `f801084` (reproduced prosodio baseline) retain the
+  comparison.
 - deviations before native normalization: `zod` -> root `runtime` catalog;
   reports explicitly ignored; report replacement preserves the nested `.git`
   while deleting stale generated files; temporary `test` corpus path points to

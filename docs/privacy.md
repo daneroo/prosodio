@@ -18,5 +18,5 @@ promotion to public is deliberate and identity-stripping.
 
 Private regression history: a private artifact dir may be version-tracked as a
 NESTED git repo inside its gitignored folder (own `git init`, LOCAL-ONLY, never
-pushed) — git history without publication. Exemplar:
-`apps/epub-validate/reports/`. Regeneration must preserve the nested `.git`.
+pushed) — git history without publication. Exemplar: `data/validate/`. Only for
+data that cannot be rebuilt.

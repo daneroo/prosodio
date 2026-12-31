@@ -12,9 +12,9 @@ export interface RootConfig {
  * Single source for epub-validate's paths, mirroring
  * apps/transcribe/lib/config.ts — the second consumer for the future
  * packages/config lift (BACKLOG promote-app-config). Committed public fixtures
- * anchor at REPO_ROOT; app-local outputs (built browser bundle, the private
- * nested reports repo) anchor at the app directory. External private corpora
- * roots are absolute paths pending a CORPORA_DIR override.
+ * and the reports anchor at REPO_ROOT; the built browser bundle anchors at the
+ * app directory. External private corpora roots are absolute paths pending a
+ * CORPORA_DIR override.
  */
 const APP_DIR = join(import.meta.dir, "..");
 const REPO_ROOT = join(APP_DIR, "..", "..");
@@ -31,8 +31,8 @@ const roots: readonly RootConfig[] = [
 export const config = {
   appDir: APP_DIR,
   browserBundlePath: join(APP_DIR, "dist", "epubts-browser.js"),
-  // Private, gitignored, nested LOCAL-ONLY git repo (see docs/privacy.md).
-  reportsDir: join(APP_DIR, "reports"),
+  // Private and gitignored. Emptied and written again by every run.
+  reportsDir: join(REPO_ROOT, "data", "epub-validate", "cache"),
   // Committed public test fixtures — not in data/, anchored at REPO_ROOT.
   fixturesDir: join(REPO_ROOT, "fixtures"),
   epubFixturesDir: join(REPO_ROOT, "fixtures", "epub"),

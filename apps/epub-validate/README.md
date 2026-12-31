@@ -22,9 +22,10 @@ bun run build:browser   # rebuild the browser bundle only (see Setup)
 Quality gate: root `bun run ci` (from the repo root) covers this app's format,
 lint, typecheck, and tests — there are no app-local check scripts.
 
-`bun run validate` processes every configured root and parser path and replaces
-the current reports only after successful completion — preserving the nested
-local-only `reports/.git` (see the root `docs/privacy.md`). The corpus roots are
+`bun run validate` processes every configured root and parser path, then
+replaces the reports in `data/epub-validate/cache`. To see what an update of an
+EPUB library changes, copy that folder, run again and compare the two: books are
+filed by content, so an unchanged book keeps its files. The corpus roots are
 defined in [`src/config.ts`](src/config.ts) (`test` → `fixtures/epub/`, `space`
 → a mounted volume, `drop` → a Dropbox path).
 
@@ -66,8 +67,8 @@ The three-way comparison is really **two pairs with different purposes**:
 - **epub.ts browser vs epub.ts node** — the browser path is used _only_ to
   bypass LinkeDOM and serve as a trusted reference, confirming our Node/Bun-only
   parsing is equivalent. It is a verification tool, not part of the target
-  pipeline. (It has already earned its keep — it caught the node-path metadata
-  entity-truncation bug and the Thud! TOC failure; see
+  pipeline. (It has already earned its keep — it caught titles cut short on the
+  node path, and a table of contents cut short by a new Chromium; see
   `docs/findings-epub-validate-2026-06-24.md`.)
 
 - **epub.ts node vs storyteller (@storyteller-platform/epub)** — Storyteller has

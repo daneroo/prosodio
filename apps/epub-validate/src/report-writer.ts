@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import type { CorpusEntry, CorpusInventory } from "./corpus.ts";
@@ -64,8 +64,6 @@ export async function writeReport(
   outputDir: string,
   input: ReportInput,
 ): Promise<void> {
-  const tempDir = outputDir;
-
   const rendered = renderFiles(input);
   const files = new Map(
     [...rendered].map(([path, contents]) => [
@@ -75,11 +73,10 @@ export async function writeReport(
   );
 
   assertNoMachinePaths(files);
-  await mkdir(tempDir, { recursive: true });
-  await cleanReportDir(tempDir);
+  await rm(outputDir, { recursive: true, force: true });
 
   for (const [relativePath, contents] of files) {
-    const target = join(tempDir, relativePath);
+    const target = join(outputDir, relativePath);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, contents, "utf8");
   }
@@ -997,14 +994,6 @@ function assertNoMachinePaths(files: ReadonlyMap<string, string>): void {
       contents.includes("var/folders/")
     ) {
       throw new Error("Absolute machine path leaked into a report file");
-    }
-  }
-}
-
-async function cleanReportDir(outputDir: string): Promise<void> {
-  for (const entry of await readdir(outputDir)) {
-    if (entry !== ".git") {
-      await rm(join(outputDir, entry), { recursive: true, force: true });
     }
   }
 }

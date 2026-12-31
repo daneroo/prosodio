@@ -97,13 +97,13 @@ vtt/alignment.
       differ only in case (exact-first, refuse on ambiguity). The library scan
       pairs them, in `packages/corpus/scan.ts`. Corpus DIRECTORIES cannot be
       renamed (audiobookshelf history).
-- [ ] storyteller-package-doc-failures — 17 books fail Storyteller "could not
+- [ ] storyteller-package-doc-failures — 18 books fail Storyteller "could not
       read the package document"; not EPUB 2, both epub.ts paths open them.
 - [ ] epubts-node-jsdom-always — consider dropping the LinkeDOM-first hybrid for
-      jsdom-always (jsdom opens every book LinkeDOM hangs on; simpler, some
-      speed cost). The alignment already uses jsdom for every book, without the
-      hybrid proven over 756 books. It parses in the same process, so nothing
-      can stop a parse that hangs.
+      jsdom-always (simpler, some speed cost). LinkeDOM fails on 6 books and
+      jsdom opens them all, but jsdom finds no table of contents in Thud!. The
+      alignment already uses jsdom for every book, in the same process, so
+      nothing can stop a parse that hangs.
 - [ ] epub-text-extraction-gate — text-content extraction gate (10B) in
       epub-validate; raw spine bytes already agree. Revisit when downstream
       needs it.
