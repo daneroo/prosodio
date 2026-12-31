@@ -1,6 +1,10 @@
 {
   // The editor side of `bun run ci`: docs/tooling.md.
-  "recommendations": ["oxc.oxc-vscode", "DavidAnson.vscode-markdownlint"],
+  "recommendations": [
+    "oxc.oxc-vscode",
+    "DavidAnson.vscode-markdownlint",
+    "TypeScriptTeam.native-preview"
+  ],
   "unwantedRecommendations": [
     "esbenp.prettier-vscode",
     "dbaeumer.vscode-eslint"

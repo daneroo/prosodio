@@ -4,7 +4,8 @@
 
 - Shared dev dep: `bun add -d <pkg>` at root.
 - Member dep: `cd <member>` then `bun add <pkg>`.
-- typescript stays a `peerDependency`.
+- The tools behind `bun run ci` are root dev deps with an exact version, so that
+  every machine formats and checks the same way ([tooling.md](tooling.md)).
 
 ## Workspace imports
 
@@ -43,6 +44,7 @@ Update one group at a time, one commit per group. Stop the dev server first.
 
 5. `bun run ci`, and try what the group affects.
 
-Packages that move together: `react` with `react-dom`.
+Packages that move together: `react` with `react-dom`; `oxlint` with
+`oxlint-tsgolint`.
 
 When copying an app in from another repo, leave its `node_modules` behind.

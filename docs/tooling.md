@@ -10,8 +10,8 @@ no errors that `ci` doesn't, and saving a file gives what `bun run fmt` gives.
 
 The setup should be easy to copy to our other Bun repos.
 
-We are moving to this from TypeScript 5.9; oxfmt and oxlint are in. A box below
-is ticked once it has been checked with the new tool.
+It replaced Prettier, ESLint and TypeScript 5.9 on 2026-12-31. A box below is
+ticked once it has been checked with the new tools.
 
 ## Toolchain
 
@@ -38,8 +38,8 @@ Three extensions, recommended in `.vscode/extensions.json`:
 - `DavidAnson.vscode-markdownlint`: markdownlint
 - `TypeScriptTeam.native-preview`: TypeScript 7
 
-They read the same config files as `bun run ci`. Turn off the Prettier and
-ESLint extensions for this workspace.
+They read the same config files as `bun run ci`. The Prettier and ESLint
+extensions have nothing to do here.
 
 `.vscode/settings.json` names oxfmt as the formatter for everything. It repeats
 that for three file types, only because Daniel's global settings name another
@@ -65,8 +65,14 @@ are wrong on purpose, and checks that it catches or fixes them. It is part of
 - [x] oxlint catches an unused variable, a React hook inside an `if`, a missing
       effect dependency and a forgotten `await`.
 - [x] Vendored skills are not linted, as code or as Markdown.
-- [ ] `check` catches a wrong type in a package, in bookplayer and in logo-ui.
-- [ ] bookplayer builds, and a book opens and plays.
+
+Not in that test, so checked by hand when TypeScript or bookplayer's build tools
+change:
+
+- [x] `bun run check` catches a wrong type in a package, in bookplayer, in
+      epub-validate and in logo-ui.
+- [x] bookplayer builds, and `apps/bookplayer/scripts/burn-in.ts` opens and
+      plays every fixture book, on the dev server and in the built app.
 
 ### By hand, in VS Code
 

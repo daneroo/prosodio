@@ -150,13 +150,6 @@ vtt/alignment.
       cache; with a single client it is never a promise of compatibility. Also
       to come: `docs/bookplayer/lab.md`, the lab's design rules, recovered from
       the deleted `lab-routes-refined` plan (#12).
-- [ ] catalog-workflow-doc — document the `workspaces.catalogs` workflow in
-      `docs/dependency.md`; demand-driven (entry only at 2+ consumers), named
-      catalogs (`runtime`, `testing`) expected.
-- [ ] document-prosewrap — record `proseWrap: always` + width 80 rationale in
-      docs (tooling.md/markdown.md); include the prettier-tables validation
-      (byte-identical to deno fmt, 2026-06-28; spot-check alignment markers,
-      very-wide tables, CJK width).
 - [ ] spelunk-closed-history — if pre-GitHub completed work is ever needed,
       recover the dropped `## Closed` log (2026-07-19..2026-09-27):
       `git show 6b0213e~1:thoughts/BACKLOG.md`; links point into

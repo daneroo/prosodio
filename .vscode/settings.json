@@ -15,5 +15,11 @@
   "[typescript]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
   "[typescriptreact]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
 
+  // TypeScript 7, in the version this repo installs. VS Code offers to switch to
+  // it the first time.
+  "js/ts.experimental.useTsgo": true,
+  "js/ts.tsdk.path": "./node_modules/typescript",
+  "js/ts.tsdk.promptToUseWorkspaceVersion": true,
+
   "cSpell.words": ["bookplayer"]
 }
