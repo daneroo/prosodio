@@ -24,11 +24,11 @@ and the content of every chapter. What still differs:
 
 ## Findings
 
-1. **Chromium 153 stops at `&hellip;` in a `toc.ncx`.** The NCX format does not
-   define that entity. Chromium 149 skipped it; 153 reports an error and drops
-   the rest. Not caused by epub.ts: 0.6.7 gives the same result there. _Thud!_
-   is the only book here with such an entity in its NCX. Chapters are not
-   affected when their doctype is XHTML 1.1, which defines it.
+1. **Chromium 153 stopped at `&hellip;` in a `toc.ncx`** and dropped the rest.
+   The NCX format does not define that entity. Chromium 149 skipped it, and 159
+   and 161 do again, so this difference is gone from the next run on. _Thud!_ is
+   the only book here with such an entity in its NCX. The player shows all 91
+   entries.
 2. **LinkeDOM cannot find `<opf:metadata>` inside an unprefixed `<package>`.**
    It has no XML namespaces. Six books are written that way and are read with
    jsdom instead: _Valour_, _Four Great Histories_, _Steve Jobs_, _The Malazan
