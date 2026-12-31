@@ -38,6 +38,10 @@ Three extensions, recommended in `.vscode/extensions.json`:
 - `DavidAnson.vscode-markdownlint`: markdownlint
 - `TypeScriptTeam.native-preview`: TypeScript 7
 
+Each must be installed and enabled. To enable one for this repo only, find it
+with `@disabled` in the Extensions panel and choose "Enable (Workspace)". When
+VS Code asks to use the workspace's TypeScript version, choose "Allow".
+
 They read the same config files as `bun run ci`. The Prettier and ESLint
 extensions have nothing to do here.
 
@@ -80,7 +84,7 @@ After a tool or an extension changes. Ask an agent to walk you through it. The
 agent makes the files, checks each result and removes the files; you only open
 and save.
 
-- [ ] Save a badly formatted `.md` and a badly formatted `.tsx` file: each ends
+- [x] Save a badly formatted `.md` and a badly formatted `.tsx` file: each ends
       up as `bun run fmt` would leave it.
-- [ ] Open a file with a wrong type and an unused variable: VS Code shows the
+- [x] Open a file with a wrong type and an unused variable: VS Code shows the
       same errors as `bun run ci`, and none in a good file.
