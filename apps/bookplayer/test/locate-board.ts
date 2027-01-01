@@ -3,8 +3,7 @@
 import { chromium } from "playwright";
 
 import { formatCompactDuration } from "../src/lib/browse";
-import type { BookResult } from "./locate-regressions";
-import type { ListedBook } from "./locate-sweep";
+import type { BookResult, ListedBook } from "./locate-sweep";
 
 interface Row {
   state: "running" | "done" | "waiting";

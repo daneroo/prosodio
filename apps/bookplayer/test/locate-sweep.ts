@@ -16,13 +16,11 @@ import { createServer } from "vite";
 import type * as AlignmentClient from "../src/lib/alignment-client";
 import { resolveConfig } from "../src/lib/config";
 import type * as LocateSweep from "../src/lib/locate-sweep";
-import type { BookResult, Run } from "./locate-regressions";
 
 const APP = join(import.meta.dir, "..");
 const REPO = join(APP, "..", "..");
 const CACHE = join(REPO, "data", "bookplayer", "cache");
-const LATEST = join(CACHE, "e2e-private.latest.json");
-const ACCEPTED = join(CACHE, "e2e-private.accepted.json");
+const RESULTS = join(CACHE, "e2e-private.json");
 export const ORIGIN = "http://localhost:3199";
 
 export type BookSet = "fixtures" | "private";
@@ -30,6 +28,20 @@ export type BookSet = "fixtures" | "private";
 export interface ListedBook {
   id: string;
   name: string;
+}
+
+interface Counts {
+  tokens: number;
+  failed: number;
+}
+
+export interface BookResult extends ListedBook {
+  /** Words matched to the audio, each checked against the word spoken. */
+  matched: Counts;
+  /** Every word of the ebook. */
+  all: Counts;
+  /** Set when the book could not be checked at all. */
+  error?: string;
 }
 
 /** Every book of the set that has both an ebook and a transcript. */
@@ -133,23 +145,10 @@ export async function sweep(
   }
 }
 
-/** The private run that the next one is compared with. */
-export async function readAccepted(): Promise<Run | null> {
-  const file = Bun.file(ACCEPTED);
-  return (await file.exists()) ? ((await file.json()) as Run) : null;
-}
-
-/** Saves a full private run. One that got nothing worse is accepted right away;
- *  for the others there is `bun run test:e2e:private:accept`. */
-export async function save(
-  books: Array<BookResult>,
-  accepted: boolean,
-): Promise<void> {
-  const run: Run = {
-    commit: (await Bun.$`git describe --always --dirty`.text()).trim(),
-    finishedAt: new Date().toISOString(),
-    books,
-  };
-  await Bun.write(LATEST, JSON.stringify(run, null, 1));
-  if (accepted) await Bun.write(ACCEPTED, Bun.file(LATEST));
+/** Keeps the results of a full private run, to compare two runs by hand. No test
+ *  reads them. */
+export async function save(books: Array<BookResult>): Promise<void> {
+  const commit = (await Bun.$`git describe --always --dirty`.text()).trim();
+  const run = { commit, finishedAt: new Date().toISOString(), books };
+  await Bun.write(RESULTS, JSON.stringify(run, null, 1));
 }
