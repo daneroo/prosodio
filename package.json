@@ -32,14 +32,14 @@
       "fmt": "When ci fails on formatting"
     },
     "Before trusting a risky change": {
-      "test:e2e": "After changing alignment, the reader or transcription, and after every dependency update",
-      "test:e2e:private": "When test:e2e passes and the change was risky: EPUB libraries, Vite, alignment. To watch it in a window: WATCH=1 bun run test:e2e:private",
-      "test:e2e:private:accept": "After a private run, when its failures are the new normal"
+      "test:e2e": "After a dependency update, or a change to transcription, alignment or the reader",
+      "test:e2e:private": "Then this one, if the change is risky: EPUB libraries, Vite, alignment. WATCH=1 in front shows it in a window",
+      "test:e2e:private:accept": "When the failures of a private run are the new normal"
     },
     "Now and then": {
-      "outdated": "To see which dependencies could be updated",
-      "outdated:fix": "To pick which ones to update (docs/dependency.md)",
-      "validate": "After adding audiobooks, to check the library. Growing: it will replace the checks in nx-audiobook (docs/corpora/validation.md)"
+      "outdated": "Which dependencies could be updated",
+      "outdated:fix": "Pick which ones to update (docs/dependency.md)",
+      "validate": "After adding audiobooks. Growing: will replace the checks in nx-audiobook (docs/corpora/validation.md)"
     }
   },
   "scripts": {
