@@ -14,6 +14,15 @@ into a spec. Once its spec is published, delete the line. Rules:
       epub.js while async `Rendition.start`/`replaceCss` work is still running,
       emitting warnings. Separate from the resolved OOM and locate-sweep console
       noise.
+- [ ] wrong-epub-page — The Trigger and The Grace of Kings fail
+      `bun run test:e2e:private`. The player opens the wrong page of the EPUB:
+      it looks a page up by the end of its file name, and `HALF_TITLE.xhtml`
+      also ends in `TITLE.xhtml`. Same rule in `EpubReader.tsx`,
+      `player-sync.ts` and `locate-sweep.ts`.
+- [ ] fractions-not-found — The Information, The Importance of Being Educable, A
+      Brief History of Intelligence and King Dollar fail
+      `bun run test:e2e:private`. ½ is one character on the page, but the
+      alignment makes two words of it, "1" and "2".
 - [ ] bookplayer-epub-unclosed-anchor — self-closing page markers
       (`<a id="page_567"/>`) don't close in the reader, so the anchor swallows
       the rest of the section and `light`/`dark` underline it as a link. Seen
