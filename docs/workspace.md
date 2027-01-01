@@ -21,9 +21,9 @@
 
 ### The private run
 
-- Takes about 25 minutes, and trusts nothing from before: it makes the library
-  index and Vite's prepared packages again. Stop the dev server first; the test
-  refuses to start beside it.
+- Trusts nothing from before: it makes the library index and Vite's prepared
+  packages again. Stop the dev server first; the test refuses to start beside
+  it.
 - To watch it in a window: `WATCH=1 bun run test:e2e:private`.
 - For a few books: `bun run test:e2e:private -t "part of a name"`.
 - A book fails when it got worse than in the last accepted run. A full run where
