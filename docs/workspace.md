@@ -21,7 +21,7 @@
 
 ### The private run
 
-- Takes about half an hour, and trusts nothing from before: it makes the library
+- Takes about 25 minutes, and trusts nothing from before: it makes the library
   index and Vite's prepared packages again. Stop the dev server first; the test
   refuses to start beside it.
 - To watch it in a window: `WATCH=1 bun run test:e2e:private`.
