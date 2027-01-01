@@ -496,7 +496,7 @@ describe("rawFileBody", () => {
         );
         socket.once("error", reject);
         socket.on("data", (chunk) => {
-          received = Buffer.concat([received, chunk]);
+          received = Buffer.concat([received, Buffer.from(chunk)]);
           const bodyStart = received.indexOf("\r\n\r\n");
           if (bodyStart !== -1 && received.length > bodyStart + 4) {
             socket.destroy();
