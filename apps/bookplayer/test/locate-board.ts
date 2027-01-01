@@ -1,4 +1,4 @@
-/** The window that `WATCH=1` opens, to follow a long run of the locate sweep. */
+/** The window in which you can follow the private run of the locate sweep. */
 
 import { chromium } from "playwright";
 

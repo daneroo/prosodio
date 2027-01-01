@@ -50,7 +50,7 @@ async function sweepTests(set: BookSet, enabled: string | undefined) {
     beforeAll(async () => {
       server = await startServer(set, isPrivate);
       browser = await startBrowser();
-      if (process.env.WATCH) {
+      if (isPrivate) {
         board = await openBoard(set, books, ORIGIN);
       }
     }, START_MS);

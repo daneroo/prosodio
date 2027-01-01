@@ -33,7 +33,7 @@
     },
     "Before trusting a risky change": {
       "test:e2e": "After a dependency update, or a change to transcription, alignment or the reader",
-      "test:e2e:private": "Then this one, if the change is risky: EPUB libraries, Vite, alignment. WATCH=1 in front shows it in a window",
+      "test:e2e:private": "Then this one, if the change is risky: EPUB libraries, Vite, alignment",
       "test:e2e:private:accept": "When the failures of a private run are the new normal"
     },
     "Now and then": {

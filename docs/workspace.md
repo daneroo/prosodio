@@ -24,7 +24,7 @@
 - Trusts nothing from before: it makes the library index and Vite's prepared
   packages again. Stop the dev server first; the test refuses to start beside
   it.
-- To watch it in a window: `WATCH=1 bun run test:e2e:private`.
+- Opens a window where you can follow it. Close the window to end the test.
 - For a few books: `bun run test:e2e:private -t "part of a name"`.
 - A book fails when it got worse than in the last accepted run. A full run where
   nothing fails is accepted by itself. To accept one with failures:
