@@ -28,26 +28,47 @@
     - `transcriptions/<Author - Title>.vtt` — committed public VTT fixtures
       paired with books under `audiobooks/`
   - `data/` — gitignored and private; [what is in it](#what-is-in-data)
-  - external — private corpora (outside the repo, via config)
+  - external — the private corpus, outside the repo;
+    [what is in it](#what-is-in-reading)
 
 ## What is in `data/`
 
-One folder per app: `data/<app>/<category>`. It isn't a temp folder: only what
-this table lists belongs in it.
+One folder per app, and only what is listed here. It isn't a temp folder:
+scratch goes outside the repo.
 
-- A new folder there gets a row in this table in the same commit.
-- What can be rebuilt goes in `data/<app>/cache/`, which can be deleted any
-  time.
-- Scratch, probes and debug logs go to a temporary folder outside the repo, and
-  are removed together with the code that wrote them.
+```text
+data/
+  align/cache/             last full run of each root
+  bookplayer/cache/        library index, locate sweeps, test:e2e:private results
+  epub-validate/cache/     what each parser read from every EPUB
+  transcribe/cache/        WAVs and transcribed segments
+  transcribe/work/         files and logs of each run
+  transcribe/models/       Whisper models, downloaded by hand
+  transcribe/test-output/  what the tests and the demo write
+  validate/                KEEP: saved "date added" hints, in its own Git repo
+```
 
-| Folder in `data/`     | Holds                                                                                                                                              | Written by                         | Can it be deleted?                                                                                                                                               |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `align/cache`         | Results of the last full run, one file per root                                                                                                    | Align CLI, and the lab's "Run all" | Yes. A full run makes them again                                                                                                                                 |
-| `bookplayer/cache`    | The library index, the locate sweep reports, and the results of `test:e2e:private`                                                                 | Bookplayer                         | Yes. The index is rebuilt at the next start, reports when the sweep runs again. Without the `test:e2e:private` results, the next run has nothing to compare with |
-| `epub-validate/cache` | What each parser read from every EPUB, and where they differ                                                                                       | epub-validate                      | Yes. A full run makes it again                                                                                                                                   |
-| `transcribe/cache`    | Audio converted to WAV, transcribed segments                                                                                                       | Transcribe                         | Yes. A repeated transcription takes longer                                                                                                                       |
-| `transcribe/work`     | Files and logs of each transcription run                                                                                                           | Transcribe                         | Yes, while nothing is being transcribed                                                                                                                          |
-| `transcribe/models`   | Whisper models                                                                                                                                     | Downloaded by hand                 | Yes, but [download them](transcribe/model-provenance.md) again before transcribing                                                                               |
-| `transcribe/output`   | **The private transcripts** the player, lab and align CLI use. Beside them, `demo/` (made by the demo script) and `benchmarks/` (old measurements) | Transcribe                         | **No.** Every book would have to be transcribed again                                                                                                            |
-| `validate`            | **Saved "date added" hints**, in a Git repo of its own that is never pushed                                                                        | Validate CLI                       | **No.** Once an audiobook loses its date, only they still have it                                                                                                |
+- Only `validate/` can't be made again: never delete it, never push it.
+- A new folder gets a line here in the same commit. What can be rebuilt goes in
+  `data/<app>/cache/`.
+
+## What is in `Reading/`
+
+The private corpus, outside the repo.
+
+```text
+Reading/
+  audiobooks/      one book per folder, from nx-audiobook
+  transcriptions/  flat <m4b name>.vtt, finished transcripts only, from Transcribe
+
+galois:/Volumes/Space/Reading       staging
+  -> syno:/volume1/Reading          production, used by audiobookshelf
+  -> davinci:/Volumes/Space/Reading mirror
+```
+
+- Sync commands: the `nx-audiobook` README, for now. **Copies must keep mtimes**
+  (`rsync -a`, `scp -p`): an audiobook's is its "date added".
+- Transcript filenames don't give the model or language, for now.
+- Paths: `packages/config/roots.ts`. `AUDIOBOOKS_ROOT` and `VTT_DIR` override
+  them in Bookplayer and the align, validate and transcribe CLIs. Export them in
+  the shell: `apps/bookplayer/.env` reaches only Bookplayer.

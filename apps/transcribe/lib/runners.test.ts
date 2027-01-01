@@ -19,7 +19,7 @@ const mockConfig: RunConfig = {
   modelShortName: "tiny.en",
   threads: 4,
   durationSec: 0,
-  outputDir: config.outputDir,
+  outputDir: config.testOutputDir,
   runWorkDir: join(config.workDir, "test-2025-01-01T00-00-00Z"),
   verbosity: 1,
   dryRun: true, // Always dry-run for unit tests

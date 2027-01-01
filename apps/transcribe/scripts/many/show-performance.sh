@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
-DEFAULT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)/data/transcribe/output"
+# The private transcripts (packages/config/roots.ts); VTT_DIR is not read.
+DEFAULT_DIR="/Volumes/Space/Reading/transcriptions"
 
 VTT_DIR="$DEFAULT_DIR"
 SEARCH=""
@@ -23,7 +23,7 @@ usage() {
   echo "Examples:"
   echo "  $0"
   echo "  $0 -s culture"
-  echo "  $0 -d data/transcribe/output/benchmarks -o /tmp/perf.png"
+  echo "  $0 -d data/transcribe/test-output/demo -o /tmp/perf.png"
   exit 0
 }
 

@@ -40,7 +40,7 @@ describe("resolveRoots", () => {
       "/Volumes/Space/Reading/audiobooks",
     );
     expect(privateDefault?.transcriptionsDir).toBe(
-      join(repo, "data", "transcribe", "output"),
+      "/Volumes/Space/Reading/transcriptions",
     );
 
     const corpora = mkdtempSync(join(tmpdir(), "prosodio-corpora-"));

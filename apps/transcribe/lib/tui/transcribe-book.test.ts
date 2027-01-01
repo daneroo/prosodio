@@ -1,4 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import {
   createAudioConversionMonitor,
@@ -6,6 +16,7 @@ import {
   type TaskMonitor,
 } from "../task.ts";
 import {
+  createTranscribeBook,
   type Progress,
   progressReporter,
   readProgress,
@@ -131,4 +142,37 @@ describe("book transcription progress", () => {
       percent: 100,
     });
   });
+});
+
+test("a book that got a transcript while queued is refused, not replaced", async () => {
+  const top = mkdtempSync(join(tmpdir(), "prosodio-transcribe-book-"));
+  try {
+    const AUDIOBOOKS_ROOT = join(top, "audiobooks");
+    const VTT_DIR = join(top, "transcriptions");
+    const path = join(AUDIOBOOKS_ROOT, "Book", "Book.m4b");
+    mkdirSync(join(AUDIOBOOKS_ROOT, "Book"), { recursive: true });
+    mkdirSync(VTT_DIR);
+    writeFileSync(path, "audio");
+    writeFileSync(join(VTT_DIR, "Book.vtt"), "original");
+
+    const transcribeBook = createTranscribeBook({
+      repoRoot: top,
+      env: { AUDIOBOOKS_ROOT, VTT_DIR },
+    });
+    const progress: Progress[] = [];
+    const run = transcribeBook(
+      { name: "Book", path, mtimeMs: 0, sizeBytes: 5, hasEbook: false },
+      {
+        onProgress: (p) => progress.push(p),
+        signal: new AbortController().signal,
+      },
+    );
+
+    await expect(run).rejects.toThrow("already exists");
+    expect(progress).toEqual([]);
+    expect(readdirSync(VTT_DIR)).toEqual(["Book.vtt"]);
+    expect(readFileSync(join(VTT_DIR, "Book.vtt"), "utf8")).toBe("original");
+  } finally {
+    rmSync(top, { recursive: true, force: true });
+  }
 });

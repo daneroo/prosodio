@@ -132,7 +132,7 @@ export function privateRoot(): RootSet {
 const hasEbook = (match: MatchClass) => match === "exact" || match === "near";
 
 /** The library's books, split by transcript. A VTT with no audiobook (a
- * demo output, a removed book) is left out. */
+ * removed or renamed book) is left out. */
 export function loadLibrary(root: CorpusRoot): LoadedLibrary {
   const all = scanRoot(root).books;
   const book = (b: (typeof all)[number]): Book => ({

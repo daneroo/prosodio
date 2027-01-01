@@ -19,9 +19,11 @@ export interface RootSet {
   transcriptionsDir: string;
 }
 
-// External private corpora live at an absolute path pending a CORPORA_DIR
-// override (BACKLOG promote-app-config).
+// The private corpus lives outside the repo, the same on staging and its
+// mirrors (docs/file-layout.md, "What is in Reading/"). One setting for both
+// folders is #7's.
 const PRIVATE_CORPORA_DEFAULT = "/Volumes/Space/Reading/audiobooks";
+const PRIVATE_TRANSCRIPTIONS_DEFAULT = "/Volumes/Space/Reading/transcriptions";
 
 /**
  * Builds both named roots for a repo checkout. Does not select or validate —
@@ -40,8 +42,7 @@ export function resolveRoots(
     {
       name: "private",
       corporaDir: env.AUDIOBOOKS_ROOT?.trim() || PRIVATE_CORPORA_DEFAULT,
-      transcriptionsDir:
-        env.VTT_DIR?.trim() || join(repoRoot, "data", "transcribe", "output"),
+      transcriptionsDir: env.VTT_DIR?.trim() || PRIVATE_TRANSCRIPTIONS_DEFAULT,
     },
   ];
 }

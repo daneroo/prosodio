@@ -26,7 +26,7 @@ import {
   TEST_WORK_DIR_ROOT,
 } from "./helpers.ts";
 
-const TEST_OUTPUT_DIR = join(config.outputDir, "e2e-basic-test");
+const TEST_OUTPUT_DIR = join(config.testOutputDir, "e2e-basic-test");
 const FIXTURE_ALICE = join(config.fixturesDir, "audio", "alice-30m.m4b");
 const E2E_TIMEOUT_PER_TEST_MS = 2 * 60 * 1000;
 

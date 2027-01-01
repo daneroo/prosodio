@@ -1,3 +1,4 @@
+import { config } from "../config.ts";
 import { createLibrary, type Library, privateRoot } from "./library.ts";
 import {
   createTranscribeBook,
@@ -26,7 +27,10 @@ export function createDeps(): TranscribeTuiDeps {
   const root = privateRoot();
   return {
     library: createLibrary(root),
-    transcribeBook: createTranscribeBook(root.transcriptionsDir),
+    transcribeBook: createTranscribeBook({
+      repoRoot: config.repoRoot,
+      env: process.env,
+    }),
     now: () => Date.now(),
     after: (ms, fn) => {
       const id = setTimeout(fn, ms);

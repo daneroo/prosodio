@@ -15,7 +15,8 @@ export const config = {
   dataDir: DATA_DIR,
   cacheDir: join(DATA_DIR, "cache"),
   workDir: join(DATA_DIR, "work"),
-  outputDir: join(DATA_DIR, "output"),
+  // Tests and the demo. Transcripts go where lib/destination.ts says.
+  testOutputDir: join(DATA_DIR, "test-output"),
   modelsDir: join(DATA_DIR, "models"),
   // Committed public test fixtures (scripts/fetch-and-check-fixtures.ts) — NOT
   // in the data tree, so anchored at REPO_ROOT rather than DATA_DIR.

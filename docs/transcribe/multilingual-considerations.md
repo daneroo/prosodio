@@ -35,13 +35,14 @@ bun apps/transcribe/transcribe.ts \
   --model tiny --language it --no-cache
 ```
 
-The command writes the usual VTT with provenance headers to
-`data/transcribe/output/`. In both the book and segment headers, `model: "tiny"`
-identifies a multilingual run, and `model: "tiny.en"` identifies an English-only
-run. The run's `runconfig.json` records the exact language override.
+The command writes the usual VTT with provenance headers to the corpus's
+transcriptions folder; if the audiobook already has a transcript, it asks for
+`--overwrite`. In both the book and segment headers, `model: "tiny"` identifies
+a multilingual run, and `model: "tiny.en"` identifies an English-only run. The
+run's `runconfig.json` records the exact language override.
 
-To compare against `tiny.en`, save the baseline VTT outside the output directory
-before replacing it, then compare both runs against the same EPUB.
+To compare against `tiny.en`, copy the baseline VTT out of the transcriptions
+folder before replacing it, then compare both runs against the same EPUB.
 [Align CLI](../../apps/align/README.md)
 
 ## Local Italian trial

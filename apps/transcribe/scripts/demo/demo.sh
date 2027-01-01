@@ -14,7 +14,7 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SELF_DIR/../../../.." && pwd)"
 
 INPUT="$ROOT_DIR/fixtures/audio/alice-30m.m4b"
-OUTPUT_DIR="$ROOT_DIR/data/transcribe/output/demo"
+OUTPUT_DIR="$ROOT_DIR/data/transcribe/test-output/demo"
 
 echo "== Whisper demo: full run (no cache) =="
 bun run transcribe.ts -i "$INPUT" -m tiny.en --output "$OUTPUT_DIR" --tag demo-full --no-cache

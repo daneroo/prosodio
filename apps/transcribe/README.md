@@ -22,6 +22,11 @@ RUN_E2E_TESTS=1 bun test
 # Help and options
 bun run transcribe.ts -h
 
+# Transcribe an audiobook into its corpus's transcriptions folder
+bun run transcribe.ts -i /path/to/audiobooks/Book/Book.m4b
+# A trial run goes elsewhere: -o is required
+bun run transcribe.ts -i Book.m4b --duration 25m -o /tmp/trial
+
 # Demo script (full + segmented runs w/wo cache)
 ./scripts/demo/demo.sh
 
@@ -177,6 +182,7 @@ keeps only `lib/vtt-writer.ts`, the serializer over it.
 apps/transcribe/
 ├── transcribe.ts             # CLI entry point
 ├── lib/
+│   ├── destination.ts        # Where a run may write, and --overwrite
 │   ├── runners.ts            # Pipeline orchestration
 │   ├── task.ts               # Task abstraction + factories
 │   ├── vtt-writer.ts         # Serialize @prosodio/vtt artifacts to .vtt text

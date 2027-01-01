@@ -34,7 +34,7 @@ import {
   warmupWhisperCli,
 } from "./helpers.ts";
 
-const TEST_OUTPUT_DIR = join(config.outputDir, "cache-bypass-test");
+const TEST_OUTPUT_DIR = join(config.testOutputDir, "cache-bypass-test");
 const CACHE_DIR = config.cacheDir;
 
 const workDirCleanup = createWorkDirCleanup();

@@ -3,8 +3,9 @@ import process from "node:process";
 
 import yargs from "yargs";
 
-import { config } from "./lib/config.ts";
+import { config as paths } from "./lib/config.ts";
 import { RUN_DEFAULTS } from "./lib/defaults.ts";
+import { chooseDestination } from "./lib/destination.ts";
 import { parseDuration } from "./lib/duration.ts";
 import { preflightCheck } from "./lib/preflight.ts";
 import { createProgressReporter } from "./lib/progress.ts";
@@ -20,8 +21,7 @@ import {
 
 // Configuration defaults
 const DEFAULT_MODEL = RUN_DEFAULTS.model;
-const DEFAULT_OUTPUT_DIR = config.outputDir;
-const DEFAULT_WORKDIR_ROOT = config.workDir;
+const DEFAULT_WORKDIR_ROOT = paths.workDir;
 const DEFAULT_THREADS = RUN_DEFAULTS.threads;
 const DEFAULT_DURATION = "0s";
 const DEFAULT_ITERATIONS = 1;
@@ -86,8 +86,13 @@ async function main(): Promise<void> {
     .option("output", {
       alias: "o",
       type: "string",
-      default: DEFAULT_OUTPUT_DIR,
-      describe: "Output directory for results",
+      describe:
+        "Output directory for results (default: the transcriptions folder of the input's corpus, for full runs of its audiobooks)",
+    })
+    .option("overwrite", {
+      type: "boolean",
+      default: false,
+      describe: "Replace the audiobook's transcript, if it has one",
     })
     .option("dry-run", {
       alias: "n",
@@ -149,6 +154,7 @@ async function main(): Promise<void> {
     threads,
     duration,
     output,
+    overwrite,
     tag,
     segment,
     "dry-run": dryRun,
@@ -158,21 +164,28 @@ async function main(): Promise<void> {
     verbose: verbosity,
   } = argv;
 
+  // Refused before anything else runs, whatever is installed
+  const destination = chooseDestination(
+    { input, output, durationSec: duration, tag, overwrite },
+    { repoRoot: paths.repoRoot, env: process.env },
+  );
+  if ("refused" in destination) throw new Error(destination.refused);
+
   // Create per-run work directory (depends on: input, tag)
   const runWorkDir = createRunWorkDir({
     workDirRoot: DEFAULT_WORKDIR_ROOT,
-    inputPath: input,
+    inputPath: destination.input,
     tag,
   });
 
   // Configuration for runner (iterations handled in main)
   const config: RunConfig = {
-    input,
+    input: destination.input,
     modelShortName: model,
     language: languageFor(model, language),
     threads,
     durationSec: duration,
-    outputDir: output,
+    outputDir: destination.dir,
     runWorkDir,
     tag,
     verbosity,

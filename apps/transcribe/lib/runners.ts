@@ -14,6 +14,7 @@ import {
 import { getAudioFileDuration } from "./audio.ts";
 import { getVttCachePath, getWavCachePath } from "./cache.ts";
 import { config } from "./config.ts";
+import { outputPath } from "./destination.ts";
 import { formatDuration } from "./duration.ts";
 import {
   createNullProgressReporter,
@@ -328,8 +329,10 @@ function getFinalPaths(config: RunConfig): {
   finalVtt: string;
 } {
   const inputName = basename(config.input, extname(config.input));
-  const finalName = config.tag ? `${inputName}.${config.tag}` : inputName;
-  return { inputName, finalVtt: `${config.outputDir}/${finalName}.vtt` };
+  return {
+    inputName,
+    finalVtt: outputPath(config.outputDir, config.input, config.tag),
+  };
 }
 
 /**

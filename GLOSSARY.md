@@ -77,6 +77,10 @@ _Avoid_: error rate, luck
 Terms of the transcribe app. Inside its TUI they may appear without the
 "transcription" prefix.
 
+**Transcript**: The finished transcription of a whole audiobook: the one that is
+played and aligned. What a partial or trial run makes is not a transcript.\
+_Avoid_: output, transcription (that is the process)
+
 **Untranscribed book**: An audiobook with no transcript yet: no VTT with its
 name among the transcripts.\
 _Avoid_: available, pending, todo

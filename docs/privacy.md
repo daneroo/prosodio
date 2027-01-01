@@ -6,11 +6,10 @@ What may be committed to this public repo, and what must not. Where things live:
 - Committed `fixtures/` — public test data. The location is the contract:
   placing a file under `fixtures/` declares it safe/legal to expose. Large
   binaries are fetched + verified via `fixtures/manifest.jsonc`, not committed.
-- `data/` — gitignored, private: transcripts, caches and other local files
+- `data/` — gitignored, private: caches and other local files
   ([what is in it](file-layout.md#what-is-in-data)).
-- External private corpora — outside the worktree, via config (`CORPORA_DIR`,
-  provisional; the shared config lib isn't promoted yet — see
-  `promote-app-config` in [BACKLOG](../thoughts/BACKLOG.md)).
+- The private corpus, audiobooks and transcripts — outside the worktree
+  ([what is in it](file-layout.md#what-is-in-reading)).
 
 Rule the reports leak taught: anything derived from private corpora is itself
 private — it carries filenames/metadata. No standing committed artifact dir;

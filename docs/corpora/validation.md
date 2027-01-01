@@ -16,15 +16,16 @@ its `README.md` Dev/Staging Operations):
 1. **prep** — new books land in the local audiobookshelf instance
    (`infra/audiobookshelf/data/audiobooks/`), which makes them conformant
    (conversion to m4b, tag curation);
-2. **staging** — rsync to `galois:/Volumes/Space/Reading/audiobooks`;
-3. **prod + mirrors** — syno pulls from staging, then syncs back to strip
-   xattrs; mirrors pull from staging too.
+2. **staging** — rsync to galois;
+3. **prod + mirrors** — they pull from staging.
+
+Where each copy is:
+[What is in `Reading/`](../file-layout.md#what-is-in-reading).
 
 Validation there is two-layered today:
 
 - `just checkfiles` — filesystem hygiene (`.DS_Store`, perms 644/755, macOS
-  xattrs — the sync-back dance above is why xattrs are policed) over staging,
-  prod-local, and the instance library.
+  xattrs) over staging, prod-local, and the instance library.
 - `apps/validate` — a TypeScript CLI, **already root-pointable**
   (`pnpm run dev -r <root>`): directory classification, mtime checks against a
   hints database, metadata via ffprobe / music-metadata. It also carries
@@ -84,9 +85,8 @@ validation. This is the seam that un-braids validation from the web app.
    Private corpus: PASS 955/955. Retiring the nx validator itself is Daniel's
    call after a real staging cycle.)_
 3. **vtt / alignment** — validation extends to VTT and alignment artifacts.
-   These sources live outside the audiobook corpora (`data/transcribe/output`,
-   `VTT_DIR` override) and `nx-audiobook` has no knowledge of them — excluded
-   until parity lands. _(not started)_
+   First rule: [`transcriptions/`](../file-layout.md#what-is-in-reading) holds
+   only `.vtt` files, each with its audiobook; no junk. _(not started)_
 
 ## Where it grows
 

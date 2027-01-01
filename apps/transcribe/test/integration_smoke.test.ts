@@ -27,7 +27,7 @@ import {
   warmupWhisperCli,
 } from "./helpers.ts";
 
-const TEST_OUTPUT_DIR = join(config.outputDir, "smoke-test");
+const TEST_OUTPUT_DIR = join(config.testOutputDir, "smoke-test");
 
 const workDirCleanup = createWorkDirCleanup();
 

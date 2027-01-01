@@ -10,6 +10,7 @@ import { dirname } from "node:path";
 import { getAudioFileDuration } from "../audio.ts";
 import { config } from "../config.ts";
 import { RUN_DEFAULTS } from "../defaults.ts";
+import { chooseDestination, type CorporaConfig } from "../destination.ts";
 import type { ProgressReporter } from "../progress.ts";
 import { createRunWorkDir, type RunConfig, runWhisper } from "../runners.ts";
 import { type Book, type Transcript, transcriptOf } from "./library.ts";
@@ -51,21 +52,28 @@ export type TranscribeBook = (
 ) => Promise<BookRun>;
 
 /** Transcribe one book as the CLI would with its defaults, writing its
- * transcript to `outputDir` (the folder the library scans for VTTs). Rejects
- * with a BookRunError, or with the abort's error when `signal` aborts. */
+ * transcript where the CLI would: the folder the library scans for VTTs.
+ * Rejects before it starts when the book may not be written there (it got a
+ * transcript while it was queued); with a BookRunError when the run fails; or
+ * with the abort's error when `signal` aborts. */
 export const createTranscribeBook =
-  (outputDir: string): TranscribeBook =>
+  (corpora: CorporaConfig): TranscribeBook =>
   async (book, { onProgress, signal }) => {
+    const destination = chooseDestination(
+      { input: book.path, durationSec: 0, overwrite: false },
+      corpora,
+    );
+    if ("refused" in destination) throw new Error(destination.refused);
     const runWorkDir = createRunWorkDir({
       workDirRoot: config.workDir,
       inputPath: book.path,
     });
     const runConfig: RunConfig = {
-      input: book.path,
+      input: destination.input,
       modelShortName: RUN_DEFAULTS.model,
       threads: RUN_DEFAULTS.threads,
       durationSec: 0,
-      outputDir,
+      outputDir: destination.dir,
       runWorkDir,
       verbosity: 0,
       dryRun: false,
