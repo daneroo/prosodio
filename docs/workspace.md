@@ -25,6 +25,7 @@
   packages again. Stop the dev server first; the test refuses to start beside
   it.
 - Opens a window where you can follow it. Close the window to end the test.
+  `bun run test:e2e:private:headless` has no window and ends by itself.
 - For a few books: `bun run test:e2e:private -t "part of a name"`.
 - A book fails when it got worse than in the last accepted run. A full run where
   nothing fails is accepted by itself. To accept one with failures:

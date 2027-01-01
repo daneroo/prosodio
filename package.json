@@ -34,6 +34,7 @@
     "Before trusting a risky change": {
       "test:e2e": "After a dependency update, or a change to transcription, alignment or the reader",
       "test:e2e:private": "Then this one, if the change is risky: EPUB libraries, Vite, alignment",
+      "test:e2e:private:headless": "The same without a window, for agents",
       "test:e2e:private:accept": "When the failures of a private run are the new normal"
     },
     "Now and then": {
@@ -47,6 +48,7 @@
     "test": "bun test",
     "test:e2e": "RUN_E2E_TESTS=1 bun test e2e",
     "test:e2e:private": "cd apps/bookplayer && RUN_E2E_PRIVATE_TESTS=1 bun test --max-concurrency 6 ./test/locate-sweep.e2e.test.ts",
+    "test:e2e:private:headless": "HEADLESS=1 bun run test:e2e:private",
     "test:e2e:private:accept": "cd data/bookplayer/cache && cp e2e-private.latest.json e2e-private.accepted.json",
     "check": "tsc --noEmit && bun run --filter '@prosodio/*' check",
     "fmt": "oxfmt .",
