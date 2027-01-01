@@ -10,7 +10,7 @@
     ],
     "catalogs": {
       "runtime": {
-        "@likecoin/epub-ts": "^0.6.10",
+        "@likecoin/epub-ts": "^0.7.5",
         "@types/jsdom": "^30.0.0",
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
