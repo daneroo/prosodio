@@ -106,8 +106,6 @@ vtt/alignment.
       differ only in case (exact-first, refuse on ambiguity). The library scan
       pairs them, in `packages/corpus/scan.ts`. Corpus DIRECTORIES cannot be
       renamed (audiobookshelf history).
-- [ ] storyteller-package-doc-failures — 18 books fail Storyteller "could not
-      read the package document"; not EPUB 2, both epub.ts paths open them.
 - [ ] epubts-node-jsdom-always — consider dropping the LinkeDOM-first hybrid for
       jsdom-always (simpler, some speed cost). LinkeDOM fails on 6 books and
       jsdom opens them all, but jsdom finds no table of contents in Thud!. The

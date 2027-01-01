@@ -13,9 +13,9 @@
   },
   "dependencies": {
     "@likecoin/epub-ts": "catalog:runtime",
-    "@storyteller-platform/epub": "^0.6.3",
+    "@storyteller-platform/epub": "^1.1.0",
     "jsdom": "catalog:runtime",
-    "linkedom": "^0.18.13",
+    "linkedom": "^0.18.15",
     "playwright": "catalog:runtime",
     "zod": "catalog:runtime"
   }

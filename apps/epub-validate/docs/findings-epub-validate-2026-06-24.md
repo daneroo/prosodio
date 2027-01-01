@@ -1,7 +1,7 @@
 # EPUB Validate — findings
 
-First written 2026-06-24. Numbers from the full run of 2026-12-31: epub.ts
-0.6.10, Storyteller 0.6.3, Chromium 153, Bun 1.5.0.
+First written 2026-06-24. Numbers from the full run of 2027-01-01: epub.ts
+0.7.5, Storyteller 1.1.0, LinkeDOM 0.18.15, jsdom 31, Chromium 161, Bun 1.5.0.
 
 ## Result
 
@@ -11,24 +11,22 @@ First written 2026-06-24. Numbers from the full run of 2026-12-31: epub.ts
 | -------------- | -----: | -----: | --------------: | -----------: |
 | epubts-node    |    831 |      0 |               0 |            6 |
 | epubts-browser |    831 |      0 |               0 |            — |
-| storyteller    |    236 |     18 |             577 |            — |
+| storyteller    |    236 |      0 |             595 |            — |
 
 Wherever two readers open the same book, they agree on reading order, file list
 and the content of every chapter. What still differs:
 
-| book                                | difference                                                                              |
-| ----------------------------------- | --------------------------------------------------------------------------------------- |
-| Thud!                               | Table of contents: node 91 entries, browser 6 (finding 1)                               |
-| Thousand Autumns of Jacob de Zoet   | Table of contents: node has all 7 parts, browser only 2 entries                         |
-| The Reverse Centaur's Guide to Life | Title: Storyteller leaves `&#x2019;` as it is in the file; the other two show the quote |
+| book                              | difference                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Thud!                             | Table of contents: both have 91 entries, but node keeps `&hellip;` in the labels and the browser drops it (finding 1) |
+| Thousand Autumns of Jacob de Zoet | Table of contents: node has all 7 parts, browser only 2 entries                                                       |
 
 ## Findings
 
 1. **Chromium 153 stopped at `&hellip;` in a `toc.ncx`** and dropped the rest.
    The NCX format does not define that entity. Chromium 149 skipped it, and 159
-   and 161 do again, so this difference is gone from the next run on. _Thud!_ is
-   the only book here with such an entity in its NCX. The player shows all 91
-   entries.
+   and 161 do again. _Thud!_ is the only book here with such an entity in its
+   NCX. The player shows all 91 entries.
 2. **LinkeDOM cannot find `<opf:metadata>` inside an unprefixed `<package>`.**
    It has no XML namespaces. Six books are written that way and are read with
    jsdom instead: _Valour_, _Four Great Histories_, _Steve Jobs_, _The Malazan
@@ -38,11 +36,12 @@ and the content of every chapter. What still differs:
    epub.ts 0.6.7 simply never reported the error.
 3. **epub.ts before 0.6.9 cut titles and authors at an entity** under LinkeDOM:
    _Legends & Lattes_ became "Legends". Fixed.
-4. **Table of contents links are not compared**, only labels and nesting. A link
-   is relative to the contents file, not to the package, so 3338 of them in 92
-   books do not match the file list directly. Nearly all are valid.
-5. **Storyteller opens EPUB 3 only, and is stricter.** It fails on 18 books with
-   "could not read the package document"; epub.ts opens them all.
+4. **Table of contents links are not compared**, only labels and nesting. In
+   epub.ts a link is relative to the contents file, not to the package, so 3338
+   of them in 92 books do not match the file list directly. Nearly all are
+   valid. Storyteller 1.1 gives links that do match, in every book it opens.
+5. **Storyteller opens EPUB 3 only.** Before 1.1 it also said that 18 books were
+   broken. They are EPUB 2, and it now says so.
 6. **`Section.render()` is no way to extract text.** It runs epub.ts's display
    hooks, which change the document. Read the file from the archive instead.
 7. **Reports are the same from one run to the next** for the same books and
@@ -53,10 +52,6 @@ and the content of every chapter. What still differs:
 
 - **Les Rois Maudits – L'intégrale** (Druon): 147 places in the reading order
   cannot be read.
-- **Storyteller cannot read the package:** Accursed Kings 1–7 (Druon); The White
-  Rose (Cook); Revelation Space, Redemption Ark, Diamond Dogs (Reynolds); The
-  Blinding Knife, The Broken Eye (Weeks); Mavericks (Alanson); Nexus (Naam);
-  Gentleman Jole (Bujold); Sourcery, Thud! (Pratchett).
 
 ## Which readers stay
 
