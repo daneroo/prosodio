@@ -6,10 +6,7 @@ import { defineConfig } from "vite";
 
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
-  // Dev is exposed on the LAN/tailnet (`dev` passes --host) and reached by
-  // bare MagicDNS names like `galois`, which Vite's default host check
-  // blocks. Any host is accepted for now; this turns off Vite's DNS-rebinding
-  // guard, so tighten to a list if the dev server ever leaves trusted networks.
+  // LAN/tailnet access in dev needs both allowedHosts and nitro's accessControl.
   server: { allowedHosts: true },
   // Bun preset per https://bun.com/docs/guides/ecosystem/tanstack-start.
   // The installed nitro nightly's plugin-arg type only admits its own two
@@ -19,7 +16,7 @@ const config = defineConfig({
   // media-element requests (Sec-Fetch-Dest image/audio) reach them in dev.
   nitro: {
     preset: "bun",
-    devServer: { runner: "self" },
+    devServer: { runner: "self", accessControl: false },
     rollupConfig: { external: [/^@sentry\//] },
     plugins: ["./server/plugins/identity-map.ts"],
     handlers: [
