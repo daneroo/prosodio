@@ -112,16 +112,16 @@ export async function sweep(
       show("aligning");
       const loaded = await client.fetchComputedArtifact(id);
       if (loaded.status !== "ready") throw new Error("no alignment");
-      const count = async (source: LocateSweep.SweepSource) => {
-        const { totals } = await sweepBook(
-          loaded.artifact,
-          `/api/epub/${id}`,
-          source,
-          (done, total) => show(`${source} words, section ${done} of ${total}`),
-        );
-        return { tokens: totals.tokens, failed: totals.failed };
+      const { matched, totals } = await sweepBook(
+        loaded.artifact,
+        `/api/epub/${id}`,
+        "all",
+        (done, total) => show(`section ${done} of ${total}`),
+      );
+      return {
+        matched,
+        all: { tokens: totals.tokens, failed: totals.failed },
       };
-      return { matched: await count("matched"), all: await count("all") };
     }, book.id);
     return { ...book, ...counts };
   } catch (error) {

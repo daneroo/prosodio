@@ -33,7 +33,7 @@
     },
     "Before trusting a risky change": {
       "test:e2e": "After changing alignment, the reader or transcription, and after every dependency update",
-      "test:e2e:private": "When test:e2e passes and the change was risky: EPUB libraries, Vite, alignment. About 25 minutes; stop your dev server first",
+      "test:e2e:private": "When test:e2e passes and the change was risky: EPUB libraries, Vite, alignment. To watch it in a window: WATCH=1 bun run test:e2e:private",
       "test:e2e:private:accept": "After a private run, when its failures are the new normal"
     },
     "Now and then": {

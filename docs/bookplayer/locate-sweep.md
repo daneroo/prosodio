@@ -38,21 +38,21 @@ another tree than the one shown.
 - Does NOT render the book to screen — no `rendition.display`. It stops at
   proving the cfi is generatable and round-trippable; visual navigation/paint is
   the player's job, not the sweep's.
-- Restricted to MATCHED tokens: the union of accepted alignment span ranges
-  (`artifact.match.spans`), grouped by spine. Unmatched book text is not checked
-  (could be generalized to all normalized EPUB tokens later — see BACKLOG).
+- Sweeps every EPUB token, or only the matched ones: those paired with a word of
+  the transcript (`artifact.match.spans`). The lab pages let you choose. The e2e
+  tests sweep every token once, and count the matched ones along the way.
 
 ## What one `ok` means
 
-For each matched EPUB token, against the epub.js-parsed section document, all
-of:
+For each EPUB token, against the epub.js-parsed section document, all of:
 
 1. path — the captured DOM locator (`segPaths` + seg/offset columns) resolves to
    a `Range` (`diagnoseRangeFromDomPath`).
 2. text — `normalize(range.toString())` equals
    `normalize(tokenRaw(vtt, vttSeq))`, the ALIGNED narration word (via the
    span's vtt↔epub mapping). This confirms the located range holds the matched
-   content, not just any text.
+   content, not just any text. An unmatched token has no narration word, so it
+   skips this step.
 3. cfi — `section.cfiFromRange(range)` produces an epubcfi.
 4. roundtrip — `new EpubCFI(cfi).toRange(document)` returns a range whose text
    equals step 2's. This confirms the cfi is valid and self-consistent.

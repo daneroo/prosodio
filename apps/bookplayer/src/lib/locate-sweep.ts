@@ -10,17 +10,12 @@
  * short-circuit.
  *
  * Two sweep sources (`SweepSource`, exported below): "matched" walks only
- * epub tokens paired to a vtt token by `artifact.match.spans` (today's
- * behavior, alignment-dependent); "all" walks every epub token seq 0..N —
- * the artifact's epub.tokens columns already span every token of every
- * spine doc, only a fraction are matched by spans — decoupling the locate
- * check from alignment coverage (D5). Both reuse the one fetched artifact;
- * no new transport. "all" mode's text guard has no independent
- * expected-text source for unmatched tokens (the artifact carries no raw
- * epub text, only DOM-locator columns — see the guard's inline comment in
- * sweepSection) so that one step is a structural no-op there; every other
- * check (path resolution, CFI generation, CFI round-trip) still runs for
- * every token, matched or not.
+ * epub tokens paired to a vtt token by `artifact.match.spans`; "all" walks
+ * every epub token seq 0..N, paired or not. Both reuse the one fetched
+ * artifact. The text guard compares a paired token with the word that was
+ * spoken. An unpaired one has nothing to be compared with (the artifact
+ * carries no raw epub text, only DOM-locator columns); every other check
+ * still runs for it.
  *
  * Dev-only tool (see routes/lab.locate.$bookId.tsx), never run in CI: it
  * needs a browser + a served book. Browser-only module — epubjs is dynamic-
@@ -70,14 +65,7 @@ export interface SweepSectionReport {
   }>;
 }
 
-/**
- * "matched" sweeps today's union of span ranges (every epubSeq that has a
- * paired vttSeq — the alignment-dependent view); "all" sweeps every epub
- * token seq 0..N regardless of whether it was ever matched, decoupling
- * locate coverage from alignment coverage (plan thoughts/plans/lab-routes-
- * refined.md, D5). Both reuse the one fetched artifact — the artifact
- * already carries every epub token's DOM locator columns, matched or not.
- */
+/** "matched": the epub tokens paired to a vtt token. "all": every one. */
 export type SweepSource = "matched" | "all";
 
 export interface SweepReport {
@@ -89,75 +77,39 @@ export interface SweepReport {
 
 const MAX_FAILURES_PER_SECTION = 20;
 
-/** One EPUB token to sweep, paired with its source VTT seq when one exists
- * (for the text guard's expected text — the inverse of deriveEpubSeq for
- * this one token). `vttSeq` is null for "all"-mode tokens that were never
- * matched to a VTT token — see sweepSection's text-guard branch. */
+/** One EPUB token to sweep, with the VTT token it is paired to, if any. */
 interface SweepToken {
   epubSeq: number;
   vttSeq: number | null;
+  /** Set by the sweep, when every check passed. */
+  ok: boolean;
 }
 
-/**
- * Union of `[epubStart, epubEnd)` over every matched span, grouped by the
- * token's spineIndex column. Spans are guaranteed non-overlapping and
- * equal-width by the artifact schema, so each epubSeq is visited once and
- * `vttStart + (epubSeq - epubStart)` is exact (same math as deriveEpubSeq,
- * run in reverse).
- */
-function groupMatchedTokensBySpine(
+/** The tokens of the source, grouped by their spineIndex column. */
+function groupTokensBySpine(
   artifact: AlignmentArtifact,
+  source: SweepSource,
 ): Map<number, Array<SweepToken>> {
-  const bySpine = new Map<number, Array<SweepToken>>();
-  const { spineIndex } = artifact.epub.tokens;
+  // Spans never overlap and are as wide on both sides, so the pairs follow from
+  // their starts (deriveEpubSeq in reverse).
+  const vttSeqs = new Map<number, number>();
   for (const span of artifact.match.spans) {
     for (let epubSeq = span.epubStart; epubSeq < span.epubEnd; epubSeq++) {
-      const spine = spineIndex[epubSeq];
-      if (spine === undefined) continue; // defensive; schema guarantees range
-      const vttSeq = span.vttStart + (epubSeq - span.epubStart);
-      let list = bySpine.get(spine);
-      if (!list) {
-        list = [];
-        bySpine.set(spine, list);
-      }
-      list.push({ epubSeq, vttSeq });
+      vttSeqs.set(epubSeq, span.vttStart + (epubSeq - span.epubStart));
     }
   }
-  return bySpine;
-}
-
-/**
- * Every epub token seq 0..N-1, grouped by its spineIndex column — "all"
- * mode's token universe. The artifact's epub.tokens columns already span
- * every token of every spine doc (only a fraction are matched by spans; see
- * the plan's D5), so this is a plain grouping pass, no extraction/
- * tokenization of any kind.
- */
-function groupAllTokensBySpine(
-  artifact: AlignmentArtifact,
-): Map<number, Array<SweepToken>> {
   const bySpine = new Map<number, Array<SweepToken>>();
-  const { spineIndex } = artifact.epub.tokens;
-  for (let epubSeq = 0; epubSeq < spineIndex.length; epubSeq++) {
-    const spine = spineIndex[epubSeq];
-    if (spine === undefined) continue; // defensive
+  for (const [epubSeq, spine] of artifact.epub.tokens.spineIndex.entries()) {
+    const vttSeq = vttSeqs.get(epubSeq) ?? null;
+    if (source === "matched" && vttSeq === null) continue;
     let list = bySpine.get(spine);
     if (!list) {
       list = [];
       bySpine.set(spine, list);
     }
-    list.push({ epubSeq, vttSeq: null });
+    list.push({ epubSeq, vttSeq, ok: false });
   }
   return bySpine;
-}
-
-function groupTokensBySpine(
-  artifact: AlignmentArtifact,
-  source: SweepSource,
-): Map<number, Array<SweepToken>> {
-  return source === "matched"
-    ? groupMatchedTokensBySpine(artifact)
-    : groupAllTokensBySpine(artifact);
 }
 
 function extensionPredictedMode(href: string): "xhtml" | "html" | "unknown" {
@@ -184,11 +136,11 @@ function spineItems(book: Book): Array<SpineItemLike> {
 }
 
 /** All-failed report for a section that couldn't be loaded at all — every
- * matched token in it counts as failed with step "path", capped like any
+ * swept token in it counts as failed with step "path", capped like any
  * other failures list. */
 function unresolvedSectionReport(
   spine: AlignmentArtifact["epub"]["spines"][number],
-  matched: Array<SweepToken>,
+  swept: Array<SweepToken>,
   reason: "section-not-found" | "section-load-failed" | "section-threw",
   detail: unknown,
 ): SweepSectionReport {
@@ -197,9 +149,9 @@ function unresolvedSectionReport(
     parseMode: spine.parseMode,
     extensionPredictedMode: extensionPredictedMode(spine.href),
     parity: { ok: false, reason },
-    tokens: matched.length,
+    tokens: swept.length,
     ok: 0,
-    failures: matched.slice(0, MAX_FAILURES_PER_SECTION).map((token) => ({
+    failures: swept.slice(0, MAX_FAILURES_PER_SECTION).map((token) => ({
       epubSeq: token.epubSeq,
       step: "path" as const,
       detail,
@@ -212,7 +164,7 @@ async function sweepSection(
   EpubCFICtor: EpubCFIConstructor,
   artifact: AlignmentArtifact,
   spine: AlignmentArtifact["epub"]["spines"][number],
-  matched: Array<SweepToken>,
+  swept: Array<SweepToken>,
 ): Promise<SweepSectionReport> {
   // Extraction hrefs and epub.js spine hrefs can differ by a base dir
   // prefix; match on either suffix (same rule as EpubReader.locate).
@@ -220,7 +172,7 @@ async function sweepSection(
     (item) => item.href.endsWith(spine.href) || spine.href.endsWith(item.href),
   );
   if (!section) {
-    return unresolvedSectionReport(spine, matched, "section-not-found", {
+    return unresolvedSectionReport(spine, swept, "section-not-found", {
       requestedSpineHref: spine.href,
       spineHrefs: spineItems(book).map((item) => item.href),
     });
@@ -229,7 +181,7 @@ async function sweepSection(
   try {
     await section.load(book.load.bind(book));
   } catch (error) {
-    return unresolvedSectionReport(spine, matched, "section-load-failed", {
+    return unresolvedSectionReport(spine, swept, "section-load-failed", {
       sectionHref: section.href,
       error,
     });
@@ -238,7 +190,7 @@ async function sweepSection(
   try {
     const document = section.document;
     if (!document) {
-      return unresolvedSectionReport(spine, matched, "section-load-failed", {
+      return unresolvedSectionReport(spine, swept, "section-load-failed", {
         sectionHref: section.href,
         reason: "section-document-missing",
       });
@@ -263,7 +215,8 @@ async function sweepSection(
 
     let ok = 0;
     const { tokens } = artifact.epub;
-    for (const { epubSeq, vttSeq } of matched) {
+    for (const token of swept) {
+      const { epubSeq, vttSeq } = token;
       const startSeg = tokens.startSeg[epubSeq];
       const startOffset = tokens.startOffset[epubSeq];
       const endSeg = tokens.endSeg[epubSeq];
@@ -294,14 +247,8 @@ async function sweepSection(
 
       const actual = normalizeText(range.toString()).text;
       // The text guard's expected text is the VTT-side ground truth — an
-      // independent source that catches DOM/alignment corruption. Unmatched
-      // ("all"-mode) tokens have no vttSeq, and the artifact carries no raw
-      // text for the epub side to compare against instead (epub.tokens is
-      // DOM-locator columns only — see the module doc and the S5 plan note
-      // on judgment calls). So for those tokens this step is structurally a
-      // no-op: `actual` stands as-is and the loop moves on to CFI generation,
-      // which still exercises the real resolve -> generate -> round-trip
-      // path for every epub token, matched or not.
+      // independent source that catches DOM/alignment corruption. An unpaired
+      // token has none (see the module doc).
       if (vttSeq !== null) {
         const expected = normalizeText(tokenRaw(artifact.vtt, vttSeq)).text;
         if (actual !== expected) {
@@ -344,6 +291,7 @@ async function sweepSection(
         continue;
       }
 
+      token.ok = true;
       ok++;
     }
 
@@ -352,7 +300,7 @@ async function sweepSection(
       parseMode: spine.parseMode,
       extensionPredictedMode: extensionPredictedMode(spine.href),
       parity,
-      tokens: matched.length,
+      tokens: swept.length,
       ok,
       failures,
     };
@@ -369,14 +317,15 @@ async function sweepSection(
  * Sweep EPUB tokens in a book — matched-only or every token, per `source` —
  * resolve, guard, CFI-generate, and round-trip each one against the real
  * epub.js section it belongs to. One section at a time (load -> check ->
- * unload) to keep memory bounded on long books.
+ * unload) to keep memory bounded on long books. `matched` counts the paired
+ * tokens among the ones swept, so one "all" sweep answers for both sources.
  */
 export async function sweepBook(
   artifact: AlignmentArtifact,
   epubUrl: string,
   source: SweepSource,
   onProgress?: (done: number, total: number, href: string) => void,
-): Promise<SweepReport> {
+): Promise<SweepReport & { matched: { tokens: number; failed: number } }> {
   // epubUrl is always `/api/epub/${bookId}` (see routes/lab.locate.$bookId.tsx)
   // — the bookId is its last path segment.
   const bookId = epubUrl.split("/").filter(Boolean).pop() ?? "";
@@ -390,23 +339,30 @@ export async function sweepBook(
   await book.ready;
 
   const sections: Array<SweepSectionReport> = [];
+  const matchedCounts = { tokens: 0, failed: 0 };
   try {
     let done = 0;
     for (const spineIndex of spineIndices) {
       const spine = artifact.epub.spines[spineIndex];
-      const matched = bySpine.get(spineIndex);
-      if (!spine || !matched) continue; // defensive; schema guarantees range
+      const swept = bySpine.get(spineIndex);
+      if (!spine || !swept) continue; // defensive; schema guarantees range
 
       let report: SweepSectionReport;
       try {
-        report = await sweepSection(book, EpubCFI, artifact, spine, matched);
+        report = await sweepSection(book, EpubCFI, artifact, spine, swept);
       } catch (error) {
         // Defense-in-depth: an unexpected throw inside sweepSection (e.g. a
         // degenerate parsed document) must not abort the whole book — record
         // this section as errored and keep sweeping the rest.
-        report = unresolvedSectionReport(spine, matched, "section-threw", {
+        report = unresolvedSectionReport(spine, swept, "section-threw", {
           error: String(error),
         });
+        for (const token of swept) token.ok = false;
+      }
+      for (const { vttSeq, ok } of swept) {
+        if (vttSeq === null) continue;
+        matchedCounts.tokens++;
+        if (!ok) matchedCounts.failed++;
       }
       sections.push(report);
       done++;
@@ -430,5 +386,5 @@ export async function sweepBook(
     { sections: 0, tokens: 0, ok: 0, failed: 0 },
   );
 
-  return { bookId, source, totals, sections };
+  return { bookId, source, totals, sections, matched: matchedCounts };
 }
